@@ -1,5 +1,5 @@
 // The Waterspout: a storm has stolen a lighthouse. The train rides down the inside of the storm while the pieces come home.
-import { Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { bump, clamp, col, fbm, lerp, motes, noise2, noise3, PassageDef, Pose, Puff, puffs, rng, Score, sea, seam, Shape, sheet, smooth, Space, Track, tube, warp } from '../kit';
 import { water } from './parts/deepwater';
 
@@ -55,7 +55,7 @@ const def: PassageDef = {
     const F = [V(), V(), V()], uF = { value: F }, uI = { value: V(0.3, 0.3, 0.3) }, calm = { value: 0 };
     const canyon: { p: Vector3; at: number }[] = [];
     const storm = sky.shader({
-      uniforms: { uF, uI, uCalm: calm }, head: 'varying vec3 vN; varying float vH; uniform vec3 uF[3]; uniform vec3 uI; uniform float uCalm; float bil(vec3 p) { float n = abs(kn(p) * 2.0 - 1.0); return sqrt(n + 0.02); }',
+      uniforms: { uF, uI, uCalm: calm }, head: 'varying vec3 vN; varying float vH; uniform vec3 uF[3]; uniform vec3 uI; uniform float uCalm; float bil(vec3 p) { float n = abs(kn(p) * 2.0 - 1.0); return sqrt(n * n + 0.10); }',
       vertex: `mat4 im = mat4(1.0);
         #ifdef USE_INSTANCING
           im = instanceMatrix;
@@ -63,14 +63,14 @@ const def: PassageDef = {
         wp = (modelMatrix * im * vec4(position, 1.0)).xyz; vN = normalize(mat3(modelMatrix) * mat3(im) * normal); vH = position.y;`,
       fragment: `vec3 Q = normalize(vKRay); float dist = length(vKRay);
         vec3 q = vW * 0.021; float far = smoothstep(350.0, 900.0, dist), b1 = kn(q), b2 = kn(q * 2.7 + 5.0), b3 = 0.5;
-        vec3 q1 = vW * 0.075 + (b1 - 0.5) * 1.6; float h0 = bil(q1), h1 = bil(q1 * 2.6 + 7.0); vec3 E = vec3(0.12, 0.0, 0.0);
-        vec3 dn = vec3(bil(q1 + E.xyy) - h0, bil(q1 + E.yxy) - h0, bil(q1 + E.yyx) - h0) * 2.1 * (1.0 - far * 0.6); if (dist < 420.0) { vec3 q2 = q1 * 2.6 + 7.0; dn += vec3(bil(q2 + E.xyy) - h1, bil(q2 + E.yxy) - h1, bil(q2 + E.yyx) - h1) * 0.9 * (1.0 - smoothstep(200.0, 420.0, dist)); } b3 = h0;
-        vec3 N = normalize(normalize(vN) - dn * 0.85); float e = 1.0 - clamp(dot(normalize(vN), -Q), 0.0, 1.0);
-        float l = smoothstep(0.0, 1.0, dot(N, normalize(kSunDir + vec3(0.0, -0.1, 0.0)))), up = 0.5 + 0.5 * N.y, puff = (0.45 + 0.6 * b2) * (0.30 + 1.05 * h0) * (0.72 + 0.42 * h1);
+        vec3 q1 = vW * 0.055 + (b1 - 0.5) * 1.2; float h0 = bil(q1), h1 = bil(q1 * 2.6 + 7.0); vec3 E = vec3(0.12, 0.0, 0.0);
+        vec3 dn = vec3(bil(q1 + E.xyy) - h0, bil(q1 + E.yxy) - h0, bil(q1 + E.yyx) - h0) * 1.7 * (1.0 - far * 0.6); if (dist < 420.0) { vec3 q2 = q1 * 2.6 + 7.0; dn += vec3(bil(q2 + E.xyy) - h1, bil(q2 + E.yxy) - h1, bil(q2 + E.yyx) - h1) * 0.45 * (1.0 - smoothstep(200.0, 420.0, dist)); } b3 = h0;
+        vec3 N = normalize(normalize(vN) - dn * 0.85); float e = 1.0 - clamp(dot(normalize(vN), -Q), 0.0, 1.0); e = clamp(e + (h0 - 0.6) * 0.35 + (h1 - 0.6) * 0.2, 0.0, 1.0);
+        float l = smoothstep(0.0, 1.0, dot(N, normalize(kSunDir + vec3(0.0, -0.1, 0.0)))), up = 0.5 + 0.5 * N.y, puff = (0.45 + 0.6 * b2) * (0.55 + 0.7 * h0) * (0.85 + 0.25 * h1);
         vec3 c = mix(vec3(0.010, 0.014, 0.050), vec3(0.050, 0.066, 0.17), up); c = mix(c, vec3(0.17, 0.045, 0.10), l * 0.7); c += vec3(1.05, 0.28, 0.08) * pow(l, 5.0) * 0.62;
         c *= puff;
         for (int i = 0; i < 3; i++) { vec3 d = uF[i] - vW; float k = length(d); float g = exp(-k * k / 5200.0) * uI[i]; float vein = smoothstep(0.35, 0.9, b1 * 0.5 + h0 * 0.35 + (h1 - 0.5) * 0.25); c += mix(vec3(0.20, 0.13, 0.85), vec3(0.85, 0.80, 1.0), clamp(g * 0.55, 0.0, 1.0)) * g * (0.12 + 0.95 * vein) * (0.7 + 0.3 * dot(N, d / k)); }
-        c = mix(c, kSky(Q), clamp(pow(e, 2.6) * 0.38 + uCalm * 0.35, 0.0, 1.0)); col = vec4(c, 1.0);`,
+        c = mix(c, kSky(Q), clamp(smoothstep(0.45, 1.0, e) * 0.8 + uCalm * 0.35, 0.0, 1.0)); col = vec4(c, 1.0);`,
     });
     // Canyon walls: towers of cloud shoulder to shoulder, with gaps where the last light comes in.
     { const tw = [tower(ctx.seed, low ? 6 : 9)]; await ctx.breathe(); tw.push(tower(ctx.seed + 3, low ? 6 : 9)); await ctx.breathe();
@@ -118,10 +118,10 @@ const def: PassageDef = {
           float thin = smoothstep(0.25, 0.9, n1 * 0.7 + n2 * 0.4);
           vec3 deep = mix(vec3(0.010, 0.060, 0.095), vec3(0.018, 0.16, 0.19), n2), jade = vec3(0.10, 0.62, 0.52);
           vec3 c = mix(deep, jade * 0.42, thin * (0.25 + 0.65 * smoothstep(0.0, ${H.toFixed(1)}, y)));
-          float w0 = max(dot(-inN, normalize(vec3(kSunDir.x, 0.0, kSunDir.z))), 0.0); if (inside) c += vec3(1.0, 0.42, 0.14) * pow(w0, 4.0) * (0.05 + 0.7 * thin * thin) * 0.7 * (1.0 - 0.6 * uCalm); else c = mix(c, c * 0.55 + vec3(0.8, 0.34, 0.18) * pow(max(dot(N, kSunDir), 0.0), 1.5) * 0.7, 0.8);
+          float w0 = max(dot(-inN, normalize(vec3(kSunDir.x, 0.0, kSunDir.z))), 0.0); if (inside) c += vec3(0.95, 0.34, 0.09) * pow(w0, 5.0) * (0.05 + 0.7 * thin * thin) * 0.7 * (1.0 - 0.6 * uCalm); else c = mix(c, c * 0.55 + vec3(0.8, 0.34, 0.18) * pow(max(dot(N, kSunDir), 0.0), 1.5) * 0.7, 0.8);
           vec3 gN = normalize(N + vec3(n3 - 0.5, (n2 - 0.5) * 2.4 + (n3 - 0.5) * 1.6, n4 - 0.5) * 0.8); vec3 Rf = reflect(Q, gN); float fr = pow(1.0 - max(dot(gN, -Q), 0.0), 4.0);
           c += mix(vec3(0.20, 0.36, 0.46), kSky(vec3(Rf.x, abs(Rf.y), Rf.z)), 0.4) * (fr * 0.55 + 0.05);
-          c = mix(c, vec3(0.34, 0.56, 0.60) * (0.4 + 0.5 * thin) + vec3(0.6, 0.24, 0.09) * pow(w0, 4.0) * 0.6, foam * 0.7);
+          c = mix(c, vec3(0.34, 0.56, 0.60) * (0.4 + 0.5 * thin) + vec3(0.6, 0.22, 0.07) * pow(w0, 4.0) * 0.35, foam * 0.7);
           for (int i = 0; i < 3; i++) { float k = length(uF[i] - vW); c += vec3(0.45, 0.55, 1.0) * exp(-k / 90.0) * uI[i] * (0.25 + thin) * 0.8; }
           float bm = max(abs(dot(-inN, uBeam)), 0.0); float spot = pow(bm, 90.0) * exp(-pow((vW.y - ${(IY + LAMP * KI).toFixed(1)}) / 34.0, 2.0)); c += vec3(1.5, 1.05, 0.5) * uLamp * (spot * (0.35 + thin + foam) + pow(bm, 8.0) * 0.12 * (thin + 0.2));
           c += vec3(0.65, 0.42, 0.18) * uLamp * 0.10 * (0.4 + thin) * exp(-pow((vW.y - ${(IY + 40).toFixed(1)}) / 90.0, 2.0));
@@ -175,30 +175,36 @@ const def: PassageDef = {
     }
     await ctx.breathe();
 
+    let galleon!: BufferGeometry, trawler!: BufferGeometry;
     // Everything the storm took, sailing round and round on the wall as if the wall were the sea.
     const swirl = (g: ReturnType<Shape['build']>, list: { a: number; y: number; w?: number; s: number; k?: number; tilt?: number; bob?: number }[]) => {
       const m = new InstancedMesh(g, paintM, list.length), q = new Quaternion(), M4 = new Matrix4(), p = V(), up = V(), f = V(), rt = V(); m.frustumCulled = false; sp.add(m, [sIn, sOut], 30);
-      sp.onTick((_, t) => { if (!m.visible) return; list.forEach((o, i) => { const a = o.a + t.time * (o.w ?? 0.3) * -hand, c = Math.cos(a), s = Math.sin(a), y = o.y + 2.5 * Math.sin(t.time * 0.6 + i * 2), k = (o.k ?? wallR(y) - 5) + Math.sin(t.time * 0.9 + i) * 1.2; p.set(C.x + c * k, y, C.z + s * k); up.set(-c, o.tilt ?? 0.45, -s).normalize(); f.set(-s, 0, c).multiplyScalar(-hand); f.y = 0.16 * Math.sin(t.time * 0.8 + i * 1.7) * (o.bob ?? 1); rt.crossVectors(f, up).normalize(); f.crossVectors(up, rt); M4.makeBasis(rt, up, f.clone().negate()); q.setFromRotationMatrix(M4); m.setMatrixAt(i, M4.compose(p, q, rt.setScalar(o.s))); }); m.instanceMatrix.needsUpdate = true; });
+      sp.onTick((_, t) => { if (!m.visible) return; list.forEach((o, i) => { const a = o.a + (t.s / 46) * (o.w ?? 0.3) * -hand, c = Math.cos(a), s = Math.sin(a), y = o.y + 2.5 * Math.sin(t.time * 0.6 + i * 2), k = (o.k ?? wallR(y) - 5) + Math.sin(t.time * 0.9 + i) * 1.2; p.set(C.x + c * k, y, C.z + s * k); up.set(-c, o.tilt ?? 0.45, -s).normalize(); f.set(-s, 0, c).multiplyScalar(-hand); f.y = 0.16 * Math.sin(t.time * 0.8 + i * 1.7) * (o.bob ?? 1); rt.crossVectors(f, up).normalize(); f.crossVectors(up, rt); M4.makeBasis(rt, up, f.clone().negate()); q.setFromRotationMatrix(M4); m.setMatrixAt(i, M4.compose(p, q, rt.setScalar(o.s))); }); m.instanceMatrix.needsUpdate = true; });
       return m;
     };
     // angle and height of the train in the wall's frame, so that company is always at the window
-    const T0 = (s: number) => { let t = 0; for (let x = 0; x < s; x += 20) t += 20 / 43; return t; };
-    const byWin = (s: number, ahead: number, dy: number, w = 0.3) => { const p = tr.at(s).p; return { a: Math.atan2(p.z - C.z, p.x - C.x) - hand * ahead - T0(s) * w * -hand, y: Math.max(Y + 30, p.y + dy), w }; };
+    const T0 = (s: number) => s / 46;
+    const byWin = (s: number, ahead: number, dy: number, w = 0.31) => { const p = tr.at(s).p; return { a: Math.atan2(p.z - C.z, p.x - C.x) - hand * ahead - T0(s) * w * -hand, y: Math.max(Y + 30, p.y + dy), w }; };
     const hull = (s: Shape, len: number, w: number, h: number, c: string, c2: string) => s.add(sheet(10, 14, (a, v, o) => { const t = (a - 0.5) * Math.PI, z = v * 2 - 1, k = Math.sqrt(Math.max(0, 1 - Math.abs(z) ** 2.6)); o.set(Math.sin(t) * w * k, -Math.cos(t) * h * (0.35 + 0.65 * k) + h * 0.55 * z * z, z * len); }), {}, (p) => (p.y > -h * 0.2 ? c2 : c)).add(sheet(6, 14, (a, v, o) => { const z = v * 2 - 1, k = Math.sqrt(Math.max(0, 1 - Math.abs(z) ** 2.6)); o.set((a - 0.5) * 2 * w * k * 0.97, h * 0.55 * z * z - 0.35, z * len); }), {}, '#b98a5a');
     { const s = new Shape(); hull(s, 15, 4.2, 5, '#5a3430', '#d8a04a'); hull(s, 14.4, 3.9, 4.2, '#5a3430', '#7a4436'); const sail = (z: number, y: number, w: number, h: number) => s.add(sheet(6, 5, (a, v, o) => o.set((a - 0.5) * w * (1 - v * 0.2), y + v * h, z - 2.2 * Math.sin(a * Math.PI) * Math.sin(v * 2.6 + 0.3))), {}, (p) => col('#fbeed2', '#e08a5a', smooth(y, y + h, p.y) * 0.4 + 0.25 * noise2(p.x, p.y))).add(sheet(6, 5, (a, v, o) => o.set((0.5 - a) * w * (1 - v * 0.2), y + v * h, z + 0.1 - 2.2 * Math.sin(a * Math.PI) * Math.sin(v * 2.6 + 0.3))), {}, '#d8b890');
       for (const [z, h] of [[-8, 15], [0, 18], [8, 13]]) { s.cyl(0.18, 0.4, h, { p: [0, h / 2, z] }, '#5a3a2c', 6); sail(z, h * 0.22, 9.5 - Math.abs(z) * 0.15, h * 0.34); sail(z, h * 0.6, 7.4, h * 0.28); } s.beam(V(0, 2.4, -14), V(0, 6, -21), 0.35, '#5a3a2c'); s.box(6.4, 3, 5, { p: [0, 2, 12] }, '#a8552f').ball(0.5, { p: [0, 5, 14.5] }, () => new Color(3, 1.7, 0.6), 1).box(4.8, 1, 0.2, { p: [0, 2.2, 14.6] }, () => new Color(2.4, 1.3, 0.5));
-      swirl(s.build(), [{ ...byWin(sIn + span * 0.27, 0.16, -4), s: 0.92 }, { ...byWin(sIn + span * 0.72, 0.1, 6), s: 0.8 }, { a: 2.2 + ctx.seed, y: Y + 190, s: 1.1, w: 0.26 }]); }
+      galleon = s.build(); swirl(galleon, [{ ...byWin(sIn + span * 0.2, 0.2, -2), s: 0.9 }, { ...byWin(sIn + span * 0.47, 0.2, 2), s: 0.92 }, { ...byWin(sIn + span * 0.78, 0.2, 5), s: 0.85 }, { ...byWin(sIn + span * 0.4, 3, 30), s: 1.1 }]); }
     await ctx.breathe();
     { const s = new Shape(); hull(s, 11, 3.6, 4, '#a83a30', '#2f6a78'); s.box(4, 4, 5, { p: [0, 2.4, 3] }, '#f3e6cc').box(4.3, 1.1, 4, { p: [0, 3.2, 2.7] }, () => new Color(2.6, 1.5, 0.6)).box(5, 0.4, 6, { p: [0, 4.7, 3] }, '#2f6a78').cyl(0.8, 0.9, 4, { p: [0, 6, 5] }, '#e0a03a', 10).cyl(0.85, 0.85, 0.9, { p: [0, 7.4, 5] }, '#2a2a30', 10).cyl(0.14, 0.2, 9, { p: [0, 4, -5] }, '#4a3a34', 5).beam(V(0, 7, -5), V(0, 5, 1), 0.12, '#4a3a34').box(1.4, 0.9, 1.4, { p: [1, 0.8, -3] }, '#c8a04a').box(1.4, 0.9, 1.4, { p: [-0.9, 0.8, -2] }, '#7a9a5a');
-      swirl(s.build(), [{ ...byWin(sIn + span * 0.4, 0.14, 3), s: 0.95 }, { ...byWin(sIn + span * 0.6, 0.5, -14), s: 0.9 }, { ...byWin(sIn + span * 0.15, 0.3, -20), s: 1 }, { a: 5 + ctx.seed, y: Y + 150, s: 1.1, w: 0.34 }]); }
+      trawler = s.build(); swirl(trawler, [{ ...byWin(sIn + span * 0.33, 0.18, 3), s: 0.95 }, { ...byWin(sIn + span * 0.62, 0.2, 4), s: 0.95 }, { ...byWin(sIn + span * 0.1, 0.3, 5), s: 1 }, { ...byWin(sIn + span * 0.6, 2.6, 40), s: 1.1 }]); }
     { // small thefts: buoys, barrels, a wardrobe, bathtubs, a street lamp still lit, a piano
       const kit: Shape[] = [new Shape().cone(1.6, 3.6, { p: [0, 1.8, 0] }, '#e0503a', 10).cyl(1.7, 1.2, 1.2, {}, '#f3e6cc', 10).ball(0.5, { p: [0, 4, 0] }, () => new Color(3, 1.2, 0.5), 1), new Shape().box(2.6, 5, 1.6, {}, '#8a5638').box(1.1, 4.2, 0.1, { p: [-0.6, 0, 0.82] }, '#b87a4c').box(1.1, 4.2, 0.1, { p: [0.9, 0, 1.2], r: [0, 0.7, 0] }, '#b87a4c').box(0.6, 2.4, 0.4, { p: [0.4, 0, 1.6] }, '#5fa3b8'), new Shape().box(4.6, 1, 3.2, { p: [0, 0.4, 0] }, '#1c1c28').box(4.4, 0.2, 0.9, { p: [0, 0.6, 1.9] }, '#fbf6ea').box(4.6, 0.14, 3.2, { p: [-0.6, 2, -0.6], r: [0.7, 0, 0] }, '#2a2a3a').cyl(0.2, 0.2, 2, { p: [-1.8, -1, 1] }, '#1c1c28', 5).cyl(0.2, 0.2, 2, { p: [1.8, -1, 1] }, '#1c1c28', 5).cyl(0.2, 0.2, 2, { p: [0, -1, -1.2] }, '#1c1c28', 5)];
       kit.forEach((k, j) => swirl(k.build(), Array.from({ length: j === 2 ? 1 : low ? 4 : 7 }, (_, i) => ({ ...byWin(sIn + span * (j === 2 ? 0.5 : 0.1 + ((i * 0.37 + j * 0.2) % 0.8)), r.range(0, 0.6), r.range(-14, 14), r.range(0.26, 0.36)), k: r.range(136, 146), s: r.range(0.9, 1.5), tilt: r.range(-0.5, 1.4), bob: 3 })))); }
+    // Set down again: the ships sail home over a quiet sea with their lamps lit.
+    if (out !== 'deep') { const from = sOut + 110, to = out === 'under' ? L - 420 : L - 120, g: Puff[] = [], bob: { m: Mesh; p: Vector3; q: number; s0: number; f: Vector3 }[] = [];
+      for (let s = from, i = 0; s < to; s += 105, i++) { const k = i % 4 === 3 ? -hand : hand, d = r.range(48, 95) + tr.at(s).p.y * 0 + Math.max(0, tr.at(s).p.y - Y - 20) * 0.35, f = tr.at(s), p = tr.offFlat(s, k * d, 0); if (Math.hypot(p.x - C.x, p.z - C.z) < R0 + 40 || tr.dist(p.setY(Y + 6)) < 34) continue; p.y = Y + 1.2; const m = sp.mesh(i % 2 ? trawler : galleon, paintM, { s: 1.15 }, s, 420); bob.push({ m, p, q: Math.atan2(-f.fwd.x, -f.fwd.z) + r.range(-0.4, 0.4), s0: s, f: V(f.fwd.x, 0, f.fwd.z) }); g.push({ p: p.clone().add(V(0, 7, 0)), size: 13, a: 0.9, color: '#ffb35c' }, { p: p.clone().add(V(0, -2, 0)), size: 9, a: 0.5, color: '#ff9a4a', stretch: 1.6 }); }
+      if (g.length) puffs(sp, g, { add: true, halo: true, near: 0.05, drift: 0, s: [from, to], reach: 200 });
+      sp.onTick((_, t) => bob.forEach((b, i) => { if (!b.m.visible) return; b.m.position.copy(b.p).addScaledVector(b.f, (t.s - b.s0) * 0.03); b.m.position.y += 0.5 * Math.sin(t.time * 0.8 + i); b.m.rotation.set(0.05 * Math.sin(t.time * 0.7 + i), b.q, 0.07 * Math.sin(t.time * 0.9 + i * 2)); })); }
     // Rivers of fish in the wall.
     { const s = new Shape(); s.add(sheet(6, 6, (a, v, o) => { const t = a * 6.2832, w = Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.05)) ** 0.8; o.set(Math.cos(t) * 0.45 * w, Math.sin(t) * 0.95 * w, (v - 0.5) * 4.6); }), {}, (p) => col('#f6fbf4', '#3f8f9a', smooth(-0.5, 0.6, p.y))).add(sheet(1, 1, (a, v, o) => o.set(0, (a - 0.5) * (0.4 + v * 2.2), 1.9 + v * 1.3 + Math.abs(a - 0.5) * 0.6)), {}, '#ff9a5a').add(sheet(1, 1, (a, v, o) => o.set(0, 0.8 + v * 0.8 * (1 - a), -0.8 + a * 1.8)), {}, '#ff9a5a');
-      const N = low ? 220 : 480, g = s.build(), A = new Float32Array(N * 4), im = new InstancedMesh(g, sky.matte({ side: 2 }, { rim: 0.5, glowVertex: 0.22, head: 'attribute vec4 aO;', vertex: `{ float t = kTime * 5.0 * aO.w + aO.x * 40.0; vec3 q = transformed * (0.6 + 0.7 * fract(aO.x * 7.7)); q.x += sin(t + q.z * 0.9) * 0.28 * (q.z + 2.4) * 0.5; float a = aO.x + kTime * ${(0.36 * -hand).toFixed(3)} * aO.w; float y = aO.y + 5.0 * sin(a * 3.0 + aO.w * 9.0) + sin(t * 0.2) * 1.5; float k = aO.z; vec3 c = vec3(cos(a), 0.0, sin(a)); vec3 f = vec3(-c.z, 0.0, c.x) * ${(-hand).toFixed(1)}; transformed = c * (k + q.x) + f * -q.z + vec3(0.0, y + q.y, 0.0); }` }), N), I4 = new Matrix4();
-      for (let i = 0; i < N; i++) { const b = byWin(sIn + span * (0.12 + 0.76 * ((i % 7) / 6)), 0.2 + 0.09 * (i % 7) + r.range(-0.42, 0.42), 0); A.set([b.a + r.range(-0.05, 0.05), b.y + r.range(-9, 11) + (i % 3) * 3, r.range(132, 150), r.range(0.95, 1.05)], i * 4); im.setMatrixAt(i, I4); }
-      g.setAttribute('aO', new InstancedBufferAttribute(A, 4)); im.position.set(C.x, 0, C.z); im.frustumCulled = false; sp.add(im, [sIn, sOut], 20); }
+      const N = low ? 220 : 480, shoalS = { value: 0 }, g = s.build(), A = new Float32Array(N * 4), im = new InstancedMesh(g, sky.matte({ side: 2 }, { rim: 0.5, glowVertex: 0.1, uniforms: { uS: shoalS }, head: 'attribute vec4 aO; uniform float uS;', vertex: `{ float t = kTime * 5.0 * aO.w + aO.x * 40.0; vec3 q = transformed * (0.6 + 0.7 * fract(aO.x * 7.7)); q.x += sin(t + q.z * 0.9) * 0.28 * (q.z + 2.4) * 0.5; float a = aO.x + uS * ${(0.32 * -hand).toFixed(3)}; float y = aO.y + 5.0 * sin(a * 3.0 + aO.w * 9.0) + sin(t * 0.2) * 1.5; float k = aO.z; vec3 c = vec3(cos(a), 0.0, sin(a)); vec3 f = vec3(-c.z, 0.0, c.x) * ${(-hand).toFixed(1)}; transformed = c * (k + q.x) + f * -q.z + vec3(0.0, y + q.y, 0.0); }` }), N), I4 = new Matrix4();
+      for (let i = 0; i < N; i++) { const b = byWin(sIn + span * (0.12 + 0.76 * ((i % 7) / 6)), r.range(-0.1, 0.45), 0, 0.32); A.set([b.a + r.range(-0.05, 0.05), b.y + r.range(-9, 11) + (i % 3) * 3, r.range(132, 150), r.range(0.95, 1.05)], i * 4); im.setMatrixAt(i, I4); }
+      g.setAttribute('aO', new InstancedBufferAttribute(A, 4)); im.position.set(C.x, 0, C.z); im.frustumCulled = false; sp.add(im, [sIn, sOut], 20); sp.onTick((_, t) => { shoalS.value = t.s / 46; }); }
     await ctx.breathe();
     // The keeper rows home. Look for the lantern in the bow.
     { const s = new Shape(); hull(s, 3.6, 1.3, 1.3, '#3f7f86', '#f3e6cc'); s.cyl(0.35, 0.6, 1.5, { p: [0, 0.9, 0.4] }, '#e8b83a', 8).ball(0.36, { p: [0, 1.95, 0.4] }, '#e8b894', 1).cone(0.62, 0.7, { p: [0, 2.35, 0.4] }, '#e8b83a', 10).beam(V(0.4, 1, 0.2), V(3.6, -0.3, -0.6), 0.12, '#b98a5a').beam(V(-0.4, 1, 0.2), V(-3.6, -0.3, -0.6), 0.12, '#b98a5a').cyl(0.05, 0.05, 2, { p: [0, 1, -3] }, '#5a3a2c', 4).ball(0.4, { p: [0, 2.1, -3] }, () => new Color(3.4, 1.9, 0.7), 1);
