@@ -32,8 +32,8 @@ export default defineWorld({
         if (balance.live && !p.aboard) { p.killY = -400; if (p.position.y < -240) { p.position.set(Math.max(-24, Math.min(24, p.position.x * 0.1)), 316, 30); p.velocity.x *= 0.1; p.velocity.z *= 0.1; ctx.save.set('round', true); balance.sway(0.03); } }
         for (const q of parts) q.update?.(dt, time);
       },
-      onArrive() { balance.live = true; balance.sway(0.09); },
-      onDepart() { balance.live = false; if (balance.held) balance.take(); balance.sway(-0.16); },
+      onArrive() { balance.live = true; balance.sway(0.035); },
+      onDepart() { balance.live = false; if (balance.held) balance.take(); balance.sway(-0.09); },
     };
   },
 });
