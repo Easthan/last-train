@@ -9,7 +9,7 @@ import { Geo, V } from './geo';
 export interface Kit { leaf: MeshLambertMaterial; grass: MeshLambertMaterial; water: Material; trees: Map<string, [BufferGeometry, BufferGeometry]>; tufts: Map<string, BufferGeometry>; ctx: WorldContext }
 export interface Planting { kind: Kind; variants: number[]; n: number; s: [number, number]; gap?: number; where?: (x: number, z: number) => boolean }
 export interface Cover { root: string; tip: string; flower: string; h: number; n: number; flowers: number }
-export interface BeastSpec extends KineSpec { name: string; notes: number[]; home: { p: Vector3; yaw: number }; plants: Planting[]; cover: Cover; shrub?: number; dress?: (b: Beast, fix: Geo, wood: Geo) => void }
+export interface BeastSpec extends KineSpec { name: string; notes: number[]; home: { p: Vector3; yaw: number }; plants: Planting[]; cover: Cover; shrub?: number; dress?: (b: Beast, fix: Geo, wood: Geo, lamps: Vector3[]) => void }
 export interface Berth { id: string; at: Vector3; out: Vector3; yaw: number; ref?: string | null }
 
 export function treeOf(kit: Kit, k: Kind, v: number) { const id = k + v; let t = kit.trees.get(id); if (!t) { t = tree(k, v).map((g) => kit.ctx.stream.share(g)) as [BufferGeometry, BufferGeometry]; kit.trees.set(id, t); } return t; }
@@ -52,7 +52,7 @@ export function undergrowth(kit: Kit, group: Object3D, k: Kine, cover: Cover, sh
 }
 interface Leg { a: Vector3; b: Vector3; ta: Vector3; tb: Vector3; t: number; dur: number; yaw1: number; arc: number; berth: Berth | null; done?: () => void }
 export class Beast {
-  readonly kine: Kine; readonly group = new Group(); readonly hinges: Record<'l' | 'r', Group>; readonly U: HideUniforms; private fU: HideUniforms[] = []; forest!: Forest; readonly parts = new Set<Object3D>(); private live: { at: Vector3; local: Vector3 }[] = [];
+  readonly kine: Kine; readonly group = new Group(); readonly hinges: Record<'l' | 'r', Group>; readonly U: HideUniforms; private fU: HideUniforms[] = []; forest!: Forest; readonly parts = new Set<Object3D>(); readonly lamps: Vector3[] = []; private live: { at: Vector3; local: Vector3 }[] = [];
   berth: Berth | null = null; leg: Leg | null = null; yaw = 0; private pitch = 0; private lay = 0; private sing = 0; private speed = 0; private anchor = new Vector3(); readonly delta = new Matrix4(); dyaw = 0; private prev = new Matrix4(); private ph: number; away = false; calm = 0;
   private constructor(readonly kit: Kit, readonly s: BeastSpec) { this.kine = new Kine(s); const h = hideMaterial(s.song); this.U = h.U; this.hide = h.m; this.hinges = { l: new Group(), r: new Group() }; this.ph = s.seed * 1.7; }
   private hide: MeshLambertMaterial;
@@ -60,7 +60,7 @@ export class Beast {
     const b = new Beast(kit, s), ctx = kit.ctx, k = b.kine, low = ctx.quality === 'low', add = (g: BufferGeometry, m: Material, sh = true) => { const x = new Mesh(g, m); x.castShadow = x.receiveShadow = sh; b.group.add(x); return x; };
     b.group.name = s.id; add(k.body(low ? 6.5 : 4, low), b.hide); await ctx.breathe();
     for (const sd of [-1, 1]) { const h = b.hinges[sd < 0 ? 'l' : 'r'], fm = hideMaterial(s.song), f = new Mesh(k.fin(sd), fm.m); f.castShadow = f.receiveShadow = true; fm.U.uSing = b.U.uSing; fm.U.uBloom = b.U.uBloom; b.fU.push(fm.U); h.position.set(sd * k.joint.x, k.joint.y, k.joint.z); h.add(f); b.group.add(h); b.parts.add(f); }
-    await ctx.breathe(); const fix = new Geo(), wood = new Geo(), earth = k.footing(low ? 5 : 4); if (s.antler !== 0) k.antlers(fix, s.antlerTint); s.dress?.(b, fix, wood); await ctx.breathe();
+    await ctx.breathe(); const fix = new Geo(), wood = new Geo(), earth = k.footing(low ? 5 : 4); if (s.antler !== 0) k.antlers(fix, s.antlerTint); s.dress?.(b, fix, wood, b.lamps); await ctx.breathe();
     const list = plant(k, s.plants, low ? 0.5 : 1, s.id); await ctx.breathe(); b.forest = new Forest(kit, b.group, k, list, nSlabs); trunks(earth, list); await ctx.breathe(); if (fix.count) add(fix.build(), kit.leaf);
     ctx.add(b.group); b.place(s.home.p, s.home.yaw); b.group.updateMatrixWorld(true); b.prev.copy(b.group.matrixWorld); const ghost = new MeshBasicMaterial({ visible: false });
     for (const [g, tag] of [[earth, 'earth'], [wood, 'wood']] as const) if (g.count) { const x = new Mesh(g.build(), ghost); x.visible = false; b.group.add(x); x.updateMatrixWorld(true); ctx.physics.add(x, { moving: true, tag }); b.parts.add(x); await ctx.breathe(); }

@@ -50,7 +50,7 @@ export class Geo {
   }
   /** One leaf card. n is the light normal, not the card's own. */
   card(p: Vector3, x: Vector3, y: Vector3, n: Vector3, cell: Cell, c: Color, c2 = c) {
-    const [u, v] = CELL[cell], e = 0.004, s = 0.5 - e * 2, k = this.count, q = new Vector3();
+    const [u, v] = CELL[cell], e = 0.028, s = 0.5 - e * 2, k = this.count, q = new Vector3();
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { q.copy(p).addScaledVector(x, i).addScaledVector(y, j); this.v(q, n, u + e + ((i + 1) / 2) * s, v + e + ((j + 1) / 2) * s, j < 0 ? c2 : c); } this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); return this;
   }
   /** A cloud of leaf cards round a centre: lit as one soft ball. */
