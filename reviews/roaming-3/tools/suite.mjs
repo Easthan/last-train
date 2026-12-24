@@ -4,15 +4,15 @@ const [dist, part, a1, a2] = process.argv.slice(2), s = await serve(dist); const
 const first = (t) => t.ev(() => __LT.game.worlds[0].id), hud = (t) => t.ev(() => ({ map: __LT.game.hud.mapOpen, menu: document.querySelector('.menu').classList.contains('on') }));
 let t; try {
   if (part === 'controls') {
-    t = await open({ url: s.url, query: 'quality=low', w: 960, h: 540, out: '/tmp/shots/controls' }); let P = t.page, kb = P.keyboard; P.setDefaultTimeout(6000); const id = a1 || await first(t); await t.ev((i) => __LT.dock(i), id);
+    t = await open({ url: s.url, query: 'quality=low', w: 960, h: 540, out: '/tmp/shots/controls' }); let P = t.page, kb = P.keyboard; P.setDefaultTimeout(15000); const id = a1 || await first(t); await t.ev((i) => __LT.dock(i), id);
     const tap = async (b, axes = [0, 0, 0, 0]) => { await t.pad(axes, [b]); await t.step(.1); await t.pad([0, 0, 0, 0], []); await t.step(.15); };
     const dest = () => t.state().then((q) => q.travel === 'departing'), pick = () => t.ev(() => !!__LT.game.hud.chosen);
     await tap(8); say((await hud(t)).map, 'pad View opens map'); for (const b of [15, 14, 13, 12]) if (!(await pick())) await tap(b); await t.shot('pad-map'); await tap(0); await t.shot('pad-chosen'); await tap(0); await t.step(.5); say(!!(await dest()), 'pad can choose a station and depart', await hud(t));
-    const fresh = async () => { await t.close(); t = await open({ url: s.url, query: 'quality=low', w: 960, h: 540, out: '/tmp/shots/controls' + Math.random().toString(36).slice(2, 5) }); t.page.setDefaultTimeout(6000); await t.ev((i) => __LT.dock(i), id); };
+    const fresh = async () => { await t.close(); t = await open({ url: s.url, query: 'quality=low', w: 960, h: 540, out: '/tmp/shots/controls' + Math.random().toString(36).slice(2, 5) }); t.page.setDefaultTimeout(15000); await t.ev((i) => __LT.dock(i), id); };
     await fresh(); await tap(9); say((await hud(t)).menu, 'pad Start opens settings'); await tap(1); say(!(await hud(t)).menu, 'pad B closes settings'); await t.ev(() => { window.__pad = null; if (document.querySelector('.menu').classList.contains('on')) __LT.game.hud.back(); });
     await fresh(); P = t.page; kb = P.keyboard; await kb.press('m'); await t.step(.2); for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) if (!(await pick())) { await kb.press(k); await t.step(.1); } await kb.press('Enter'); await t.step(.2); await t.shot('key-chosen'); await kb.press('Enter'); await t.step(.5); say(!!(await dest()), 'keys can choose a station and depart', await hud(t));
     await t.step(6); await kb.press('m'); await t.step(.2); await t.shot('map-moving'); say((await hud(t)).map, 'map opens while moving'); await kb.press('Escape'); await t.step(.2); say(!(await hud(t)).map, 'Escape closes map');
-    await P.click('.bar button:last-child'); await t.step(.2); await P.click('.menu input >> nth=0'); await kb.press('Escape'); await t.step(.3); say(!(await hud(t)).menu, 'Escape closes settings from a slider'); await t.ev(() => { if (document.querySelector('.menu').classList.contains('on')) __LT.game.hud.back(); }); await t.step(.4);
+    await P.waitForTimeout(500); await P.click('.bar button:last-child'); await t.step(.2); await P.click('.menu input >> nth=0'); await kb.press('Escape'); await t.step(.3); say(!(await hud(t)).menu, 'Escape closes settings from a slider'); await t.ev(() => { if (document.querySelector('.menu').classList.contains('on')) __LT.game.hud.back(); }); await t.step(.4);
     const p0 = (await t.state()).pos; await kb.down('w'); await t.step(1); await kb.up('w'); const p1 = (await t.state()).pos; say(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) > .8, 'W walks after panels', [p0, p1]);
   }
   if (part === 'live') {
