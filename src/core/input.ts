@@ -25,7 +25,7 @@ export class Input {
   private looker: { id: number; x: number; y: number; moved: number; t: number } | null = null;
   /** Thumb speed in pixels a millisecond, smoothed. */
   private speed = 0;
-  private calm = 0;
+  private calm = 0; private locked = false;
   private padPrev: boolean[] = [];
   private ui: { base: HTMLElement; knob: HTMLElement } | null = null;
   private jumpHeld = false; private downHeld = false; private dragging = false;
@@ -47,10 +47,9 @@ export class Input {
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') { this.touchMove(e); return; }
-      if (e.timeStamp < this.calm) return; // browsers report a leap as the pointer is captured
+      const lock = !!document.pointerLockElement; if (lock !== this.locked) { this.locked = lock; this.calm = performance.now() + 60; return; } if (e.timeStamp < this.calm) return; // browsers report a leap as the pointer is captured
       if (document.pointerLockElement === el || this.dragging) { this.lx += clampMove(e.movementX) * 0.0022; this.ly += clampMove(e.movementY) * 0.0022; }
     });
-    document.addEventListener('pointerlockchange', () => { this.calm = performance.now() + 120; });
     const up = (e: PointerEvent) => { this.dragging = false; if (this.stick?.id === e.pointerId) { this.stick = null; this.showStick(false); } if (this.looker?.id === e.pointerId) this.looker = null; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
