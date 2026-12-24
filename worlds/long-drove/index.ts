@@ -77,7 +77,7 @@ export default defineWorld({
     const update = (dt: number, t: number) => {
       t0 = t; eyeP.copy(ctx.camera.position); if (eyeP.distanceTo(ctx.focus) > 40) eyeP.copy(ctx.focus); for (const b of beasts) b.move(dt, t); if (!P.aboard) room(); ctx.physics.step();
       if (!P.aboard && nib.mode === 'follow' && P.physics === ctx.physics) {
-        const g = P.grounded ? under() : on; if (P.grounded) { on = g; air = 0; } else air += dt; if (on && !P.grounded) { on.toLocal(P.position, tmp); if (tmp.y < -40 || air > 2.2) on = null; else P.position.applyMatrix4(on.delta); } if (on) P.yaw += on.dyaw;
+        const g = P.grounded ? under() : on; if (P.grounded) { on = g; air = 0; } else air += dt; if (on && !P.grounded) { on.toLocal(P.position, tmp); if (tmp.y < -40 || air > 2.2) on = null; }
         if (P.grounded && (footT += dt) > 0.5) { footT = 0; const n = P.ground?.normal.y ?? 1; if (n > 0.85 && ![0, 1, 2, 3].some((i) => ctx.physics.raycast(tmp.copy(P.position).add(V(0, 1, 0)), V(Math.sin(i * 1.571), 0, Math.cos(i * 1.571)), 1.3))) { foot.push({ b: on, p: on ? on.toLocal(P.position) : P.position.clone() }); if (foot.length > 4) foot.shift(); } }
         const floor = foothold().y; if (!P.grounded && P.mode === 'walk' && air > 1.15 && P.position.y < floor - 14 && P.velocity.y < -10) { const y = P.position.y; if (!ctx.physics.raycast(P.position.clone(), V(0, -1, 0), 40) && !((ctx.physics.height(P.position.x, P.position.z) ?? -1e9) > y - 60)) { on = null; nib.catchPlayer(foothold); song.voice([74, 81], ctx.audio.now, 0.14); } }
       } else if (nib.mode !== 'catch') on = null;
