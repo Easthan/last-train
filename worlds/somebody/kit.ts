@@ -46,6 +46,8 @@ export interface PlateOpts {
   colors?: readonly ColorRepresentation[]; color?: (u: number, v: number, r: Rng) => ColorRepresentation | null;
   /** Chance that a panel spans two cells. */
   wide?: number; edge?: ColorRepresentation;
+  /** Build only the panels that would have been missing: the same surface, finished. */
+  invert?: boolean;
 }
 /**
  * Cover any surface f(u, v), u and v in 0..1, with separate enamel panels: the skin of Somebody and of everything like it.
@@ -58,12 +60,12 @@ export function plates(f: (u: number, v: number, out: Vector3) => void, o: Plate
   for (let j = 0; j < o.nv; j++) for (let i = 0; i < o.nu; i++) {
     if (used[j * o.nu + i]) continue; let w = 1, h = 1; if (r() < (o.wide ?? 0.25)) { if (r() < 0.5) { if (i + 1 < o.nu && !used[j * o.nu + i + 1]) w = 2; } else if (j + 1 < o.nv && !used[(j + 1) * o.nu + i]) h = 2; }
     const u0 = (i + gap) / o.nu, u1 = (i + w - gap) / o.nu, v0 = (j + gap) / o.nv, v1 = (j + h - gap) / o.nv, um = (u0 + u1) / 2, vm = (v0 + v1) / 2; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) used[(j + y) * o.nu + i + x] = 1;
-    const col = o.color?.(um, vm, r) ?? r.pick(cols); const skip = r() < (o.missing ?? 0); if (skip || o.open?.(um, vm)) continue;
+    const col = o.color?.(um, vm, r) ?? r.pick(cols); const skip = r() < (o.missing ?? 0), k1 = r(), k2 = r(), k3 = r(), k4 = r(); if (skip !== !!o.invert || o.open?.(um, vm)) continue;
     f(u0, v0, q[0]); f(u1, v0, q[1]); f(u1, v1, q[2]); f(u0, v1, q[3]); n.crossVectors(a.copy(q[2]).sub(q[0]), b.copy(q[3]).sub(q[1])); if (n.lengthSq() < 1e-8) continue; n.normalize();
-    const up = lift + r() * lift * 0.9; for (let k = 0; k < 4; k++) { top[k].copy(q[k]).addScaledVector(n, up); low[k].copy(q[k]).addScaledVector(n, up - th); }
-    c.set(col).offsetHSL(r.range(-0.012, 0.012), 0, r.range(-0.05, 0.035)); t.copy(c).lerp(edge, r.range(0.08, 0.3)); // grime gathers at the lower edge
+    const up = lift + k1 * lift * 0.9; for (let k = 0; k < 4; k++) { top[k].copy(q[k]).addScaledVector(n, up); low[k].copy(q[k]).addScaledVector(n, up - th); }
+    c.set(col).offsetHSL(-0.012 + k2 * 0.024, 0, -0.05 + k3 * 0.085); t.copy(c).lerp(edge, 0.08 + k4 * 0.22); // grime gathers at the lower edge
     tri(top[0], top[1], top[2], t, t, c); tri(top[0], top[2], top[3], t, c, c); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; tri(top[k], low[k], low[m], edge); tri(top[k], low[m], top[m], edge); }
-    t.copy(edge).multiplyScalar(0.55); tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
+    t.copy(edge).lerp(c, 0.3); tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
 }
@@ -71,7 +73,7 @@ export function plates(f: (u: number, v: number, out: Vector3) => void, o: Plate
 export function limb(pts: [number, number, number][], radii: (number | [number, number])[], side = new Vector3(1, 0, 0)) {
   const cu = new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), n = pts.length - 1, p = new Vector3(), d = new Vector3(), x = new Vector3(), y = new Vector3();
   const at = (v: number) => { const k = Math.min(n - 1e-6, Math.max(0, v * n)), i = Math.floor(k), f = k - i, e = f * f * (3 - 2 * f), g = (q: number | [number, number]) => (Array.isArray(q) ? q : [q, q]), A = g(radii[i]), B = g(radii[i + 1]); return [A[0] + (B[0] - A[0]) * e, A[1] + (B[1] - A[1]) * e]; };
-  const f = (u: number, v: number, o: Vector3, grow = 0) => { cu.getPoint(v, p); cu.getTangent(v, d); y.crossVectors(d, side).normalize(); x.crossVectors(y, d).normalize(); const [a, b] = at(v), t = u * Math.PI * 2; o.copy(p).addScaledVector(x, Math.cos(t) * (a + grow)).addScaledVector(y, -Math.sin(t) * (b + grow)); }; return f;
+  const f = (u: number, v: number, o: Vector3, grow = 0) => { cu.getPoint(v, p); cu.getTangent(v, d); y.crossVectors(d, side).normalize(); x.crossVectors(y, d).normalize(); const [a, b] = at(v), t = u * Math.PI * 2; o.copy(p).addScaledVector(x, Math.cos(t) * (a + grow)).addScaledVector(y, Math.sin(t) * (b + grow)); }; return f;
 }
 /** Hoops inside a limb surface, so that gaps in the panels show a skeleton. */
 export function hoops(f: (u: number, v: number, o: Vector3, grow?: number) => void, count: number, inset: number, w: number, color: ColorRepresentation, sides = 10, from = 0, to = 1): BufferGeometry[] {
