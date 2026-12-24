@@ -7,13 +7,13 @@
  * unbroken line. Two legs meet at a gate: the end frame of one is mapped exactly
  * onto the start frame of the next, so ANY exit joins ANY entry.
  */
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4 } from 'three';
 import type { Scene } from 'three';
-import type { RailPath } from './path';
+import type { PathLike } from './path';
 
 export interface Leg {
   scene: Scene;
-  path: RailPath;
+  path: PathLike;
   /** Stretch of `path` in use, in metres along that path. */
   from: number;
   to: number;
@@ -26,18 +26,12 @@ export interface Leg {
 
 const _a = new Matrix4();
 const _b = new Matrix4();
-const _f = new Vector3();
-const _r = new Vector3();
-const _y = new Vector3();
-const _y2 = new Vector3();
-const _z = new Vector3();
-const _x = new Vector3();
 
 export class Route {
   readonly legs: Leg[] = [];
 
   /** Add a space at the far end. Returns its leg. */
-  append(scene: Scene, path: RailPath, from = 0, to = path.length): Leg {
+  append(scene: Scene, path: PathLike, from = 0, to = path.length): Leg {
     const toRoute = new Matrix4();
     let start = 0;
     const prev = this.legs[this.legs.length - 1];
@@ -95,28 +89,15 @@ export class Route {
     return l.path.speed(this.local(l, s));
   }
 
-  /** Rail-top point and up in route space, whichever leg s is in. */
-  sample(s: number, point: Vector3, up: Vector3): void {
+  /** Rail frame at route distance s, in the coordinates of `leg`'s space, whichever leg s is in. */
+  pose(s: number, leg: Leg, out: Matrix4): Matrix4 {
     const l = this.legAt(s);
-    const x = this.local(l, s);
-    l.path.point(x, point).applyMatrix4(l.toRoute);
-    l.path.up(x, up).transformDirection(l.toRoute);
+    l.path.pose(this.local(l, s), out);
+    return l === leg ? out : out.premultiply(l.toRoute).premultiply(leg.fromRoute);
   }
 
-  /**
-   * Pose of a carriage whose centre is at route distance s, riding on two
-   * bogies `wheelbase` apart, expressed in the coordinates of `leg`'s space.
-   * Works across a gate because the chord is taken in route space.
-   */
-  carPose(s: number, wheelbase: number, leg: Leg, out: Matrix4): Matrix4 {
-    this.sample(s + wheelbase / 2, _f, _y);
-    this.sample(s - wheelbase / 2, _r, _y2);
-    _z.subVectors(_r, _f).normalize();
-    _y.add(_y2);
-    _x.crossVectors(_y, _z).normalize();
-    _y.crossVectors(_z, _x);
-    _f.add(_r).multiplyScalar(0.5);
-    out.makeBasis(_x, _y, _z).setPosition(_f);
-    return out.premultiply(leg.fromRoute);
+  /** The whole line as seen from one space: what placeTrain() follows across a gate. */
+  sampler(leg: Leg): { pose(s: number, out?: Matrix4): Matrix4 } {
+    return { pose: (s, out = new Matrix4()) => this.pose(s, leg, out) };
   }
 }

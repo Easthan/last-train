@@ -1,5 +1,7 @@
 /**
  * Draws other spaces live through doorways, in one buffer and without stencil.
+ * The masks are slipped into the scenes themselves, so a doorway costs exactly
+ * one extra scene render and the multisampled target is resolved only once more.
  *
  *  1. For each doorway: depth is filled "solid" over its rectangle, the opening
  *     is punched back to "far", and the other space is drawn. Only pixels in the
@@ -23,7 +25,6 @@ import {
   Scene,
   ShaderMaterial,
   AlwaysDepth,
-  LessEqualDepth,
   Vector2,
   Vector3,
   Vector4,
@@ -41,9 +42,8 @@ export interface Doorway {
   scene: Scene;
   /** Active space -> that scene. */
   toOther: Matrix4;
-  /** Called with the camera placed in the other scene, just before it is drawn. */
-  before?: (camera: PerspectiveCamera) => void;
-  after?: () => void;
+  /** Draw that scene with this camera into the bound target, without clearing. */
+  draw: (camera: PerspectiveCamera) => void;
 }
 
 const SIDES = 48;
@@ -91,83 +91,100 @@ interface Rect {
 export class DoorwayRenderer {
   /** Doorways actually drawn last frame, for stats and tests. */
   drawn = 0;
-  private maskScene = new Scene();
+  /** Fills depth, punches the opening, paints a flat background if the scene has one. */
   private solid: Mesh;
-  private opening: Mesh;
-  private openingFar: ShaderMaterial;
-  private openingDepth: ShaderMaterial;
+  private punch: Mesh;
   private fill: Mesh;
+  /** One per doorway: the opening's own depth, for the space we are in. */
+  private plugs: Mesh[] = [];
+  private plugMat: ShaderMaterial;
   private fillColor = { value: new Color() };
   private cam = new PerspectiveCamera();
-  private black = new Color(0);
+  private crop = { value: new Matrix4() };
 
   constructor() {
     const tri = new BufferGeometry();
     tri.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    this.solid = new Mesh(
-      tri,
-      new ShaderMaterial({
-        vertexShader: 'void main(){gl_Position=vec4(position.xy,-1.0,1.0);}',
-        fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
-        colorWrite: false,
-        depthFunc: AlwaysDepth,
-      }),
-    );
-    this.fill = new Mesh(
-      tri,
-      new ShaderMaterial({
-        uniforms: { c: this.fillColor },
-        vertexShader: 'void main(){gl_Position=vec4(position.xy,0.99999,1.0);}',
-        fragmentShader:
-          'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-        depthWrite: false,
-      }),
-    );
-    const open = (far: boolean) =>
-      new ShaderMaterial({
-        vertexShader: `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);${
-          far ? 'gl_Position.z=gl_Position.w;' : ''
-        }}`,
-        fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
-        colorWrite: false,
-        depthFunc: far ? AlwaysDepth : LessEqualDepth,
-        side: DoubleSide,
-      });
-    this.openingFar = open(true);
-    this.openingDepth = open(false);
-    this.opening = new Mesh(openingGeometry(), this.openingFar);
-    this.opening.matrixAutoUpdate = false;
-    for (const m of [this.solid, this.fill, this.opening]) {
+    const prep = (m: Mesh, order: number) => {
       m.frustumCulled = false;
-      this.maskScene.add(m);
-    }
+      m.matrixAutoUpdate = false;
+      m.renderOrder = order;
+      m.name = 'doorway-mask';
+      return m;
+    };
+    this.solid = prep(
+      new Mesh(
+        tri,
+        new ShaderMaterial({
+          vertexShader: 'void main(){gl_Position=vec4(position.xy,-1.0,1.0);}',
+          fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
+          colorWrite: false,
+          depthFunc: AlwaysDepth,
+        }),
+      ),
+      -3e9,
+    );
+    // Placed with the eye's untilted projection, and pushed to the far plane.
+    this.punch = prep(
+      new Mesh(
+        openingGeometry(),
+        new ShaderMaterial({
+          uniforms: { crop: this.crop },
+          vertexShader:
+            'uniform mat4 crop;void main(){gl_Position=crop*modelMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}',
+          fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
+          colorWrite: false,
+          depthFunc: AlwaysDepth,
+          side: DoubleSide,
+        }),
+      ),
+      -2e9,
+    );
+    this.fill = prep(
+      new Mesh(
+        tri,
+        new ShaderMaterial({
+          uniforms: { c: this.fillColor },
+          vertexShader: 'void main(){gl_Position=vec4(position.xy,0.99999,1.0);}',
+          fragmentShader: 'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}',
+          depthWrite: false,
+        }),
+      ),
+      -1e9,
+    );
+    this.plugMat = new ShaderMaterial({
+      vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
+      colorWrite: false,
+      side: DoubleSide,
+    });
+    for (let i = 0; i < 2; i++) this.plugs.push(prep(new Mesh(this.punch.geometry, this.plugMat), -3e9));
     this.cam.matrixAutoUpdate = false;
     this.cam.matrixWorldAutoUpdate = false;
   }
 
   /** Compile the masking shaders before the first doorway opens. */
   warm(renderer: WebGLRenderer, camera: PerspectiveCamera, target: WebGLRenderTarget | null) {
+    const s = new Scene();
+    s.children = [this.solid, this.punch, this.fill, this.plugs[0]];
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
-    for (const m of [this.openingFar, this.openingDepth]) {
-      this.opening.material = m;
-      renderer.compile(this.maskScene, camera);
-    }
+    renderer.compile(s, camera);
     renderer.setRenderTarget(was);
+    s.children = [];
   }
 
+  /**
+   * `target` must already be bound and cleared. `draw` draws the space we are in.
+   */
   render(
     renderer: WebGLRenderer,
     scene: Scene,
     camera: PerspectiveCamera,
     doors: Doorway[],
-    target: WebGLRenderTarget | null = null,
+    target: WebGLRenderTarget | null,
+    draw: () => void,
   ): void {
-    const autoClear = renderer.autoClear;
-    const shadowAuto = renderer.shadowMap.autoUpdate;
-    const infoReset = renderer.info.autoReset;
-    camera.updateMatrixWorld();
-    renderer.setRenderTarget(target);
     if (target) _size.set(target.width, target.height);
     else renderer.getSize(_size);
 
@@ -182,19 +199,8 @@ export class DoorwayRenderer {
       }
     }
     this.drawn = live.length;
-    if (!live.length) {
-      renderer.autoClear = true;
-      renderer.render(scene, camera);
-      renderer.autoClear = autoClear;
-      return;
-    }
+    if (!live.length) return draw();
     live.sort((a, b) => b.dist - a.dist);
-
-    if (infoReset) renderer.info.reset();
-    renderer.info.autoReset = false;
-    renderer.autoClear = false;
-    renderer.setClearColor(this.black, 1);
-    renderer.clear(true, true, true);
 
     for (const { d, r } of live) {
       this.setRect(renderer, target, r);
@@ -211,69 +217,59 @@ export class DoorwayRenderer {
       _crop.set(sx, 0, 0, -nx * sx, 0, sy, 0, -ny * sy, 0, 0, 1, 0, 0, 0, 0, 1);
       cam.projectionMatrix.multiplyMatrices(_crop, camera.projectionMatrix);
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-      cam.matrixWorld.copy(camera.matrixWorld);
-      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-
-      this.placeOpening(d);
-      this.pass(renderer, cam, this.solid);
-      this.opening.material = this.openingFar;
-      this.pass(renderer, cam, this.opening);
-
-      const bg = d.scene.background;
-      if (bg instanceof Color) {
-        this.fillColor.value.copy(bg);
-        this.pass(renderer, cam, this.fill);
-      }
+      // The opening is placed from our own side.
+      this.crop.value.multiplyMatrices(cam.projectionMatrix, camera.matrixWorldInverse);
+      this.placeOpening(this.punch, d);
+      this.punch.matrixWorld.copy(this.punch.matrix);
 
       cam.matrixWorld.multiplyMatrices(d.toOther, camera.matrixWorld);
       cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
       cam.matrix.copy(cam.matrixWorld);
       cam.matrix.decompose(cam.position, cam.quaternion, cam.scale);
       this.tiltNear(cam, d);
-      d.before?.(cam);
-      d.scene.background = null;
-      renderer.render(d.scene, cam);
-      d.scene.background = bg;
-      d.after?.();
+      this.paint(d.scene, [this.solid, this.punch], () => d.draw(cam));
     }
 
     this.setRect(renderer, target, null);
     renderer.clear(false, true, true);
-    const bg = scene.background;
-    this.opening.material = this.openingDepth;
-    for (const { d } of live) {
-      this.placeOpening(d);
-      this.pass(renderer, camera, this.opening);
-    }
-    if (bg instanceof Color) {
-      this.fillColor.value.copy(bg);
-      this.pass(renderer, camera, this.fill);
-    }
-    scene.background = null;
-    renderer.render(scene, camera);
-    scene.background = bg;
-
-    renderer.autoClear = autoClear;
-    renderer.shadowMap.autoUpdate = shadowAuto;
-    renderer.info.autoReset = infoReset;
+    const plugs = live.map(({ d }, i) => {
+      this.placeOpening(this.plugs[i], d);
+      return this.plugs[i];
+    });
+    this.paint(scene, plugs, draw);
   }
 
-  private pass(renderer: WebGLRenderer, cam: PerspectiveCamera, m: Mesh) {
-    for (const o of this.maskScene.children) o.visible = o === m;
-    renderer.render(this.maskScene, cam);
+  /** Draw with the masks standing in the scene, and any flat background painted under depth. */
+  private paint(scene: Scene, masks: Mesh[], draw: () => void) {
+    const bg = scene.background;
+    const extra = [...masks];
+    if (bg instanceof Color) {
+      this.fillColor.value.copy(bg);
+      extra.push(this.fill);
+    }
+    scene.background = null;
+    // Straight into the list: no events, no reparenting cost.
+    for (const m of extra) {
+      m.parent = scene;
+      m.matrixWorldNeedsUpdate = true;
+      scene.children.push(m);
+    }
+    draw();
+    scene.children.length -= extra.length;
+    for (const m of extra) m.parent = null;
+    scene.background = bg;
   }
 
   /** Depth of tube behind the disc: only needed when the near plane would cut the disc. */
-  private placeOpening(d: Doorway) {
+  private placeOpening(m: Mesh, d: Doorway) {
     _n.setFromMatrixColumn(d.frame, 2);
     _c.set(0, d.centerY, 0).applyMatrix4(d.frame);
     const side = _v.subVectors(_eye, _c).dot(_n);
     const deep = Math.abs(side) < 2 ? 1.5 : 0.001;
-    this.opening.matrix
+    m.matrix
       .makeScale(d.radius, d.radius, side > 0 ? -deep : deep)
       .premultiply(_m.makeTranslation(0, d.centerY, 0))
       .premultiply(d.frame);
-    this.opening.matrixWorld.copy(this.opening.matrix);
   }
 
   private rect(d: Doorway, camera: PerspectiveCamera): Rect | null {
@@ -309,10 +305,12 @@ export class DoorwayRenderer {
       x0 = y0 = -1;
       x1 = y1 = 1;
       if (near) {
+        // Looking squarely away, nothing of the plane is in view.
         const fwd = _v.setFromMatrixColumn(camera.matrixWorld, 2).negate();
-        const away = fwd.dot(_n) * Math.sign(side || 1);
-        const cone = Math.cos((camera.fov * Math.PI) / 360) / Math.hypot(1, camera.aspect);
-        if (away > 0.98 && cone > 0) return null;
+        const half = Math.atan(
+          Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect),
+        );
+        if (fwd.dot(_n) * Math.sign(side || 1) > Math.sin(half) + 0.02) return null;
       }
     } else if (!front) return null;
     x0 = Math.max(-1, x0);

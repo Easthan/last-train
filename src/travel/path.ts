@@ -29,7 +29,32 @@ const _r = new Vector3();
 const _q = new Quaternion();
 const _p = new Vector3();
 
-export class RailPath {
+/** Anything the train can run along. RailPath is one; joinPaths makes one of two. */
+export interface PathLike {
+  readonly length: number;
+  point(s: number, out?: Vector3): Vector3;
+  tangent(s: number, out?: Vector3): Vector3;
+  up(s: number, out?: Vector3): Vector3;
+  pose(s: number, out?: Matrix4): Matrix4;
+  speed(s: number): number;
+  rail(s: number): RailKind;
+}
+
+/** Two paths end to end: a world's arrival and its departure. */
+export function joinPaths(a: PathLike, b: PathLike): PathLike {
+  const L = a.length;
+  return {
+    length: L + b.length,
+    point: (s, o) => (s <= L ? a.point(s, o) : b.point(s - L, o)),
+    tangent: (s, o) => (s <= L ? a.tangent(s, o) : b.tangent(s - L, o)),
+    up: (s, o) => (s <= L ? a.up(s, o) : b.up(s - L, o)),
+    pose: (s, o) => (s <= L ? a.pose(s, o) : b.pose(s - L, o)),
+    speed: (s) => (s <= L ? a.speed(s) : b.speed(s - L)),
+    rail: (s) => (s < L ? a.rail(s) : b.rail(s - L)),
+  };
+}
+
+export class RailPath implements PathLike {
   readonly length: number;
   readonly nodes: RailNode[];
   /** Arc length at each node. */

@@ -23,7 +23,7 @@ import {
   Vector3,
 } from 'three';
 import type { ColorRepresentation } from 'three';
-import type { RailKind, RailPath } from './path';
+import type { PathLike, RailKind } from './path';
 
 const GAUGE = 1.5;
 const CHUNK = 120;
@@ -124,7 +124,7 @@ export class Track {
 
   /** Build along path[from..to]. Awaits `breathe` between chunks. */
   static async create(
-    path: RailPath,
+    path: PathLike,
     style: TrackStyle = {},
     breathe: () => Promise<void> = async () => {},
     from = 0,
@@ -152,7 +152,7 @@ export class Track {
   }
 
   private chunk(
-    path: RailPath,
+    path: PathLike,
     a: number,
     b: number,
     kind: RailKind,
@@ -273,7 +273,7 @@ export class Track {
     }
   }
 
-  private ribbon(path: RailPath, a: number, b: number) {
+  private ribbon(path: PathLike, a: number, b: number) {
     const n = Math.max(2, Math.ceil((b - a) / 3));
     const pos: number[] = [];
     const along: number[] = [];
