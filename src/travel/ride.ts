@@ -433,7 +433,12 @@ export class Ride {
         g.veil += (1.02 - g.veil) * Math.min(1, dt * 2);
         g.open = Math.max(0, g.open - dt * 0.45);
       }
-      g.update(this.time, Math.min(1, Math.max(0, 1 - Math.abs(eye) / 90)));
+      const inside = ahead < 0 && this.nose - this.train.length < at ? 1 : 0;
+      g.update(
+        this.time,
+        Math.min(1, Math.max(0, 1 - Math.abs(eye) / 90)),
+        inside * Math.min(1, Math.max(0, 1 - (Math.abs(eye) - 25) / 30)),
+      );
     }
   }
 

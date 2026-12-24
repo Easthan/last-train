@@ -23,6 +23,8 @@ import {
   RingGeometry,
   ShaderMaterial,
   TorusGeometry,
+  UniformsLib,
+  UniformsUtils,
   Vector3,
 } from 'three';
 import type { ColorRepresentation, Object3D } from 'three';
@@ -48,17 +50,21 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+7.1;a
 const VERT = /* glsl */ `
 varying vec2 vP; varying vec3 vV; varying vec3 vN;
 #include <common>
+#include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
-void main(){ vP=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; vN=normalMatrix*vec3(0.,0.,1.);
- gl_Position=projectionMatrix*mv;
+void main(){ vP=position.xy; vec4 mvPosition=modelViewMatrix*vec4(position,1.); vV=-mvPosition.xyz; vN=normalMatrix*vec3(0.,0.,1.);
+ gl_Position=projectionMatrix*mvPosition;
  #include <logdepthbuf_vertex>
+ #include <fog_vertex>
 }`;
 
 /** One shader for every veil and halo, switched by `kind`, so there is one program to warm. */
 const FRAG = /* glsl */ `
-uniform float time, veil, near, kind; uniform vec3 tint;
+#define TRAIN_MID 0.
+uniform float time, veil, near, kind, sweep, radius; uniform vec3 tint;
 varying vec2 vP; varying vec3 vV; varying vec3 vN;
 #include <common>
+#include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 ${NOISE}
 void main(){
@@ -90,9 +96,19 @@ void main(){
     float w=fbm(vec2(a*3.,time*.3)); al=veil; c=tint*(.1+.25*w);
   }
   if(r>1.) discard;
-  gl_FragColor=vec4(c,clamp(al,0.,1.));
+  al=clamp(al,0.,1.);
+  if(sweep>0.){          // light tracing the carriage walls where the doorway cuts through them
+    vec2 m=vP*radius-vec2(0.,TRAIN_MID);
+    vec2 q=abs(m)-vec2(1.02,.98);
+    float d=abs(length(max(q,0.))+min(max(q.x,q.y),0.)-.42);
+    float w=.6+.4*n2(vec2(atan(m.y,m.x)*6.,time*5.));
+    float g=(exp(-d*16.)*.95+exp(-d*3.5)*.22*w)*sweep;
+    c=mix(c,mix(tint,vec3(1.),.6),g/(g+al+.001)); al=max(al,g);
+  }
+  gl_FragColor=vec4(c,al);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #include <fog_fragment>
 }`;
 
 const HALO_FRAG = /* glsl */ `
@@ -172,31 +188,67 @@ function masonry(color: Color): Object3D {
   return m;
 }
 
-function puffs(color: Color): Object3D {
-  const n = 46;
-  const m = new InstancedMesh(
-    new IcosahedronGeometry(1, 2),
-    new MeshStandardMaterial({
-      color,
-      roughness: 1,
-      emissive: color,
-      emissiveIntensity: 0.25,
-    }),
-    n,
-  );
+/** Soft puffs that always face the eye, lit from above, thickest at the rim. */
+function puffs(uniforms: Record<string, { value: unknown }>): Object3D {
+  const n = 120;
+  const mat = new ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+uniform float time; varying vec2 vQ; varying float vSeed; varying float vUp; varying float vFade;
+void main(){
+ vQ=position.xy; vSeed=instanceColor.r; 
+ vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+ float size=length((modelMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz);
+ float a=vSeed*6.28+time*.04*(vSeed-.5);
+ vec2 r=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy;
+ vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+ vUp=dot(vec3(position.xy,.35),up);
+ vFade=smoothstep(2.,14.,-c.z);
+ vec4 mvPosition=c+vec4(position.xy*size,0.,0.); vQ=r;
+ gl_Position=projectionMatrix*mvPosition;
+ #include <logdepthbuf_vertex>
+ #include <fog_vertex>
+}`,
+    fragmentShader: /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 tint; uniform float time; varying vec2 vQ; varying float vSeed; varying float vUp; varying float vFade;
+${NOISE}
+void main(){
+ #include <logdepthbuf_fragment>
+ float r=length(vQ);
+ float w=fbm(vQ*1.9+vSeed*40.+time*.03);
+ float a=smoothstep(1.,.15,r+(w-.45)*.9);
+ a*=a*.8*vFade; if(a<.01) discard;
+ vec3 c=tint*mix(.62,1.08,smoothstep(-.7,.8,vUp+(w-.5)*.9));
+ gl_FragColor=vec4(c,a);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ #include <fog_fragment>
+}`,
+    defines: { USE_INSTANCING_COLOR: '' },
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+  });
+  const m = new InstancedMesh(new PlaneGeometry(2, 2), mat, n);
   const r = rand(21);
   const M = new Matrix4();
+  const c = new Color();
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.2;
-    const s = 0.22 + r() * 0.3;
-    const rad = 1.05 + s * 0.75 + r() * 0.35;
-    M.makeScale(s, s * (0.75 + r() * 0.3), s * 1.3).setPosition(
-      Math.cos(a) * rad,
-      Math.sin(a) * rad,
-      (r() - 0.5) * 0.7,
-    );
+    const a = (i / n) * Math.PI * 2 * 3 + r() * 0.3;
+    const s = 0.3 + r() * 0.42;
+    const rad = 0.93 + s * 0.3 + r() * r() * 0.8;
+    M.makeScale(s, s, s).setPosition(Math.cos(a) * rad, Math.sin(a) * rad, (r() - 0.5) * 0.5);
     m.setMatrixAt(i, M);
+    m.setColorAt(i, c.setRGB(r(), 0, 0));
   }
+  m.frustumCulled = false;
+  m.renderOrder = 7;
   return m;
 }
 
@@ -238,7 +290,10 @@ export class Gate {
     near: { value: 0 },
     open: { value: 0 },
     kind: { value: 0 },
+    sweep: { value: 0 },
+    radius: { value: 1 },
     tint: { value: new Color() },
+    ...UniformsUtils.clone(UniformsLib.fog),
   };
   private spin: Object3D[] = [];
   private blades: Object3D[] = [];
@@ -251,6 +306,7 @@ export class Gate {
     const color = new Color(style.color ?? TINT[this.kind]);
     this.uniforms.kind.value = KIND[this.kind];
     this.uniforms.tint.value.copy(color);
+    this.uniforms.radius.value = this.radius;
     for (let i = 0; i < 2; i++) this.build(this.sides[i], color, i);
     for (const g of this.sides) {
       g.matrixAutoUpdate = false;
@@ -276,6 +332,7 @@ export class Gate {
         uniforms: this.uniforms,
         vertexShader: VERT,
         fragmentShader: FRAG,
+        fog: true,
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
@@ -344,7 +401,7 @@ export class Gate {
     } else if (this.kind === 'tunnel') {
       hub.add(masonry(color));
     } else if (this.kind === 'cloud') {
-      hub.add(puffs(color));
+      hub.add(puffs(this.uniforms));
     } else if (this.kind === 'mirror') {
       const silver = new MeshStandardMaterial({
         color: 0xe9eef5,
@@ -396,10 +453,11 @@ export class Gate {
   }
 
   /** near: 0 far away, 1 when the eye is at the doorway. */
-  update(time: number, near: number): void {
+  update(time: number, near: number, sweep = 0): void {
     const u = this.uniforms;
     u.time.value = time;
     u.near.value = near;
+    u.sweep.value = sweep;
     u.veil.value = this.veil;
     u.open.value = this.open;
     const shown = this.kind === 'none' ? 1 : Math.max(0.0001, this.aperture / this.radius);
