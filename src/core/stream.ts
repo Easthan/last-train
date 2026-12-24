@@ -1,6 +1,7 @@
 /** Chunk streaming: builds near things a slice at a time, frees far ones, and never does both in one long frame. */
 import { BufferAttribute, BufferGeometry, Color, Group, Material, Mesh, MeshLambertMaterial, Object3D, Vector3 } from 'three';
 import type { Space } from './space';
+import { grain } from './kit';
 import { freeObject } from './space';
 
 export interface Chunk { group: Group; /** Solid while this chunk is loaded. */ solid(o: Object3D, opts?: { tag?: string; bounce?: number }): void; onFree(fn: () => void): void }
@@ -53,7 +54,7 @@ export class Streamer {
   /** Endless-feeling ground from a height function: levels of detail, skirts, streaming and solidity included. */
   terrain(o: TerrainOpts): Material {
     const S = o.tile ?? 96, high = this.space.quality === 'high', base = o.cell ?? (high ? 2 : 3), view = (o.view ?? 900) * (high ? 1 : 0.8);
-    const mat = this.share(o.material ?? new MeshLambertMaterial({ vertexColors: true }));
+    const mat = this.share(o.material ?? grain(new MeshLambertMaterial({ vertexColors: true })));
     this.space.physics.addHeight((x, z) => (x < o.minX || x > o.maxX || z < o.minZ || z > o.maxZ || o.hole?.(x, z) ? null : o.height(x, z)));
     const live = new Map<string, { lod: number; mesh: Mesh }>(), col = new Color(); let last = new Vector3(1e9, 0, 0), queue: { k: string; x: number; z: number; lod: number; d: number }[] = [];
     const lodAt = (d: number) => (d < S * 1.3 ? 0 : d < S * 2.6 ? 1 : d < S * 5 ? 2 : 3);

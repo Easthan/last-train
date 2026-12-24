@@ -77,14 +77,14 @@ export function installStyle() {
 
   // Every material gets the shared uniforms, including ones with their own onBeforeCompile.
   type Fn = (shader: { uniforms: Record<string, unknown> }, r: unknown) => void;
-  type M = Material & { _ltFn?: Fn; _ltAll?: Fn };
+  // Each patch gets its own wrapper, so `const old = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { old(s, r); … }` chains safely.
+  type M = Material & { _ltAll?: Fn; _ltKey?: string };
+  const base: Fn = (shader) => { Object.assign(shader.uniforms, styleUniforms); };
   Object.defineProperty(Material.prototype, 'onBeforeCompile', {
     configurable: true,
-    get(this: M) {
-      return (this._ltAll ??= (shader, r) => { Object.assign(shader.uniforms, styleUniforms); this._ltFn?.call(this, shader, r); });
-    },
-    set(this: M, fn: Fn) { this._ltFn = fn; },
+    get(this: M) { return this._ltAll ?? base; },
+    set(this: M, fn: Fn) { this._ltAll = (shader, r) => { base(shader, r); fn.call(this, shader, r); }; this._ltKey = (this._ltKey ?? '') + fn.toString(); },
   });
-  Material.prototype.customProgramCacheKey = function (this: M) { return this._ltFn ? this._ltFn.toString() : ''; };
+  Material.prototype.customProgramCacheKey = function (this: M) { return this._ltKey ?? ''; };
 }
 installStyle();

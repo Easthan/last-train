@@ -25,6 +25,8 @@ export interface EnvPreset {
   stars: number; aurora: number; auroraColor: ColorRepresentation;
   rain: number; snow: number; windX: number; windZ: number;
   rim: number;
+  /** Light streaming round things that stand before the sun, 0..1. */
+  shafts: number;
   /** Grade, applied to the final picture. */
   exposure: number; contrast: number; saturation: number; tint: ColorRepresentation; shadowTint: ColorRepresentation; bloom: number; vignette: number;
 }
@@ -34,7 +36,7 @@ export const DEFAULT_ENV: EnvPreset = {
   ambient: 1.1, skyLight: '#bcd4f0', groundLight: '#8d8371',
   fog: 0.0011, fogFalloff: 0.006, fogBase: 0, fogMax: 1,
   clouds: 0.35, cloudColor: '#ffffff', cloudShade: '#a9b7c9', cloudScale: 1, cloudSpeed: 1,
-  stars: 0, aurora: 0, auroraColor: '#63f0c0', rain: 0, snow: 0, windX: 2, windZ: 0.6, rim: 0.4,
+  stars: 0, aurora: 0, auroraColor: '#63f0c0', rain: 0, snow: 0, windX: 2, windZ: 0.6, rim: 0.4, shafts: 0.4,
   exposure: 1, contrast: 1.03, saturation: 0.95, tint: '#ffffff', shadowTint: '#8088a0', bloom: 0.5, vignette: 0.24,
 };
 const COLORS = ['zenith', 'horizon', 'ground', 'sunColor', 'skyLight', 'groundLight', 'cloudColor', 'cloudShade', 'auroraColor', 'tint', 'shadowTint'] as const;

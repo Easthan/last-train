@@ -122,6 +122,8 @@ export class Game {
     this.time += dt; this.save.data.seconds += dt; this.input.poll(dt);
     if (this.input.pressed.map) this.hud.toggleMap(); if (this.input.pressed.back) this.hud.back();
     this.travel.update(dt); const p = this.player; if (p.physics) { const n = Math.max(1, Math.ceil(dt * 61)); for (let i = 0; i < n; i++) { p.update(dt / n, this.input, i === 0, dt); this.input.look.x = this.input.look.y = 0; this.input.pressed.jump = false; } } this.inTrain = p.aboard || this.insideDocked;
+    // Nobody is ever lost off a moving train.
+    if (p.aboard) { const q = p.position; if (q.y < -3 || q.y > 9 || Math.abs(q.x) > 2.6 || q.z < -4 || q.z > TRAIN_LENGTH + 4) { const i = Math.min(CAR.count - 1, Math.max(1, Math.floor(q.z / CAR.pitch))); p.teleport(new Vector3(0, 0.05, CAR.pitch * (i + 0.5))); } }
     this.placeCamera(dt); this.findNear(); if (this.input.pressed.use) this.near?.use(); if (this.input.pressed.alt && !p.aboard) this.travel.space.currentAction?.use(); this.hud.update(dt);
     this.roofT -= dt; if (this.roofT < 0) { this.roofT = 0.3; Env.sheltered = this.inTrain || (!p.aboard && !!p.physics?.raycast(p.position.clone().addScaledVector(p.up, 1.8), p.up, 14)); }
   }
@@ -144,7 +146,7 @@ export class Game {
   get nearest() { return this.near; }
   render() {
     const r = this.renderer; r.info.reset(); const env = this.travel.space.env; env.updateReflections(r); r.setRenderTarget(this.post.target); r.setClearColor(0x000000, 1); r.clear(true, true, true);
-    this.travel.render(r, this.camera); this.stats = { calls: r.info.render.calls, triangles: r.info.render.triangles }; this.post.finish(env, this.time);
+    this.travel.render(r, this.camera); this.stats = { calls: r.info.render.calls, triangles: r.info.render.triangles }; this.post.finish(env, this.time, this.camera);
   }
   start() {
     let last = performance.now(); const loop = (now: number) => {
@@ -153,7 +155,7 @@ export class Game {
     }; requestAnimationFrame(loop);
   }
   /** Drop resolution gently when frames run long; win it back when they do not. */
-  private adapt(dt: number) { if (dt > 0.2) return; this.slow = damp(this.slow || dt, dt, 0.8, dt); this.adaptT += dt; if (this.adaptT < 2.5) return; const goal = 1 / 50; if (this.slow > goal * 1.18 && this.scale > 0.55) { this.scale *= 0.87; this.adaptT = 0; this.resize(); } else if (this.slow < 1 / 57 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.adaptT = -6; this.resize(); } }
+  private adapt(dt: number) { if (dt > 2) return; dt = Math.min(dt, 0.25); this.slow = damp(this.slow || dt, dt, 0.8, dt); this.adaptT += dt; if (this.adaptT < 2.5) return; const goal = 1 / 50; if (this.slow > goal * 1.18 && this.scale > 0.55) { this.scale *= 0.87; this.adaptT = 0; this.resize(); } else if (this.slow < 1 / 57 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.08); this.adaptT = -6; this.resize(); } }
   private adaptT = 0;
 }
 export { CAR, Scene };

@@ -13,6 +13,32 @@ export const matte = (color: ColorRepresentation = '#ffffff', o: MeshLambertMate
 export const painted = (o: MeshLambertMaterialParameters = {}) => new MeshLambertMaterial({ vertexColors: true, ...o });
 /** Metal, glass, lacquer, wet stone: reflects the world's own sky. Costs more; keep for what is near. */
 export const shiny = (color: ColorRepresentation, o: MeshStandardMaterialParameters = {}) => new MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1, ...o });
+/**
+ * Fine texture for big plain surfaces, worked out in the shader: breaks up flat colour close by and fades with distance.
+ * scale: size of the largest mottling in metres. bump: how rough the light falls. Terrain gets this unless you pass your own material.
+ */
+export function grain<M extends MeshLambertMaterial | MeshStandardMaterial>(m: M, o: { scale?: number; amount?: number; bump?: number } = {}): M {
+  const k = `vec4(${(1 / (o.scale ?? 2.4)).toFixed(4)}, ${(o.amount ?? 0.2).toFixed(3)}, ${(o.bump ?? 0.35).toFixed(3)}, 0.0)`;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrain;').replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 gp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        gp = instanceMatrix * gp;
+      #endif
+      vGrain = (modelMatrix * gp).xyz; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vGrain; const vec4 gK = ${k};
+      float gH(vec3 p){ p = fract(p * vec3(.1031, .1130, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+      float gN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(gH(i),gH(i+vec3(1,0,0)),f.x),mix(gH(i+vec3(0,1,0)),gH(i+vec3(1,1,0)),f.x),f.y),mix(mix(gH(i+vec3(0,0,1)),gH(i+vec3(1,0,1)),f.x),mix(gH(i+vec3(0,1,1)),gH(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      float gG = 0.0, gNear = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float gd = length(vViewPosition); gNear = 1.0 - smoothstep(12.0, 46.0, gd); float gMid = 1.0 - smoothstep(60.0, 240.0, gd); vec3 gp = vGrain * gK.x;
+        gG = gMid > 0.0 ? (gN(gp) - .5) * gMid : 0.0; if (gNear > 0.0) gG += ((gN(gp * 4.3) - .5) * .6 + (gN(gp * 17.0) - .5) * .5) * gNear; diffuseColor.rgb *= 1.0 + gG * gK.y * 2.0; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (gNear > 0.0) { vec3 gx = dFdx(-vViewPosition), gy = dFdy(-vViewPosition); float hx = dFdx(gG), hy = dFdy(gG); vec3 r1 = cross(gy, normal), r2 = cross(normal, gx); float gdet = dot(gx, r1); normal = normalize(abs(gdet) * normal - gK.z * .22 * gNear * sign(gdet) * (hx * r1 + hy * r2)); }`);
+  };
+  m.customProgramCacheKey = () => 'grain' + k; return m;
+}
 /** Its own light: lamps, screens, embers. strength above 1 blooms. */
 export const glow = (color: ColorRepresentation, strength = 2) => { const m = new MeshBasicMaterial({ color }); m.color.multiplyScalar(strength); return m; };
 /** Light that adds to what is behind it: beams, halos, sparks. */

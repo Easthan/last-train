@@ -69,6 +69,7 @@ One game, many worlds: soft light, painted colour, and distance that melts into 
 
 - Three's Lambert, Phong, Standard and Toon materials are already patched with wrapped light, a sky-coloured rim and fog that takes the colour of the sky behind it. Use `matte`/`painted` for nearly everything and `shiny` for what is close and wet, glazed or metal.
 - Your art direction lives in palette, light, shape and grade: set `zenith horizon tint shadowTint saturation bloom` with intent. Pick 3 to 5 colours and let one of them be rare.
+- The final pass adds soft contact shadows (PC), sun shafts and bloom. `shafts` in the env sets how strongly light streams past things in front of the sun. Terrain gets fine shader grain by default; put `grain(material, { scale, amount, bump })` on any other big plain surface.
 - Shape before texture. A strong silhouette against the sky beats detail nobody sees. No default-looking primitives: bevel, taper, bend, displace, vary.
 - Custom `ShaderMaterial` is welcome for water, skies, creatures and magic. For matching fog, set `fog: true`, include the fog chunks, and merge `UniformsLib.fog`. Add effects to built-in materials through `onBeforeCompile`; it works together with the shared style. Give each different patch its own `customProgramCacheKey`.
 - Output is linear and unbounded; the final pass does tone and grade. Brightness above about 1.2 blooms. Do not add tone mapping or your own post-processing.
