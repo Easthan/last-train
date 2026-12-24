@@ -210,7 +210,17 @@ void main(){
   #endif
    vec3 e=roomSeen(o,R,log2(max(1.,uRes*rough*rough*1.6)),rough<.36); spec+=e*F*mix(1.,ao,.6)*(1.-smoothstep(.4,.62,rough)); }
   vec3 c=s.c*(1.-s.m)*diff+spec; c+=s.c*s.sheen*pow(1.-NV,2.5)*diff*.7; if(s.m>.5) c+=s.c*diff*.12;
-  c+=s.c*s.g*(.10+uLamp);
+  c+=s.c*s.g*(.015+uLamp*1.05);
+  // The passage between carriages: a small lamp of its own, and daylight glowing through the leather.
+  if(uIndoors>.5&&p.z>9.7&&abs(p.x)<1.3){ vec3 d=vec3(0.,2.05,10.5)-p; float q=dot(d,d),k=smoothstep(9.7,10.,p.z); c+=s.c*k*(uLampTint*(.3+uLamp*.5)*(dot(n,d)*inversesqrt(q)*.4+.6)/(q+.35)+(ltZenith+ltHorizon)*.16*step(.4,p.y)); }
+  #ifdef LOW
+  c+=s.c*s.m*diff*.55;
+  #endif
+  if(uIndoors<.5&&p.z>10.01){
+  #if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
+    vec3 w=toW(n),Lo=inverseTransformDirection(directionalLights[0].direction,viewMatrix); c=s.c*(1.-s.m*.5)*(directionalLights[0].color*max(0.,dot(w,Lo))*outsideShadow(vW+w*.15)+mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,w.y*.5+.5))*.3183;
+  #endif
+  }
   // Under water the light ripples.
   if(uMed.x>.01){ vec2 q=p.xz*.55+p.y*.3; float a=texture2D(uNoise,q*.35+uT*.021).r,b=texture2D(uNoise,q*.41-uT*.019).r; c*=1.+uMed.x*(pow(1.-abs(a-b)*2.,9.)*1.3-.35)*step(.02,dot(diff,vec3(.33))); }
   gl_FragColor=vec4(max(c,0.),1.);
@@ -276,7 +286,7 @@ void main(){
   float ds=uGlass.w; if(ds>.01){ float k=ds*(.12+.55*smoothstep(.3,1.,edge)*texture2D(uNoise,u*1.3).r+.25*smoothstep(.62,.8,texture2D(uNoise,u*7.).g)); add+=ltHorizon*.35*k; cover=mix(cover,.8,k); }
   if(uMed.z>.01){ float sp=smoothstep(.78,.92,texture2D(uNoise,u*5.).b)*smoothstep(.2,.9,edge); add+=(ltSunColor*.10+.04)*sp*uMed.z; }
   float smear=pow(max(0.,dot(-toW(V),ltSunDir)),40.); add+=ltSunColor*smear*.10*(.4+texture2D(uNoise,u*vec2(.8,2.)).r);
-  vec3 col=add+tint; if(inn<.5){ float f=1.-exp(-ltFog.x*dist); col*=1.-f; cover*=1.-f; } gl_FragColor=vec4(max(col,0.),clamp(cover,0.,1.));
+  vec3 col=add+tint; if(inn<.5){ float far=smoothstep(28.,60.,dist)*uLamp; col+=uLampTint*vec3(1.,.85,.7)*far*.55; cover=max(cover,far*.6); float f=1.-exp(-ltFog.x*dist); col*=1.-f; cover*=1.-f; } gl_FragColor=vec4(max(col,0.),clamp(cover,0.,1.));
 }`;
 
 function base(room: Room | null) {
