@@ -95,6 +95,7 @@ export class RailPath {
       _t.toArray(this.tan, i * 3);
     }
     this.buildUps(defaultSpeed);
+    if (!nodes.some((n) => n.up || n.roll)) this.lean();
   }
 
   private buildUps(defaultSpeed: number) {
@@ -156,6 +157,41 @@ export class RailPath {
       const v0 = n0.speed ?? defaultSpeed;
       const v1 = n1.speed ?? defaultSpeed;
       this.spd[i] = v0 + (v1 - v0) * e;
+    }
+  }
+
+  /** Lean a few degrees into curves, wherever the author did not say which way is up. */
+  private lean() {
+    const N = this.n + 1;
+    const w = Math.max(2, Math.round(14 / this.step));
+    const raw = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.max(0, i - w) * 3;
+      const b = Math.min(N - 1, i + w) * 3;
+      // Turn about our own up axis over the window; positive is to the left.
+      _t.fromArray(this.tan, a);
+      _r.fromArray(this.tan, b);
+      _u.fromArray(this.ups, i * 3);
+      const turn = _t.cross(_r).dot(_u);
+      const edge = Math.min(1, Math.min(i, N - 1 - i) / (40 / this.step));
+      raw[i] = Math.max(-0.1, Math.min(0.1, turn * 0.7)) * edge;
+    }
+    // Two box blurs, so the train never flicks.
+    for (let k = 0; k < 2; k++) {
+      const src = raw.slice();
+      let sum = 0;
+      let cnt = 0;
+      for (let i = -w; i < N; i++) {
+        if (i + w < N) (sum += src[i + w]), cnt++;
+        if (i - w - 1 >= 0) (sum -= src[i - w - 1]), cnt--;
+        if (i >= 0) raw[i] = sum / cnt;
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      _t.fromArray(this.tan, i * 3);
+      _u.fromArray(this.ups, i * 3)
+        .applyAxisAngle(_t, -raw[i])
+        .toArray(this.ups, i * 3);
     }
   }
 
