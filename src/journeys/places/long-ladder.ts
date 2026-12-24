@@ -137,6 +137,7 @@ const def: PassageDef = {
     { let best = 0, bd = 1e9; for (let i = 0; i <= 800; i++) { const d = axis.getPointAt(i / 800).distanceTo(v(cross.p, yc)); if (d < bd) { bd = d; best = i / 800; } }
       const i0 = -Math.floor((best * mid) / PITCH), i1 = Math.floor(((1 - best) * mid) / PITCH), flat = new Vector3(cross.fwd.x, 0, cross.fwd.z).normalize();
       for (let i = i0; i <= i1; i++) {
+        if (axis.getPointAt(best + (i * PITCH) / mid).distanceTo(moon.p) < MOON * 0.92) continue;
         const t = best + (i * PITCH) / mid, y = axis.getTangentAt(t), z = flat.clone().addScaledVector(y, -flat.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
         const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)); if (i & 1) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)); links.push({ p: axis.getPointAt(t), q, y: i });
       } }
@@ -188,6 +189,7 @@ const def: PassageDef = {
       const M = moon.p.clone(), hole = `{ vec3 h = vKPos - uDir * dot(vKPos, uDir); if (length(h - vec3(0.0, 2.2, 0.0)) < 9.5) discard; }`, un = { uDir: { value: dir } }, craters: [Vector3, number][] = [];
       for (let i = 0; i < 46; i++) craters.push([new Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), r.range(0.05, 0.3) * r()]);
       const g = warp(new SphereGeometry(1, low ? 72 : 110, low ? 48 : 74), (p) => { const n = p.clone().normalize(); let h = 1 + 0.05 * fbm(n.x * 2.2, n.y * 2.2, n.z * 2.2 + ctx.seed, 5); for (const [c, w] of craters) { const d = n.distanceTo(c) / w; if (d < 1.6) h += w * 0.24 * (smooth(1.6, 1, d) * smooth(0.6, 1, d) * 0.6 - smooth(1, 0.3, d) * 0.75); } p.copy(n).multiplyScalar(MOON * h); });
+      await ctx.breathe();
       sp.mesh(new Shape().add(g, {}, (p) => { const k = p.length() / MOON; return col('#7f7d92', '#f1e6d4', smooth(0.93, 1.05, k + 0.05 * fbm(p.x * 0.03, p.y * 0.03, p.z * 0.03, 3))); }).build(), sky.matte({}, { rim: 0, grain: 0.5, grainSize: 9, head: 'uniform vec3 uDir;', uniforms: un, fragment: hole }), { p: M }, S_M, 3300);
       await ctx.breathe();
       // hitching ring and collar
