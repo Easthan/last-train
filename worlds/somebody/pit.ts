@@ -64,8 +64,8 @@ export async function build(w: World): Promise<Built> {
     k.group.add(puffs(Array.from({ length: 3 }, (_q, i) => { const a = 2.6 + i * 0.85; return [F[0] + Math.cos(a) * 18.3, F[1] + 27.5 + i * 5, F[2] + Math.sin(a) * 18.3] as P3; }), hi ? 12 : 6, { size: [1, 6], rise: 26, life: 12, drift: 5, opacity: 0.3, color: '#d79a9c' }, r));
   }, { ignoreHeight: true });
   for (const [x, z, R, h] of wells) if (h < 0.5) lamps.add(x, -60.5, z, R * 4);
-  ctx.env.zone([PIT.x, -8, PIT.z], 185, 60, { sunIntensity: 2.3, sunColor: '#ffc09a', ambient: 0.98, skyLight: '#9ba2e6', groundLight: '#ff9468', zenith: '#485296', horizon: '#e6a898', fog: 0.0014, fogBase: -40, saturation: 0.86, contrast: 1.12, shadowTint: '#767fb8', bloom: 0.65 });
-  ctx.env.zone([PIT.x, -70, PIT.z], 74, 34, { sunIntensity: 1.2, ambient: 0.8, skyLight: '#8f8ee6', groundLight: '#ff7a44', horizon: '#dc9488', zenith: '#444688', fog: 0.0024, fogBase: -50 });
+  ctx.env.zone([PIT.x, -8, PIT.z], 185, 60, { sunIntensity: 2.3, sunColor: '#ffc09a', ambient: 1.08, skyLight: '#9ba2e6', groundLight: '#d09a96', zenith: '#485296', horizon: '#e6a898', fog: 0.0014, fogBase: -40, saturation: 0.74, contrast: 1.12, shadowTint: '#767fb8', bloom: 0.65 });
+  ctx.env.zone([PIT.x, -70, PIT.z], 74, 34, { sunIntensity: 1.2, ambient: 0.95, skyLight: '#8a92ee', groundLight: '#d88a78', saturation: 0.74, horizon: '#dc9488', zenith: '#444688', fog: 0.0024, fogBase: -50 });
   ctx.interact({ at: [HAND[0] + 0.9, HAND[1] + 1.4, HAND[2] + 0.5], radius: 2.6, label: 'Put your hand in it', use() { if (!ctx.secret('handprint', 'Somebody was here')) ctx.hud.note('It still fits.'); ctx.audio.fm(110, { gain: 0.12, dur: 4, ratio: 1.5, index: 0.8, to: ctx.audio.sfx, reverb: 0.7 }); } });
   const subs = [await foundry(w, lamps, mat, em), await digger(w, lamps, mat)], M = new Matrix4(), Q = new Quaternion(), V = new Vector3(), S = new Vector3(), Z = new Vector3(0, 0, 1), D = new Vector3();
   return {
