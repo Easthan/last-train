@@ -28,6 +28,7 @@ import {
   Vector3,
 } from 'three';
 import type { ColorRepresentation, Object3D } from 'three';
+import { SKY_GLSL } from '../core/style';
 
 export type GateKind = 'ring' | 'tunnel' | 'water' | 'cloud' | 'mirror' | 'iris' | 'none';
 
@@ -45,6 +46,12 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=p*2.03+7.1;a*=.5;}return s;}
+`;
+
+/** The light of the air in whichever scene this side of the gate stands, so cloud is dark at night. */
+const AIR = /* glsl */ `
+${SKY_GLSL}
+vec3 air(){ return clamp(mix(ltHorizon,ltZenith,.2)*1.12+ltSunColor*.06,vec3(.012),vec3(1.1)); }
 `;
 
 const VERT = /* glsl */ `
@@ -65,6 +72,7 @@ uniform float time, veil, near, kind, sweep, radius, sill; uniform vec3 tint;
 varying vec2 vP; varying vec3 vV; varying vec3 vN;
 #include <common>
 #include <fog_pars_fragment>
+${AIR}
 #include <logdepthbuf_pars_fragment>
 ${NOISE}
 void main(){
@@ -87,10 +95,10 @@ void main(){
   }else if(kind<3.5){     // cloud: a soft collar that hides the edge of the opening from any distance
     float w=fbm(vP*2.6+vec2(time*.05,-time*.03)), q=r+(w-.45)*.75;
     float inner=smoothstep(mix(.55,.8,near),1.,max(q,r*r)), outer=1.-smoothstep(1.12,1.88,r+(w-.45)*.9*smoothstep(1.,1.25,r));
-    al=max(r<1.?veil:0.,inner*outer); c=tint*mix(.8,1.04,smoothstep(.25,.65,w+vP.y*.12));
+    al=max(r<1.?veil:0.,inner*outer); c=tint*air()*mix(.8,1.04,smoothstep(.25,.65,w+vP.y*.12));
   }else if(kind<4.5){     // mirror: silver shards that turn clear one by one
     vec2 g=vP*4.; vec2 id=floor(g+vec2(n2(g*1.3),n2(g*1.3+9.))*1.2);
-    float k=h21(id); float on=step(k,veil*1.05);
+    float k=h21(id); float on=1.-step(veil*1.05,k);
     float sheen=.5+.5*sin(k*40.+vV.x*.25+vV.y*.4+time*.6);
     al=on*.92+(1.-on)*.10*sheen*(1.-near); c=mix(tint*.55,vec3(1.),sheen*sheen*.7);
   }else{                  // iris: blades
@@ -217,6 +225,7 @@ void main(){
     fragmentShader: /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
+${AIR}
 #include <logdepthbuf_pars_fragment>
 uniform vec3 tint; uniform float time; varying vec2 vQ; varying float vSeed; varying float vUp; varying float vFade;
 ${NOISE}
@@ -226,7 +235,7 @@ void main(){
  float w=fbm(vQ*1.9+vSeed*40.+time*.03);
  float a=smoothstep(1.,.15,r+(w-.45)*.9);
  a*=a*.8*vFade; if(a<.01) discard;
- vec3 c=tint*mix(.62,1.08,smoothstep(-.7,.8,vUp+(w-.5)*.9));
+ vec3 c=tint*air()*mix(.62,1.08,smoothstep(-.7,.8,vUp+(w-.5)*.9));
  gl_FragColor=vec4(c,a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -418,7 +427,13 @@ export class Gate {
         }
       }
     } else if (this.kind === 'tunnel') {
-      hub.add(masonry(color));
+      // Dark rubble behind the facing stones, so no daylight shows between them.
+      const back = new Mesh(
+        new TorusGeometry(1.3, 0.26, 6, 40),
+        new MeshStandardMaterial({ color: 0x2a2521, roughness: 1, flatShading: true }),
+      );
+      back.scale.z = 0.75;
+      hub.add(back, masonry(color));
     } else if (this.kind === 'cloud') {
       hub.add(puffs(this.uniforms));
     } else if (this.kind === 'mirror') {

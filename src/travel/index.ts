@@ -18,7 +18,7 @@ import { TRAIN_LENGTH, dockMatrix, placeTrain } from '../core/trainspace';
 import type { Game, TrainMotion, TravelSystem, WorldMeta } from '../core/types';
 import { Ride } from './ride';
 import type { SpaceSource } from './ride';
-import { placeSpace, worldSpace } from './spaces';
+import { MAX_PACE, lineSeconds, placeSpace, worldSpace } from './spaces';
 import type { GameSpace, JourneyPlace } from './spaces';
 import { gateCrossing, gateOpening } from './sound';
 import { warm } from './stream';
@@ -45,6 +45,8 @@ interface Journeys {
     to: JourneyWorld,
     seed: number,
     seen: string[],
+    /** Seconds the places should take together, at most. */
+    budget?: number,
   ): { id: string; title: string; spaces: PlaceDef[] };
 }
 const journeys = import.meta.glob<Journeys>('../journeys/index.ts');
@@ -94,6 +96,10 @@ const forJourney = (m: WorldMeta): JourneyWorld => ({
 });
 
 const DOOR_SECONDS = 1.8;
+/** How a whole ride's three minutes are shared out. */
+const LEAVING_SECONDS = 36;
+const ARRIVING_SECONDS = 50;
+const DOORS_AND_STARTING = 14;
 
 export class Travel implements TravelSystem {
   destination: string | null = null;
@@ -116,6 +122,7 @@ export class Travel implements TravelSystem {
       game.renderer,
       {
         length: TRAIN_LENGTH,
+        inside: () => game.player.aboard,
         eyeBack: () => (game.player.aboard ? game.player.position.z : TRAIN_LENGTH / 2),
         place: (route, leg, nose) => {
           if (train.root.parent !== leg.scene) leg.scene.add(train.root);
@@ -229,7 +236,13 @@ export class Travel implements TravelSystem {
     try {
       // A new seed each time, so the same pair of worlds is not the same ride twice.
       const seed = Math.floor(Math.random() * 1e9);
-      const plan = this.planner?.planJourney?.(forJourney(w.meta), forJourney(to), seed, seen);
+      // Under three minutes door to door: the places get what the two worlds leave over.
+      const { path, stop } = this.here;
+      const away = lineSeconds(path, stop! + 60);
+      const pace = Math.min(MAX_PACE, Math.max(1, away / LEAVING_SECONDS));
+      this.ride.stage.leg.pace = pace;
+      const budget = 165 - DOORS_AND_STARTING - away / pace - ARRIVING_SECONDS;
+      const plan = this.planner?.planJourney?.(forJourney(w.meta), forJourney(to), seed, seen, budget);
       defs = plan?.spaces ?? [];
       this.places = defs.map((d) => d.id);
       const chain: SpaceSource[] = defs.map((d) => this.placeSource(d, w.meta, to, seed));

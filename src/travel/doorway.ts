@@ -31,6 +31,9 @@ import {
 } from 'three';
 import type { Object3D, WebGLRenderer, WebGLRenderTarget } from 'three';
 
+/** Draw a space: all of it, or in two goes, the world first and then the train alone. */
+type DrawPart = (camera: PerspectiveCamera, part?: 'world' | 'train') => void;
+
 export interface Doorway {
   /** Doorway frame in the active space: origin on the rail, -Z along travel, +Y up. */
   frame: Matrix4;
@@ -45,7 +48,7 @@ export interface Doorway {
   /** Active space -> that scene. */
   toOther: Matrix4;
   /** Draw that scene with this camera into the bound target, without clearing. */
-  draw: (camera: PerspectiveCamera) => void;
+  draw: DrawPart;
 }
 
 const CUT = 'varying float vS;void main(){if(vS<0.0)discard;gl_FragColor=vec4(0.0);}';
@@ -109,6 +112,7 @@ export class DoorwayRenderer {
     tri.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     const prep = (m: Mesh, order: number) => {
       m.frustumCulled = false;
+      m.layers.enableAll();
       m.matrixAutoUpdate = false;
       m.renderOrder = order;
       m.name = 'doorway-mask';
@@ -194,7 +198,9 @@ export class DoorwayRenderer {
     camera: PerspectiveCamera,
     doors: Doorway[],
     target: WebGLRenderTarget | null,
-    draw: () => void,
+    draw: (part?: 'world' | 'train') => void,
+    /** Draw the train by itself after everything else, so nothing outside can cut into it. */
+    apart = false,
   ): void {
     if (target) _size.set(target.width, target.height);
     else renderer.getSize(_size);
@@ -210,7 +216,12 @@ export class DoorwayRenderer {
       }
     }
     this.drawn = live.length;
-    if (!live.length) return draw();
+    if (!live.length) {
+      if (!apart) return draw();
+      draw('world');
+      renderer.clear(false, true, true);
+      return this.paint(scene, [], () => draw('train'), false);
+    }
     live.sort((a, b) => b.dist - a.dist);
 
     for (const { d, r } of live) {
@@ -238,7 +249,9 @@ export class DoorwayRenderer {
       cam.matrix.copy(cam.matrixWorld);
       cam.matrix.decompose(cam.position, cam.quaternion, cam.scale);
       this.tiltNear(cam, d);
-      this.paint(d.scene, [this.solid, this.punch], () => d.draw(cam));
+      const masks = [this.solid, this.punch];
+      this.paint(d.scene, masks, () => d.draw(cam, apart ? 'world' : undefined));
+      if (apart) this.paint(d.scene, masks, () => d.draw(cam, 'train'), false);
     }
 
     this.setRect(renderer, target, null);
@@ -247,14 +260,18 @@ export class DoorwayRenderer {
       this.placeOpening(this.plugs[i], d);
       return this.plugs[i];
     });
-    this.paint(scene, plugs, draw);
+    this.paint(scene, plugs, () => draw(apart ? 'world' : undefined));
+    if (apart) {
+      renderer.clear(false, true, true);
+      this.paint(scene, plugs, () => draw('train'), false);
+    }
   }
 
   /** Draw with the masks standing in the scene, and any flat background painted under depth. */
-  private paint(scene: Scene, masks: Mesh[], draw: () => void) {
+  private paint(scene: Scene, masks: Mesh[], draw: () => void, flat = true) {
     const bg = scene.background;
     const extra = [...masks];
-    if (bg instanceof Color) {
+    if (flat && bg instanceof Color) {
       this.fillColor.value.copy(bg);
       extra.push(this.fill);
     }
