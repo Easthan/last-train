@@ -43,7 +43,7 @@ function chains(leaves: Medium, enters: Medium): { list: Entry[]; seams: Medium[
  * Chooses the ride. Places the traveller has never seen come first, then those seen longest
  * ago, so no ride repeats another until everything has been seen.
  */
-export function planJourney(from: WorldLike, to: WorldLike, seed: number, seen: string[] = []): JourneyPlan {
+export function planJourney(from: WorldLike, to: WorldLike, seed: number, seen: string[] = [], budget = 165): JourneyPlan {
   const leaves = from.travel?.leaves ?? 'land', enters = to.travel?.enters ?? 'land', r = rng(seed % 1e6);
   const fresh = (p: Entry) => {
     const k = recent.lastIndexOf(p.id); if (k >= 0) return -1.5 * Math.max(0, 1 - (recent.length - 1 - k) / 8);
@@ -52,7 +52,7 @@ export function planJourney(from: WorldLike, to: WorldLike, seed: number, seen: 
   let best: { list: Entry[]; seams: Medium[] } | null = null, top = -Infinity;
   for (const c of chains(leaves, enters)) {
     const secs = c.list.reduce((a, p) => a + p.seconds, 0);
-    const score = c.list.reduce((a, p) => a + fresh(p), 0) / c.list.length + (c.list.length === 1 ? 0.1 : 0.25) - Math.max(0, secs - 165) * 0.02 + r() * 1.1;
+    const score = c.list.reduce((a, p) => a + fresh(p), 0) / c.list.length + (c.list.length === 1 ? 0.1 : 0.25) - Math.max(0, secs - budget) * 0.05 + r() * 1.1;
     if (score > top) { top = score; best = c; }
   }
   if (!best) best = { list: [CATALOG[0]], seams: [leaves, enters] };

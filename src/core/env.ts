@@ -109,6 +109,9 @@ void main(){
 }`;
 
 /** Everything about a space that is neither ground nor object. */
+/** The part of an Env that the final picture is graded by. */
+export type Grade = Pick<Env, 'value' | 'color' | 'sunDir'>;
+
 export class Env {
   /** True while the camera is under a roof, so rain does not fall indoors. */
   static sheltered = false;
