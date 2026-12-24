@@ -13,7 +13,7 @@ export async function open({ url, phone = false, w, h, query = '', live = false,
   const browser = await pw.chromium.launch({ args }); const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, deviceScaleFactor: dpr });
   await ctx.addInitScript(PAD); if (storage) await ctx.addInitScript((s) => { if (!localStorage.getItem('last-train-save')) localStorage.setItem('last-train-save', s); }, JSON.stringify(storage));
   const page = await ctx.newPage(); page.setDefaultTimeout(180000); const errors = [];
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|software|favicon|KHR_parallel/i.test(m.text())) errors.push(m.type() + ': ' + m.text().slice(0, 600)); }); page.on('pageerror', (e) => errors.push('page: ' + String(e.stack ?? e).slice(0, 900)));
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|software|favicon|KHR_parallel|AudioContext was not/i.test(m.text())) errors.push(m.type() + ': ' + m.text().slice(0, 600)); }); page.on('pageerror', (e) => errors.push('page: ' + String(e.stack ?? e).slice(0, 900)));
   await page.goto(`${url}?${live ? '' : 'check=1&'}${query}`); await page.waitForFunction(() => window.__LT?.ready, null, { timeout: 170000 });
   const cdp = await ctx.newCDPSession(page); let n = 0;
   const T = { page, ctx, errors, cdp, ev: (f, a) => page.evaluate(f, a), step: (s) => page.evaluate((t) => window.__LT.step(t, null), s), state: () => page.evaluate(() => window.__LT.state()),
