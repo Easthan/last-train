@@ -33,6 +33,7 @@ export default defineWorld({
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vHw; varying float vHs; float hhH(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); } float hhN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hhH(i),hhH(i+vec2(1,0)),f.x),mix(hhH(i+vec2(0,1)),hhH(i+vec2(1,1)),f.x),f.y); }
         float hhL(float x, float w){ float d = abs(fract(x)-.5), a = fwidth(x); return smoothstep(w + a, w, d) * smoothstep(1.2, .25, a); }`).replace('#include <color_fragment>', `#include <color_fragment>
+        if (vHw.z < -752. && length(vHw.xy - vec2(-170., 22.6)) < 7.4) discard;
         { vec3 q = vHw; float steep = smoothstep(.12,.42,vHs), n = hhN(q.xz*.09)+.5*hhN(q.xz*.31), g = hhN(q.xz*1.7+q.y*1.3);
           float y = q.y + n*3.2; diffuseColor.rgb *= mix(1., mix(.72,1.12, hhN(vec2(y*1.9, dot(q.xz,vec2(.03,.04))))), steep);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93,.66,.38), .5*steep*hhL(y/7.75, .035)); diffuseColor.rgb *= 1. - .34*steep*hhL(y/2.6+.3, .07);
@@ -69,7 +70,7 @@ export default defineWorld({
     const g = (x: number, z: number, up = 0.1): [number, number, number] => [x, ground(x, z) + up, z];
     const tour: TourStop[] = [
       { name: 'promenade', at: [-20, 1.3, 30], look: [-170, 60, -588] }, { name: 'garden', at: g(-50, -60), look: [-170, 80, -588] },
-      { name: 'ledge', at: g(-2, -300), look: [-6, 12, -360], path: [g(-30, -140), g(-26, -230)] }, { name: 'bowl', at: g(-60, -330), look: [-170, 80, -588], via: 'jump' }, { name: 'plateau', at: g(-330, 120), look: [-170, 30, -300], via: 'jump' }, { name: 'dunes', at: [-150, sandAt(-150, 160, HELD)! + 0.2, 160], look: [-158, 10, 235], via: 'jump' },
+      { name: 'ledge', at: g(-2, -300), look: [-6, 12, -360], path: [g(-30, -140), g(-26, -230)] }, { name: 'bowl', at: [-60, Math.max(ground(-60, -330), sandAt(-60, -330, HELD) ?? -99) + 0.2, -330], look: [-170, 80, -588], via: 'jump' },
       { name: 'noon', at: g(-60, -120), look: [-170, 80, -588], via: 'jump', before: () => H.set(12) }, { name: 'night', at: g(-60, -120), look: [-170, 80, -588], via: 'jump', before: () => H.set(23) },
     ];
     if (SOLO) tour.length = 1; for (const p of parts) if (p.tour) tour.push(...p.tour);

@@ -62,7 +62,7 @@ export async function buildLandmarks(w: HH): Promise<Landmarks> {
   const doors = (o: number) => { L.rotation.y = o * 1.75; Rl.rotation.y = -o * 1.75; }; doors(0);
   // ------------------------------------------------ the hand: a bridge when it lies level
   const hand = new Group(); hand.position.set(X, Y, Z + 3.4); ctx.add(hand); const hm = blueMat(), hg = new Mesh(handGeo(Rr - 5, 3.4, 3.6), hm); hg.castShadow = true; hand.add(hg); ctx.physics.add(hg, { moving: true, tag: 'metal' });
-  const cap = new Mesh(merge([paint(at(new CylinderGeometry(6.6, 6.6, 1.4, 40), 0, 0, -2.6, 0, 1, Math.PI / 2), BRASS), paint(at(new CylinderGeometry(3.2, 3.6, 1.2, 28), 0, 0, 2.6, 0, 1, Math.PI / 2), BRASS)]), brass); cap.userData.noCollide = true; hand.add(cap);
+  const cap = new Mesh(merge([paint(at(new TorusGeometry(5.8, 0.8, 8, 48), 0, 0, -2.6), BRASS), paint(at(new CylinderGeometry(3.2, 3.6, 1.2, 28), 0, 0, 2.6, 0, 1, Math.PI / 2), BRASS)]), brass); cap.userData.noCollide = true; hand.add(cap);
   const dialGlow = dialMat, bp = new Vector3();
   const update = () => {
     const h = H.h; pend.rotation.z = w.swing(); room.rotation.z = -pend.rotation.z; hand.rotation.z = -((h - 12) / 24) * Math.PI * 2; lift.position.y = liftY(h);
