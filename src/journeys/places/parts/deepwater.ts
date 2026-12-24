@@ -19,9 +19,9 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
   const U = {
     uY: { value: o.y }, uAmp: { value: amp }, uUnder: { value: 0 }, uIn: { value: 0 }, uNose: { value: new Vector3() }, uFwd: { value: new Vector3() }, uS: { value: 0 }, uBub: { value: 0 },
     uAT: { value: new Color() }, uAH: { value: new Color() }, uWT: { value: new Color() }, uWH: { value: new Color() }, uWB: { value: new Color() }, uSunC: { value: new Color() },
-    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 }, uVeil: { value: 0 },
+    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 }, uVeil: { value: 0 }, uAG: { value: new Color() }, uAD: { value: new Vector3(0, 1, 0) },
   };
-  const head = `uniform vec3 uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam,uVeil; ${WAVE} ${AURORA}`;
+  const head = `uniform vec3 uAG,uAD,uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam,uVeil; ${WAVE} ${AURORA}`;
   // The surface: rings around the eye, fine near and coarse far.
   const SEG = 72, pos: number[] = [0, 0, 0], idx: number[] = []; let rad = 0.7, rings = 0;
   while (rad < 6500) { for (let i = 0; i < SEG; i++) { const a = (i / SEG) * Math.PI * 2; pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad); } rad *= 1.1; rings++; }
@@ -87,7 +87,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
         float d = max(0.0, -e); vec3 c = wat * 0.9 + uWT * exp(-d * 1.6) * 0.55; float ray = kn(vec3(vS.x * 1.1 + vS.y * 0.7, 3.0, t * 0.7)); c += uWT * pow(ray, 3.0) * 0.5 * exp(-d * 0.5);
         col = vec4(c, 0.80); col.rgb = mix(col.rgb, white, clamp(bub * 0.9 + smoothstep(0.55, 0.95, sheetN) * uBub * 0.6, 0.0, 0.9)); col.rgb = mix(col.rgb, white * 1.15, line * 0.9); col.a = mix(col.a, 1.0, line);
       } else if (e > 0.0) {
-        vec3 air = V.y > 0.0 ? mix(uAH, uAT, V.y) : mix(uAH, uDeep, 0.3); col = vec4(mix(air, white * 1.15, line), 0.8);
+        vec3 air = V.y > 0.0 ? mix(uAH, uAT, V.y) : mix(uAH, uDeep, 0.3); { float s = max(dot(V, uAD), 0.0); air += uAG * (pow(s, 7.0) * 0.75 + pow(s, 1.5) * 0.3) + uSunC * smoothstep(0.9985, 0.9995, s) * 3.0; float cl = V.y > 0.0 ? smoothstep(0.42, 0.7, kfbm(vec3(V.xz / (V.y + 0.12) * vec2(1.1, 2.4) + t * 0.004, 2.0))) : 0.0; air = mix(air, uAH * 1.1, cl * 0.6); if (uAur > 0.01) air += aur(V) * step(0.0, V.y); else air = max(vec3(0.0), mix(vec3(dot(air, vec3(0.3, 0.5, 0.2))), air, 1.32) - vec3(0.0, 0.02, 0.0)); } col = vec4(mix(air, white * 1.15, line), 0.82);
       } else {
         float sh = smoothstep(0.62 - 0.35 * uBub, 1.0, sheetN + bub * 0.25) * uBub; float a = clamp(bub * 0.75 * smoothstep(0.0, 0.15, uBub) + sh * 0.85, 0.0, 0.94); a = max(a, line);
         col = vec4(white, a); if (a < 0.01) discard;
@@ -104,7 +104,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
     U.uIn.value = ins; cu.visible = cu.visible && ins > 0;
     w.under = t.eye.y < o.y + wave(t.eye.x, t.eye.z, T) * amp; U.uUnder.value = w.under ? 1 : 0;
     U.uBub.value = (o.bubbles ?? 1) * smooth(o.cross - 70, o.cross + 10, t.s) * (1 - smooth(o.cross + 60, o.cross + 230, t.s));
-    U.uAur.value = A.aurora; U.uVeil.value = o.veil?.(t.u) ?? 0; U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
+    U.uAur.value = A.aurora; U.uVeil.value = o.veil?.(t.u) ?? 0; U.uAG.value.copy(A.glow).multiplyScalar(A.glowAmount); U.uAD.value.copy(A.sun).normalize(); U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
     if (w.under) {
       for (const k of ['top', 'horizon', 'bottom', 'glow', 'sunColor', 'hemiSky', 'hemiGround'] as const) A[k].copy(B[k]);
       for (const k of Object.keys(below.uniforms)) { const v = below.uniforms[k].value; if (k === 'kTime' || k === 'kU') continue; if (typeof v === 'number') sky.uniforms[k].value = v; else if (v instanceof Vector3) (sky.uniforms[k].value as Vector3).copy(v); }

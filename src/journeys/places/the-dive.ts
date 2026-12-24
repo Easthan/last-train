@@ -67,7 +67,9 @@ const def: PassageDef = {
     {
       const s = new Shape(), b = new Shape(), P = (a: number, d: number, z: number) => V(Math.cos(a) * d, Math.sin(a) * d, z);
       for (const z of [-3.4, 3.4]) { s.torus(R, 0.75, { p: [0, 0, z] }, rust, 90).torus(R * 0.86, 0.4, { p: [0, 0, z] }, rust, 70).torus(R * 0.36, 0.45, { p: [0, 0, z] }, rust, 40); }
+      await ctx.breathe();
       for (let i = 0; i < N; i++) {
+        if (i % 6 === 5) await ctx.breathe();
         const a = (i / N) * Math.PI * 2, c = ((i + 0.5) / N) * Math.PI * 2, e = ((i + 1) / N) * Math.PI * 2;
         for (const z of [-3.4, 3.4]) { s.beam(P(a, 4, z * 1.5), P(a, R, z), 0.42, rust); s.beam(P(a, R * 0.86, z), P(c, R, z), 0.34, rust).beam(P(c, R, z), P(e, R * 0.86, z), 0.34, rust); }
         s.beam(P(a, R, -3.4), P(a, R, 3.4), 0.5, rust); s.beam(P(a, R * 0.36, -3.4), P(a, R * 0.86, 3.4), 0.24, rust);
@@ -75,7 +77,7 @@ const def: PassageDef = {
         for (let k = 1; k < 6; k++) if ((i * 3 + k) % 7 < 5) b.ball(0.42, { p: P(a, R * (0.36 + k * 0.1), 4.2) }, '#ffd58a', 0);
       }
       s.cyl(4.4, 4.4, 15, { r: [Math.PI / 2, 0, 0] }, rust, 20).torus(5.6, 0.6, { p: [0, 0, 7] }, '#e2b45c', 24); b.ball(2.2, { p: [0, 0, 8.4] }, '#ffc460', 1);
-      spin.add(newMesh(s, iron), newMesh(b, lamp));
+      await ctx.breathe(); spin.add(newMesh(s, iron), newMesh(b, lamp)); await ctx.breathe();
       const l = new Shape(); for (const z of [-9.5, 9.5]) for (const x of [-34, 34]) { l.beam(V(0, 0, z), V(x, -104, z * 1.9), 2.2, rust); for (let i = 1; i < 6; i++) l.beam(V(x * i / 6, -104 * i / 6, z * (1 + 0.15 * i)), V(-x * i / 6, -104 * i / 6, z * (1 + 0.15 * i)), 0.6, rust); }
       wheel.add(newMesh(l, iron));
     }
@@ -160,7 +162,7 @@ const def: PassageDef = {
       }
       await ctx.breathe(); const g = s.build(); g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(leafAt), 1)); return g;
     };
-    const H = 118, NB = low ? 60 : 104; const arch = await kelp(H, 30, 3, NB, 11, 1); await ctx.breathe(); const arch2 = await kelp(H * 0.94, 32, 3, NB >> 1, 14, 2); await ctx.breathe(); const lone = await kelp(H * 0.8, 3, 1, low ? 30 : 46, 11, 3); await ctx.breathe();
+    const H = 118, NB = low ? 60 : 84; const arch = await kelp(H, 30, 3, NB, 11, 1); await ctx.breathe(); const arch2 = await kelp(H * 0.94, 32, 3, NB * 0.55 | 0, 14, 2); await ctx.breathe(); const lone = await kelp(H * 0.8, 3, 1, low ? 30 : 40, 11, 3); await ctx.breathe();
     const L1: (Pose & { at: number })[] = [], L2: typeof L1 = [], L3: typeof L1 = [], n0 = nave - 190;
     for (let s = n0, i = 0; s < out + 70; s += 46, i++) for (const k of [-1, 1]) for (const row of [0, 1, 2]) {
       const f = tr.at(s), p = tr.offFlat(s + row * 23, k * ([33, 74, 122][row] + 5 * noise2(i, k + row * 9)), 0); if (tr.near(p.x, p.z).d < 27) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 1; const inward = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k);
@@ -227,7 +229,7 @@ const def: PassageDef = {
       s.add(tube([V(-2.6, -0.6, 0), V(-1, 1, 0.4), V(1.2, 0.9, -0.3), V(2.8, -0.8, 0.2)], (t) => 1.5 - Math.abs(t - 0.5), { seg: 8, ring: 7 }), {}, '#5f5a4c');
       for (let i = 0; i < 16; i++) { const a = q() * 6.28, d = q() * 2.6, h = q.range(1.2, 4.2); s.cone(q.range(0.22, 0.5), h, { p: [Math.cos(a) * d, 0.8 + h * 0.4, Math.sin(a) * d * 0.6], r: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] }, tint[i % 3], 5); }
       for (const [x, a] of [[-2, 0.3], [1.6, -0.5]]) s.add(sheet(8, 5, (u0, v, o) => { const t = (u0 - 0.5) * 2.3; o.set(x + Math.sin(t) * v * 3.4, 0.6 + Math.cos(t) * v * 3.8 * (0.9 + 0.1 * Math.cos(u0 * 25)), a + Math.sin(u0 * 9) * 0.25 * v); }), {}, x < 0 ? '#c8508a' : '#f0a04a');
-      const cl: (Pose & { at: number })[] = []; for (let i = 0; i < (low ? 60 : 110); i++) { const x = r.range(dip + 40, out + 40), p = at(x, r.sign() * r.range(13, 95), 0); if (tr.near(p.x, p.z).d < 12) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 0.3; cl.push({ p, r: [0, r() * 6, 0], s: r.range(0.7, 2.1), at: x }); }
+      const cl: (Pose & { at: number })[] = []; for (let i = 0; i < (low ? 50 : 84); i++) { const x = r.range(dip + 40, out + 40), p = at(x, r.sign() * r.range(13, 95), 0); if (tr.near(p.x, p.z).d < 12) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 0.3; cl.push({ p, r: [0, r() * 6, 0], s: r.range(0.7, 2.1), at: x }); }
       sp.scatter(s.build(), sky.matte({ side: 2 }, { rim: 0.3, grain: 0.4, grainSize: 1.5, fragment: `gl_FragColor.rgb += vColor.rgb * 0.12; ${wet}` }), cl, { reach: 230, group: 160 });
     }
 
