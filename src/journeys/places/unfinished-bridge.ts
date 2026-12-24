@@ -5,7 +5,7 @@ import { bump, cloudGeo, cloudMat, col, fbm, flock, lerp, motes, noise2, Passage
 const BAY = 40, FLOOR = -190;
 
 const def: PassageDef = {
-  id: 'unfinished-bridge', title: 'The Unfinished Bridge', from: ['land', 'sea', 'under', 'void'], to: ['sky'], seconds: 62,
+  id: 'unfinished-bridge', title: 'The Unfinished Bridge', from: ['land', 'sea', 'under', 'void', 'sky'], to: ['sky', 'land', 'sea'], seconds: 62,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 11), hand = r.sign();
     const tr = new Track().go(160).go(420, { yaw: 24 * hand }).go(200)

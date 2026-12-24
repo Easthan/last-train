@@ -68,6 +68,15 @@ const def: PassageDef = {
         // Hard inner planes that slide as you pass: the broken light inside a cut stone.
         vec3 q = T * 1.5 + vW * 0.006 / (0.15 + vI.z) + vI.y * 7.0; float a1 = abs(fract(dot(q, vec3(0.62, 0.31, 0.72))) - 0.5), a2 = abs(fract(dot(q, vec3(-0.71, 0.45, 0.33))) - 0.5), a3 = abs(fract(dot(q, vec3(0.15, 0.93, -0.55))) - 0.5);
         float inner = max(a1, a2) * a3 * 4.0, cut = smoothstep(0.3, 0.36, a1) * 0.6 + smoothstep(0.36, 0.4, a2) * 0.5; float glint = smoothstep(0.455, 0.49, max(a1, a3));
+        // What a stone holds when you put your eye to it: veils, growth lines, bubbles with light in them, each at its own depth behind the face.
+        float kd = length(vKRay), nr = smoothstep(190.0, 30.0, kd), vein = 0.0, veil = 0.0, bub = 0.0, grow = 0.0;
+        if (nr > 0.01) { vec3 p1 = (vW + T * 3.0) * 0.16 + vI.y * 9.0, p2 = (vW + T * 9.0) * 0.07 + vI.y * 5.0; float n1 = kn(p1) * 0.6 + kn(p1 * 2.6) * 0.4, n2 = kn(p2) * 0.65 + kn(p2 * 3.1) * 0.35;
+          veil = smoothstep(0.4, 0.75, n2);
+          float c1 = dot(p1, vec3(0.42, 0.3, -0.61)) + n2 * 0.9, c3 = dot(p2, vec3(-0.9, 0.52, 0.7)) + n1 * 0.28, w1 = abs(fract(c1) - 0.5), w3 = abs(fract(c3) - 0.5); // healed cracks: sheets, bright on the edge and feathered to one side
+          vein = smoothstep(0.012 + 0.03 * n1, 0.0, w1) * smoothstep(0.45, 0.62, n2) + smoothstep(0.02, 0.0, w3) * smoothstep(0.4, 0.6, n1) * 0.8 + smoothstep(0.3, 0.0, fract(c1) - 0.5) * step(0.5, fract(c1)) * n1 * n1 * 0.5;
+          float gy = vY * 13.0 + T.y * 1.6 + abs(vE.x - 0.5) * 0.9; grow = smoothstep(0.1, 0.0, abs(fract(gy) - 0.5)) * (0.3 + 0.7 * kh(vec3(floor(gy), vI.y, 2.0)));
+          for (int i = 0; i < 2; i++) { vec3 b = (vW + T * (2.0 + 6.0 * float(i))) * (0.75 - 0.35 * float(i)), id = floor(b); float r0 = kh(id + 3.0); bub += step(0.72, r0) * smoothstep(0.09 + 0.2 * fract(r0 * 9.0), 0.0, length(fract(b) - 0.5)) * (0.5 + 0.5 * sin(kTime * 1.5 + r0 * 90.0)); }
+          vein *= nr; veil *= nr; bub *= nr; grow *= nr; }
         float F = pow(1.0 - abs(dot(N, V)), 3.0), ew = 0.018 + fwidth(vE.x) * 0.9; float eg = max(smoothstep(ew, 0.0, min(vE.x, 1.0 - vE.x)), smoothstep(0.02 + fwidth(vE.y) * 0.9, 0.0, abs(vE.y - 1.0)));
         float key = max(dot(N, Lh), 0.0), thru = pow(max(dot(-N, Lh), 0.0), 2.0) * 0.5 + pow(max(dot(V, Lh), 0.0), 5.0) * 0.9; // light on it, and light through it
         float hl = uGlow * (0.35 + 1.4 * exp(-dH / 330.0)), tip = smoothstep(0.05, 0.95, vY);
@@ -76,7 +85,9 @@ const def: PassageDef = {
         col.rgb += hl * (hi * key * (0.22 + 0.5 * inner) + c * thru * (0.6 + 1.3 * cut + 0.5 * tip));
         col.rgb += hi * eg * (0.05 + 0.2 * on + 0.35 * hl * (key + thru)) + (kSky(reflect(V, N)) * 0.8 + c * 0.25 * on) * F * (0.4 + on);
         col.rgb += hi * front * (0.25 + 1.4 * inner + 0.9 * cut + eg) * 1.1;
-        float near = exp(-dT / 55.0); col.rgb += warm * hi * near * (0.10 + 0.5 * max(dot(N, Lt), 0.0) * (0.4 + inner) + 0.5 * eg + 0.4 * cut) + warm * pow(max(dot(reflect(V, N), Lt), 0.0), 40.0) * exp(-dT / 220.0) * 1.6;`,
+        col.rgb *= 1.0 - nr * 0.62 * (1.0 - 0.75 * veil); col.rgb = mix(col.rgb, col.rgb * (0.35 + c2 * 2.2), veil * 0.7);
+        float life = 0.12 + on * 0.5 + hl * 0.5; col.rgb += (hi * vein * 0.55 + mix(c2, vec3(1.0), 0.3) * grow * 0.3 + mix(hi, vec3(1.0), 0.5) * bub * 1.3) * life;
+        float near = exp(-dT / 48.0); col.rgb += warm * hi * near * (0.03 + 0.22 * max(dot(N, Lt), 0.0) * (0.2 + inner + veil) + 0.5 * eg + 0.25 * cut + 0.5 * vein + 0.5 * bub) + warm * pow(max(dot(reflect(V, normalize(N + 0.05 * (vec3(kn(vW * 0.9), kn(vW * 0.9 + 7.0), kn(vW * 0.9 + 13.0)) - 0.5))), Lt), 0.0), 90.0) * exp(-dT / 160.0) * 0.7;`,
     });
     const plant = (g: BufferGeometry, list: (Pose & { v: number; k: number; z: number })[], s?: [number, number]) => {
       const m = new InstancedMesh(g, gem, list.length), a = new Float32Array(list.length * 3); list.forEach((p, i) => { m.setMatrixAt(i, mat4(p)); a.set([p.v, p.k, p.z], i * 3); });
@@ -87,6 +98,7 @@ const def: PassageDef = {
     const wallAt = (d: Vector3, o = new Vector3()) => { const k = 1 + 0.1 * fbm(d.x * 2.2 + ctx.seed, d.y * 2.2, d.z * 2.2, 4) + 0.02 * noise3(d.x * 14, d.y * 14, d.z * 14); return o.copy(d).multiply(R0).multiplyScalar(k).add(C); };
     const holes = { uA: { value: tr.offFlat(sIn - 70, 0, 3) }, uB: { value: tr.offFlat(sIn + 60, 0, 3) }, uCc: { value: tr.offFlat(sOut - 70, 0, 6) }, uD: { value: tr.offFlat(sOut + 80, 0, 6) } };
     { const g = sheet(low ? 72 : 96, low ? 38 : 50, (u, v, o) => { const a = u * TAU, b = (v - 0.5) * Math.PI; wallAt(new Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), o); });
+      await ctx.breathe();
       const s = new Shape().add(g, {}, (p) => col('#1b1430', '#4a3a68', noise3(p.x * 0.012, p.y * 0.03, p.z * 0.012)));
       sp.mesh(s.build(), sky.matte({ side: 2, flatShading: true }, { rim: 0.2, grain: 0.7, grainSize: 14, head: `${head} uniform vec3 uA, uB, uCc, uD;`, uniforms: { ...uniforms, ...holes }, fragment: `{ vec3 vW = vKW;
           vec3 a = vW - uA, b = uB - uA; if (length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) < 17.0) discard; a = vW - uCc; b = uD - uCc; if (length((a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) * vec3(1.0, 0.5, 1.0)) < 22.0 && vW.y > uCc.y - 7.7) discard;
@@ -107,19 +119,19 @@ const def: PassageDef = {
       return plant(g, list);
     };
     // Towers that lean right into the train's way; then druses, each a fan of blades around a giant.
-    for (let i = 0; i < 4; i++) { grow(crystal(6, 0.8, 0.3), low ? 4 : 6, [260, 540], [0.05, 0.09], (m, w) => m > w * 1.1 + 9 && m < w + 46, 0.35, 60); await ctx.breathe(); }
-    const seeds = low ? 84 : 104, per = low ? 19 : 26, big: G[] = [], small: G[] = [];
+    for (let i = 0; i < 4; i++) { grow(crystal(6, 0.8, 0.3), low ? 4 : 6, [260, 520], [0.05, 0.09], (m, w) => m > w * 1.1 + 21 && m < w + 72, 0.35, 60); await ctx.breathe(); }
+    const seeds = low ? 96 : 150, per = low ? 19 : 26, big: G[] = [], small: G[] = [];
     for (let i = 0; i < seeds; i++) {
       const y = 1 - (2 * (i + 0.5)) / seeds, a = i * 2.39996 + r() * 0.5, c = Math.sqrt(1 - y * y), d0 = new Vector3(Math.cos(a) * c, y, Math.sin(a) * c), size = r.range(0.55, 1.5), v0 = Math.floor(noise3(d0.x * 1.3 + 3, d0.y * 1.3 + ctx.seed, d0.z * 1.3) * 4.6) % 4;
       for (let k = 0; k < per; k++) {
         const f = k / per, off = k ? 0.03 + 0.17 * Math.sqrt(f) * size : 0, b = r() * TAU, d = d0.clone().add(new Vector3(Math.cos(b), Math.sin(b * 1.7), Math.sin(b)).multiplyScalar(off)).normalize(), p = wallAt(d);
         const len = (k ? lerp(135, 16, Math.pow(f, 0.6)) * r.range(0.65, 1.25) : 215) * size, w = len * r.range(0.075, 0.15), dir = d0.clone().multiply(new Vector3(-1 / R0.x, -1 / R0.y, -1 / R0.z)).normalize().addScaledVector(d.clone().sub(d0), 4.2 + r.range(-1, 1)).addScaledVector(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), 0.35).normalize();
-        if (clear(p, dir, len) < w * 1.1 + 13) continue;
+        if (clear(p, dir, len) < w * 1.1 + (k < 6 ? 23 : 15)) continue;
         (k < 6 ? big : small).push({ p: p.addScaledVector(dir, -len * 0.05), q: new Quaternion().setFromUnitVectors(Y, dir), s: [w, len, w], v: (v0 + (r() < 0.14 ? 1 : 0)) % 4, k: r(), z: len / 400 });
       }
       if (i % 5 === 4) await ctx.breathe();
     }
-    plant(crystal(6, 0.76, 0.35), big); plant(crystal(5, 0.68, 0.4), small);
+    await ctx.breathe(); plant(crystal(6, 0.76, 0.35), big); await ctx.breathe(); plant(crystal(5, 0.68, 0.4), small);
     await ctx.breathe();
 
     // Tunnels: banded agate, tall and split like a crack on the way out.
@@ -134,7 +146,7 @@ const def: PassageDef = {
       const m = sky.shader({ transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, fog: 'fade', uniforms, head: `attribute vec2 aE; varying vec2 vE; varying vec3 vN; varying float vY; ${head}`, vertex: 'vE = aE; vN = normalize(mat3(modelMatrix) * (normal / vec3(1.0, 9.0, 1.0))); vY = position.y;', fragment: `
         vec3 V = normalize(vKRay), N = normalize(vN); float F = pow(1.0 - abs(dot(N, V)), 1.6); float ew = 0.02 + fwidth(vE.x); float eg = max(smoothstep(ew, 0.0, min(vE.x, 1.0 - vE.x)), smoothstep(0.02 + fwidth(vE.y), 0.0, abs(vE.y - 1.0)));
         vec3 T = refract(V, faceforward(N, V, N), 0.7); float v = kn(T * 3.0 + vW * 0.015 + kTime * 0.03); vec3 pr = 0.5 + 0.5 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + v * 1.6 + vY * 0.4 + kTime * 0.02));
-        float dT = distance(vW, uT); col.rgb = (pr * (0.03 + F * 0.3) + vec3(1.0, 0.93, 0.85) * eg * 0.8 + pr * smoothstep(0.6, 0.64, v) * 0.16) * (0.06 + uGlow) + vec3(1.0, 0.8, 0.55) * exp(-dT / 90.0) * (F * 0.4 + eg * 0.6); col.a = 0.85;` });
+        float dT = distance(vW, uT); col.rgb = (pr * (0.03 + F * 0.3) + vec3(1.0, 0.93, 0.85) * eg * 0.8 + pr * smoothstep(0.6, 0.64, v) * 0.16) * (0.06 + uGlow) * mix(0.1, 0.8, smoothstep(90.0, 380.0, length(vKRay))) + vec3(1.0, 0.8, 0.55) * exp(-dT / 90.0) * (F * 0.12 + eg * 0.25); { vec3 p = (vW + T * 12.0) * 0.045; float n = kn(p) * 0.6 + kn(p * 2.7) * 0.4; col.rgb += pr * (smoothstep(0.022, 0.0, abs(n - 0.5)) * 0.35 + smoothstep(0.05, 0.0, abs(fract(vY * 11.0 + T.y) - 0.5)) * 0.12) * (0.15 + uGlow * 0.6); } col.a = 0.85;` });
       for (const d of [1, -1]) { const p = mk(d); const me = sp.mesh(c1.clone(), m, p); me.renderOrder = 5; }
       // a ring of splinters that drifts around it
       const ring: (Pose & { v: number; k: number; z: number })[] = []; for (let i = 0; i < 54; i++) { const a = (i / 54) * TAU, d = r.range(66, 84), len = r.range(5, 20), p = H.clone().add(new Vector3(Math.cos(a) * d, Math.sin(a * 2) * 12 + r.range(-7, 7), Math.sin(a) * d)); if (tr.dist(p) > 24) ring.push({ p, r: [r() * 6, r() * 6, r() * 6], s: [len * 0.2, len, len * 0.2], v: i % 4, k: r(), z: 0.1 }); }
@@ -142,7 +154,7 @@ const def: PassageDef = {
       // the train that never left
       for (let c = 0; c < 2; c++) { const z = (c - 0.5) * 21; old.box(3, 2.6, 19.5, { p: [0, 2.4, z] }, '#150d1c').box(3.3, 0.5, 20, { p: [0, 3.9, z] }, '#0c0812'); for (let i = 0; i < 7; i++) old.box(3.08, 1, 1.6, { p: [0, 2.7, z - 8 + i * 2.66] }, c ? '#ffcf8a' : '#ffbf6e'); }
       sp.mesh(old.build(), sky.matte({}, { glowVertex: 0.9, rim: 0.5 }), { p: H.clone().add(new Vector3(0, -12, 0)), r: [0.3, 0.5, 0.22], s: 1.6 });
-      halos(sp, [{ p: H, size: 190, color: '#c9a8ff', a: 0.3 }, { p: H, size: 60, color: '#fff0dc', a: 0.45 }], { gain: uGlow, core: 0.01 });
+      halos(sp, [{ p: H, size: 190, color: '#c9a8ff', a: 0.2 }, { p: H, size: 60, color: '#fff0dc', a: 0.3 }], { gain: uGlow, core: 0.01 });
       halos(sp, [{ p: tr.offFlat(sOut + 26, 0, 6), size: 120, a: 0.7, color: { void: '#fff4e4', deep: '#4fd8e0' }[ends.exit as string] ?? '#ffb98a' }, { p: tr.offFlat(sOut + 26, 0, 10), size: 34, a: 0.8, color: '#fff6ea' }], { gain: uExit, core: 0.01 });
       // Light leaves the heart split into its colours.
       const fans = new Shape(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + r(), b = r.range(-0.5, 0.6), w = r.range(0.09, 0.17); fans.add(sheet(1, 10, (u, v, o) => { const an = a + (u - 0.5) * w * 2, d = 40 + v * 560; o.set(Math.cos(an) * Math.cos(b) * d, Math.sin(b) * d + (u - 0.5) * d * 0.12, Math.sin(an) * Math.cos(b) * d); }), {}, (p) => { const an = Math.atan2(p.z, p.x); let q = (an - a) % TAU; if (q > Math.PI) q -= TAU; if (q < -Math.PI) q += TAU; return new Color(clamp(q / (w * 2) + 0.5), clamp(p.length() / 600), 0); }); }

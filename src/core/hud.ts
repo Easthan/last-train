@@ -1,5 +1,6 @@
 /** Words and buttons over the view. Few, quiet, and out of the way. */
 import type { Game } from './game';
+import { Guide } from './guide';
 import { hash, rng } from './rng';
 import type { WorldMeta } from './types';
 import './hud.css';
@@ -16,6 +17,7 @@ export class Hud {
     addEventListener('resize', () => { if (this.mapOpen) this.drawMap(true); });
     this.diveB = el('button', 'round dive', this.root); this.diveB.setAttribute('aria-label', 'Go down'); this.diveB.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg>'; this.diveB.onpointerdown = (e) => { e.preventDefault(); g.input.dive(true); }; this.diveB.onpointerup = this.diveB.onpointercancel = this.diveB.onpointerleave = () => g.input.dive(false);
     this.actB = el('button', 'action', this.root); const ak = el('kbd', '', this.actB, 'Q'); el('span', '', this.actB); this.actB.onclick = () => g.input.press('alt');
+    this.guide = new Guide(g, el('div', 'hint', this.root), mb);
     this.skipB = el('button', 'skip', this.root, 'Skip this journey'); this.skipB.onclick = () => g.travel.skip(); const dev = () => { this.root.dataset.device = g.input.device; this.pKey.textContent = g.input.device === 'pad' ? 'X' : 'E'; ak.textContent = g.input.device === 'pad' ? 'Y' : 'Q'; }; g.input.onDevice = dev; dev();
   }
   prompt(t: string | null) { if (this.mapOpen || this.menu.classList.contains('on')) t = null; if (t === this.last) return; this.last = t; this.p.classList.toggle('on', !!t); if (t) this.pText.textContent = t; }
@@ -24,8 +26,9 @@ export class Hud {
   /** One short line: what just happened, or what someone says. */
   note(text: string, seconds = 5) { const n = el('div', 'note', this.notes, text); requestAnimationFrame(() => n.classList.add('on')); setTimeout(() => { n.classList.remove('on'); setTimeout(() => n.remove(), 700); }, seconds * 1000); while (this.notes.children.length > 3) this.notes.firstChild!.remove(); }
   secret(title: string, n: number, of: number) { this.note(`✦ ${title} · ${n} of ${of}`, 7); }
+  private guide!: Guide;
   private lastAct: string | null = null;
-  update(dt: number) { this.steer(); const g = this.g, a = g.player.aboard || g.inTrain ? null : g.travel.space.currentAction, t = a ? (typeof a.label === 'function' ? a.label() : a.label) : null; if (t !== this.lastAct) { this.lastAct = t; this.actB.classList.toggle('on', !!t); if (t) this.actB.lastChild!.textContent = t; } this.diveB.classList.toggle('on', g.player.mode !== 'walk'); if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on'); this.skipB.classList.toggle('on', this.g.travel.canSkip); }
+  update(dt: number) { this.steer(); this.guide.update(dt); const g = this.g, a = g.player.aboard || g.inTrain ? null : g.travel.space.currentAction, t = a ? (typeof a.label === 'function' ? a.label() : a.label) : null; if (t !== this.lastAct) { this.lastAct = t; this.actB.classList.toggle('on', !!t); if (t) this.actB.lastChild!.textContent = t; } this.diveB.classList.toggle('on', g.player.mode !== 'walk'); if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on'); this.skipB.classList.toggle('on', this.g.travel.canSkip); }
   back() { if (this.mapOpen) this.toggleMap(); else this.toggleMenu(); }
   private lock() { const open = this.mapOpen || this.menu.classList.contains('on') || !!this.title; const was = this.g.input.enabled; this.g.input.enabled = !open; if (open) this.g.input.releasePointer(); else if (!was) { (document.activeElement as HTMLElement | null)?.blur?.(); this.g.input.grabPointer(); } this.root.classList.toggle('open', open); }
   toggleMap() { if (this.title) return; this.menu.classList.remove('on'); this.mapOpen = !this.mapOpen; this.map.classList.toggle('on', this.mapOpen); if (this.mapOpen) { this.chosen = null; this.drawMap(); } this.lock(); }
@@ -67,11 +70,11 @@ export class Hud {
     pick('Look up and down', [['0', 'Normal'], ['1', 'Inverted']], s.invertY ? '1' : '0', (v) => { s.invertY = v === '1'; g.input.invertY = s.invertY; }); pick('Detail (after reload)', [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low']], s.quality, (v) => { s.quality = v as 'auto'; });
     el('p', 'keys', box, g.input.device === 'touch' ? 'Left thumb walks, push further to run. Right thumb looks. Tap a label to use things, the arrow to jump.' : g.input.device === 'pad' ? 'Left stick walks, right stick looks. A jumps, X uses, R2 runs, View opens the map.' : 'WASD walks, Shift runs, Space jumps, C dives, E uses, Q does what the place allows, M opens the map.');
     const act = el('div', 'act', box); if (document.documentElement.requestFullscreen) el('button', 'close', act, 'Full screen').onclick = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen(); };
-    let sure = false; const rs = el('button', 'close', act, 'Start over'); rs.onclick = () => { if (!sure) { sure = true; rs.textContent = 'Erase progress?'; return; } g.save.reset(); g.save.flush(); location.reload(); }; el('button', 'go', act, 'Back to the train').onclick = () => this.toggleMenu();
+    let sure = false; const rs = el('button', 'close', act, 'Start over'); rs.onclick = () => { if (!sure) { sure = true; rs.textContent = 'Erase progress?'; return; } g.save.reset(); g.save.flush(); location.reload(); }; el('button', 'go', act, 'Back to the game').onclick = () => this.toggleMenu();
   }
   /** Opening words over the moving train. Resolves on the first touch or key. */
   showTitle(again: boolean): Promise<void> {
-    const t = (this.title = el('div', 'title', this.root)); el('h1', '', t, 'The Last Train'); el('p', '', t, again ? 'Your seat is still warm.' : 'It stops everywhere, once more.'); const b = el('button', 'go', t, again ? 'Ride on' : 'Come aboard'); this.lock();
+    document.getElementById('boot')?.remove(); const t = (this.title = el('div', 'title', this.root)); el('h1', '', t, 'The Last Train'); el('p', '', t, again ? 'Your seat is still warm.' : 'It stops everywhere, once more.'); const b = el('button', 'go', t, again ? 'Ride on' : 'Come aboard'); this.lock();
     return new Promise((ok) => { const go = () => { removeEventListener('keydown', key); this.title = null; t.classList.add('off'); setTimeout(() => t.remove(), 1500); this.lock(); ok(); }, key = (e: KeyboardEvent) => { if (['Enter', 'Space', 'KeyE'].includes(e.code)) go(); }; b.onclick = go; addEventListener('keydown', key); const pad = setInterval(() => { if (!this.title) clearInterval(pad); else if (navigator.getGamepads?.().some((p) => p?.buttons.some((x) => x.pressed))) { clearInterval(pad); go(); } }, 100); });
   }
 }

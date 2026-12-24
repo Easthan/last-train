@@ -23,7 +23,7 @@ void foldIt(inout vec3 p, inout vec3 n){
 type Put = { p: Vector3; r?: number; s: number | [number, number, number]; c?: string; at: number };
 
 const def: PassageDef = {
-  id: 'mirror-fold', title: 'The Mirror Fold', from: ['land', 'sea', 'sky', 'space', 'void'], to: ['void'], seconds: 62,
+  id: 'mirror-fold', title: 'The Mirror Fold', from: ['land', 'sea', 'sky', 'space', 'void', 'deep', 'under'], to: ['void'], seconds: 62,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 23), A = r.sign(), low = ctx.quality === 'low';
     const tr = new Track().go(150).go(300, { yaw: -15 * A, bank: -3 * A }).go(380, { yaw: 30 * A, bank: 4 * A }).go(300, { yaw: -15 * A, bank: -3 * A }).go(1360, { bank: 12 * A }).go(60);

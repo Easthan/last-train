@@ -3,7 +3,7 @@ import type { Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3, WebGLRe
 import type { RailNode, RailPath } from '../travel/path';
 import type { Interactable, WorldContext, Space, WorldSpace } from './space';
 import type { Physics } from './physics';
-import type { Env } from './env';
+import type { Env, Grade } from './env';
 import type { Game } from './game';
 
 export type { RailNode, RailPath, WorldContext, Space, WorldSpace };
@@ -56,6 +56,8 @@ export interface TourStop {
    */
   via?: 'walk' | 'jump';
   path?: V3[];
+  /** Reached by a drop, a lift or a ride, so the check does not try to walk back from here on. */
+  oneWay?: boolean;
   /** Runs before the visit, e.g. to trigger the mechanic. */
   before?(): void;
 }
@@ -135,6 +137,8 @@ export interface TravelSystem {
   skip(): void;
   /** Move the train, call train.update, and call space.update(dt, focus) on every live space. */
   update(dt: number): void;
+  /** What the final picture is graded by, when it is not simply the space's own Env. */
+  readonly grade?: Grade;
   /** Draw into the target already bound (use game.renderSpace). */
   render(renderer: WebGLRenderer, camera: PerspectiveCamera): void;
 }

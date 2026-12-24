@@ -36,6 +36,7 @@ Your folder is `worlds/<id>/` and nothing else. It is found automatically; there
 - **s is the train's nose.** `arrival` runs from your entry gate to where the nose stops. `departure` starts at that same point, in the same direction, and runs to your exit gate.
 - **Both 400 m at the very least, 600 to 1500 m to be worth watching.** The path may climb, dive, loop, bank or run upside down. `up` and `roll` steer the tilt; `rail: 'none'` means flying (no track drawn), `'water'` and `'light'` are the other looks.
 - **Straight and level for the last 130 m before the stop**, straight for the first and last 40 m at the gates.
+  Splines bow between far-apart nodes, so end your arrival with the helper: `arrival: [...yours, ...straightIn([0,0,0], heading)]` (0 heads to -Z, 90 to +X), your own last node about 200 m out.
 - **A gate is only a frame: a position, a direction and an up.** The journey ends at a gate frame of its own, and travel joins the two rigidly, so any exit fits any entry. Your scene is drawn live through the doorway before the train is in it. Never build a portal yourself, and put nothing solid within 6 m of the track or right behind the entry gate.
 - **`meta.arrivalMedium` and `departureMedium`** (`land sky sea deep space under void`) tell the journey what the train should be moving through at the gate, so an ocean world puts its gate above its own waves and dives during its arrival. Say how in the two notes.
 - Your world is alive while the train rides through it: `update` runs, chunks stream round the train, zones apply. `onArrive` and `onDepart` mark the doors opening and shutting.
@@ -53,7 +54,7 @@ Your folder is `worlds/<id>/` and nothing else. It is found automatically; there
 | `ctx.stream.region(at, radius, build)` | A chunk: built when the player is near, freed when far. Use `c.group.add(obj)`, `c.solid(obj)`, `c.onFree(fn)`: only these are freed with the chunk, not `ctx.add`, `ctx.interact` or `ctx.onTick` called inside it (pass their removers to `c.onFree`). `ctx.stream.share(x)` for geometry and materials used by several chunks. |
 | `ctx.env.set / to / zone` | Sky, sun, fog, clouds, stars, aurora, rain, snow, wind, rim, exposure and grade. `to(preset, seconds)` changes over time, `zone(at, radius, feather, preset)` by place. All values are in `EnvPreset`. |
 | `ctx.player` | `position velocity launch() teleport() setFlying() frozen killY`, `tuning` (speed, jump, gravity), `gravityField` (walk on spheres, walls, ceilings). Set `tuning`, `killY` and `gravityField` any time, also in `create`: they belong to your world and start when the player steps out. A jump keeps the speed of a moving platform. |
-| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". |
+| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". Not offered through walls, unless you pass `through: true`. |
 | `ctx.action({ label, use, enabled })` | One extra button for your mechanic: Q, pad Y, or a labelled button on touch. |
 | `ctx.secret(id, title)` | Record a find. `ctx.save.get/set` is your own drawer; `ctx.items` (`giveItem hasItem takeItem`) are objects carried between worlds, run by the train team. |
 | `ctx.audio` | `note fm pluck pad hit bed spot clock file`. All stop by themselves on leaving. `spot(at)` is sound from a place. Schedule music with `clock`, never `setInterval`. |
@@ -93,13 +94,13 @@ Cloud machines have no graphics card, so we count instead. Totals include the tr
 
 `create` returns `{ track, tour, update, music?, onArrive?, onDepart?, dispose? }`.
 
-**`tour`** is how the check and the critics see your world: at least 5 `TourStop`s over your regions, landmarks and interiors, `{ name, at, look, via?, path?, before? }`. The check *walks* from each to the next in a straight line (or through `path`), so it proves the place can be explored. Use `via: 'jump'` only where your own mechanic is the way up, and `before()` to set the mechanic going.
+**`tour`** is how the check and the critics see your world: at least 5 `TourStop`s over your regions, landmarks and interiors, `{ name, at, look, via?, path?, before? }`. The check *walks* from each to the next in a straight line (or through `path`), so it proves the place can be explored. Put the walkable stops first. The check walks back to the train from the stops before the first `via: 'jump'` or `oneWay: true`, so mark lifts, rides and drops with one of those. Use `via: 'jump'` only where your own mechanic is the way up, and `before()` to set the mechanic going.
 
 **`music`** is `{ start, update(dt, position), departure }`: a score that answers to where the player is, and a short melody of your own as the train pulls out.
 
 ## The check
 
-`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; anything solid (or the ground) in the train's way; not being able to step off, walk the tour to within 1.6 m of each stop's height, or walk back the same way and board; a prompt that throws when used; chunks that leave things behind when the player goes and returns; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
+`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; anything solid (or the ground) in the train's way; not being able to step off, walk the tour to within 1.6 m of each stop's height, or walk back the same way and board; a prompt that throws when used; an exception in `music`, `onArrive` or `onDepart`; `create` working over 500 ms without a breath, or `update` over 5 ms or 300 KB a frame; chunks that leave things behind when the player goes and returns; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
 
 ## Quality bar
 

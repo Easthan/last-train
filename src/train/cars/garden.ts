@@ -6,15 +6,17 @@ import type { P3 } from '../layout';
 import type { RoomPlan } from './index';
 const V = (x: number, y: number, z: number, w: number) => new Vector4(x, y, z, w), H = Math.PI / 2, PI = Math.PI, iron = st('#e4e8dc', 0.42, 0, 'none'), moss = st('#4a6a4a', 0.85, 0, 'velvet'), soil = st('#3a2619', 1, 0, 'soil'), stone = st('#b9b09c', 0.7, 0, 'marble');
 export const garden: RoomPlan = {
-  trim: { panel: st('#dfe4d6', 0.45), frame: st('#e8ecdf', 0.4), upper: st('#e4e8dc', 0.5), ceil: st('#e8ecdf', 0.6), rib: st('#eef0e6', 0.4), floor: st('#a85a38', 0.3, 0, 'tile'), metal: st('#c8954a', 0.26, 1, 'brass') },
+  trim: { panel: st('#8fae94', 0.4), frame: st('#cfdac6', 0.4), upper: st('#a9c0a8', 0.35, 0, 'none'), ceil: st('#dfe6d2', 0.6), rib: st('#eef0e6', 0.4), floor: st('#a85a38', 0.3, 0, 'tile'), metal: st('#c8954a', 0.26, 1, 'brass') },
   pal: ['#b56a42', '#d8c9a8', '#3f6257', '#8fae8a'], wall: '#c9d2be', ceil: '#dfe8dc',
   lamps: [V(0, 1.95, -7.6, 0.28), V(0, 1.95, -3.6, 0.28), V(0, 2.2, 1.6, 0.26), V(0, 1.95, 5.6, 0.28), V(0, 2.25, 8.8, 0.3), V(0.95, 0.8, 3.3, 0.14)],
   furnish(g) {
     // Beds along both walls: brick-red troughs edged in stone, planted thickly.
     const bed = (s: number, z0: number, z1: number, h: number, w: number) => { const l = z1 - z0, z = (z0 + z1) / 2, x = s * (1.4 - w / 2); g.solid(w, h + 0.35, l, x, (h + 0.35) / 2, z); g.box(w, h, l, x, h / 2, z, st('#9a4f34', 0.75, 0, 'soil'), 0.012); g.box(w + 0.05, 0.05, l + 0.05, x - s * 0.01, h - 0.01, z, stone, 0.016); g.box(w - 0.1, 0.02, l - 0.1, x, h + 0.012, z, soil, 0.004); const n = Math.round(l / 0.36); for (let k = 0; k < n; k++) { const q = z0 + 0.2 + (k * (l - 0.4)) / Math.max(1, n - 1), kind = (['fern', 'flower', 'broad', 'spear', 'flower', 'fern'] as const)[(k * 5 + (s > 0 ? 2 : 0) + Math.abs(Math.round(z0))) % 6]; g.in(M(x + 0.08 * Math.sin(k * 2.4), h, q), () => plant(g, kind, kind === 'flower' ? 0.42 : kind === 'broad' ? 0.55 : 0.4, k * 3 + s * 7 + Math.round(z0), ['#4c7a3e', '#5a8a5a', '#3f6e4a', '#6f8f3a'][k % 4], ['#d8694f', '#e2b04a', '#b47ac0', '#e8a0a8', '#7fa8d8'][(k + (s > 0 ? 3 : 0)) % 5])); } };
-    bed(-1, -9.5, -5.7, 0.42, 0.5); bed(1, -5.6, -1.5, 0.42, 0.5); bed(-1, -5.3, -2.3, 0.42, 0.5); bed(1, 1.6, 2.7, 0.42, 0.5); bed(-1, 2.3, 3.7, 0.42, 0.5); bed(1, 6.0, 7.8, 0.42, 0.46); bed(-1, 6.0, 7.8, 0.42, 0.46);
+    bed(-1, -7.0, -5.7, 0.42, 0.5); // The flower theatre: one pot for each world on the line.
+    for (const [x, y] of [[-0.98, 0.42], [-1.15, 0.66], [-1.3, 0.9]]) { g.box(0.17, 0.025, 2.1, x, y, -8.25, st('#8a5a34', 0.45, 0, 'woodX'), 0.006); g.box(0.012, 0.03, 2.1, x + 0.086, y + 0.012, -8.25, B.brass, 0.003); } for (const z of [-9.25, -8.25, -7.25]) { g.tube([[-0.92, 0, z], [-0.93, 0.42, z], [-1.38, 0.95, z]], 0.014, iron, 8); g.tube([[-1.36, 0, z], [-1.36, 0.95, z]], 0.014, iron); } g.solid(0.5, 0.95, 2.1, -1.14, 0.48, -8.25);
+    bed(1, -5.6, -1.5, 0.42, 0.5); bed(-1, -5.3, -2.3, 0.42, 0.5); bed(1, 1.6, 2.7, 0.42, 0.5); bed(-1, 2.3, 3.7, 0.42, 0.5); bed(1, 6.0, 7.8, 0.42, 0.46); bed(-1, 6.0, 7.8, 0.42, 0.46);
     // Shelf for jars, light behind it.
-    g.box(0.26, 0.03, 2.1, 1.27, 0.725, -7.6, B.brass, 0.008); for (const q of [-0.9, 0, 0.9]) g.tube([[1.38, 0.45, -7.6 + q], [1.2, 0.6, -7.6 + q], [1.16, 0.71, -7.6 + q]], 0.012, B.brass, 8); g.solid(0.3, 0.76, 2.1, 1.26, 0.38, -7.6); g.box(0.24, 0.02, 2.0, 1.27, 0.3, -7.6, st('#dfe4d6', 0.5), 0.004); for (let k = 0; k < 5; k++) place(g, [1.26, 0.31, -8.4 + k * 0.4], 0, () => { pot(g, 0.075 + 0.01 * (k % 3), 0.13); g.in(M(0, 0.12, 0), () => plant(g, k % 2 ? 'spear' : 'fern', 0.17, k + 40)); });
+    g.box(0.26, 0.03, 2.1, 1.27, 0.725, -7.6, B.brass, 0.008); for (const q of [-0.9, 0, 0.9]) g.tube([[1.38, 0.45, -7.6 + q], [1.2, 0.6, -7.6 + q], [1.16, 0.71, -7.6 + q]], 0.012, B.brass, 8); g.solid(0.3, 0.76, 2.1, 1.26, 0.38, -7.6); g.box(0.24, 0.02, 2.0, 1.27, 0.3, -7.6, st('#dfe4d6', 0.5), 0.004); 
     // A little tree by the doors, its crown under the glass.
     tree(g, -0.98, 3.0); fountain(g, 0.98, 3.6);
     // Wire benches, facing over the aisle.
