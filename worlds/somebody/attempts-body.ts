@@ -10,6 +10,10 @@ export function plates(f: Parameters<typeof rawPlates>[0], o: PlateOpts & { /** 
   // A panel is 12 triangles: face, four sides, back. One side to each seam is all anybody can see.
   const keep = [0, 1, 2, 3, 6, 7], h = new BufferGeometry(); for (const n of ['position', 'normal', 'color']) { const a = g.getAttribute(n).array as Float32Array, c = a.length / 108, b = new Float32Array(c * 54); for (let i = 0; i < c; i++) keep.forEach((k, j) => b.set(a.subarray(i * 108 + k * 9, i * 108 + k * 9 + 9), i * 54 + j * 9)); h.setAttribute(n, new BufferAttribute(b, 3)); } g.dispose(); return h;
 }
+/** merge() without the vertex welding: panels share nothing anyway, and this never holds up a frame. */
+export function quick(list: BufferGeometry[]): BufferGeometry {
+  let n = 0; for (const g of list) n += g.index ? g.index.count : g.getAttribute('position').count; const out = new BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const b = new Float32Array(n * 3); let o = 0; for (const g of list) { if (!g.getAttribute(k)) { if (k === 'normal') g.computeVertexNormals(); else if (k === 'color') { b.fill(1, o, o + (g.index ? g.index.count : g.getAttribute('position').count) * 3); o += (g.index ? g.index.count : g.getAttribute('position').count) * 3; continue; } } const a = g.getAttribute(k).array, ix = g.index?.array; if (ix) for (let i = 0; i < ix.length; i++) { const j = ix[i] * 3; b[o++] = a[j]; b[o++] = a[j + 1]; b[o++] = a[j + 2]; } else { b.set(a as Float32Array, o); o += a.length; } } out.setAttribute(k, new BufferAttribute(b, 3)); } list.forEach((g) => g.dispose()); return out;
+}
 export type Surf = (u: number, v: number, out: Vector3) => void;
 type V = [number, number, number];
 export interface Eye { a: number; b: number; s: number }
@@ -51,8 +55,8 @@ export function face(o: FaceOpts) {
   const features = (k: number, r: Rng, lips: string, shade: string | null, th: number, open = false): BufferGeometry[] => {
     const o2: BufferGeometry[] = [], N = (n: number) => Math.max(3, Math.round(n * k)), sh = new Color(lips), lo = '#' + sh.clone().offsetHSL(0, 0, 0.05).getHexString(), W = M.w * 1.02;
     const lip = (dir: number, tall: number): Surf => (u, v, out) => { const x = u * 2 - 1, a = x * W, bow = dir > 0 ? 1 - 0.3 * Math.exp(-((x / 0.13) ** 2)) : 1; const q = Math.pow(Math.max(0, 1 - x * x), 0.62) * tall * bow; at(a, mouth(a) + (dir > 0 ? v * q : (v - 1) * q), out, th * (1.7 + 1.8 * Math.sin(Math.PI * v))); };
-    o2.push(plates(lip(1, 0.095), { nu: N(12), nv: 2, thick: th * 2, lift: th * 0.3, gap: 0.02, wide: 0, colors: [lips] }, r), plates(lip(-1, 0.125), { nu: N(12), nv: 2, thick: th * 2, lift: th * 0.3, gap: 0.02, wide: 0, colors: [lo] }, r));
-    if (shade) for (const e of o.eyes) { const c = new Color(shade), hi = '#' + c.clone().offsetHSL(0, 0, 0.07).getHexString(); o2.push(plates((u, v, out) => { const t = u * Math.PI * 2, q = open ? 0.62 + 0.5 * v : 1.04 - 0.98 * v; at(e.a + (open ? -1 : -1) * -Math.cos(t) * 0.235 * e.s * q, e.b + (open ? -1 : 1) * Math.sin(t) * (Math.sin(t) * (open ? -1 : 1) > 0 ? 0.165 : 0.1) * e.s * q, out, th * 1.8); }, { nu: N(12), nv: open ? 1 : 2, wrap: true, thick: th * 1.4, lift: th * 0.2, gap: 0.02, wide: 0, colors: [shade, hi] }, r)); } return o2;
+    o2.push(plates(lip(1, 0.095), { nu: Math.max(8, N(12)), nv: 2, thick: th * 2, lift: th * 0.3, gap: 0.02, wide: 0, colors: [lips] }, r), plates(lip(-1, 0.125), { nu: Math.max(8, N(12)), nv: 2, thick: th * 2, lift: th * 0.3, gap: 0.02, wide: 0, colors: [lo] }, r));
+    if (shade) for (const e of o.eyes) { const c = new Color(shade), hi = '#' + c.clone().offsetHSL(0, 0, 0.07).getHexString(); o2.push(plates((u, v, out) => { const t = u * Math.PI * 2, q = open ? 0.62 + 0.5 * v : 1.04 - 0.98 * v; at(e.a + (open ? -1 : -1) * -Math.cos(t) * 0.235 * e.s * q, e.b + (open ? -1 : 1) * Math.sin(t) * (Math.sin(t) * (open ? -1 : 1) > 0 ? 0.165 : 0.1) * e.s * q, out, th * 1.8); }, { nu: Math.max(9, N(12)), nv: open ? 1 : 2, wrap: true, thick: th * 1.4, lift: th * 0.2, gap: 0.02, wide: 0, colors: [shade, hi] }, r)); } return o2;
   };
   /** Enamel make-up: lips, blush, lids over a few base colours. */
   const skin = (base: readonly string[], blush: string) => (u: number, v: number, r: Rng) => {
