@@ -1,5 +1,5 @@
 /** A kine alive: body, fins, forest, footing, and the way it swims from place to place with you on its back. */
-import { BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Quaternion, Vector3, type Material } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Quaternion, Vector3, type Material } from 'three';
 import { clamp, damp, lerp, rng, smooth, type WorldContext } from '../../src/core';
 import { FIN_DROP, Kine, type KineSpec } from './kine';
 import { hideMaterial, type HideUniforms } from './mats';
@@ -50,10 +50,10 @@ export function undergrowth(kit: Kit, group: Object3D, k: Kine, cover: Cover, sh
       }); }
   }
 }
-interface Leg { a: Vector3; b: Vector3; ta: Vector3; tb: Vector3; t: number; dur: number; yaw1: number; arc: number; berth: Berth | null; done?: () => void }
+interface Leg { a: Vector3; b: Vector3; ta: Vector3; tb: Vector3; t: number; dur: number; yaw1: number; arc: number; berth: Berth | null; done?: () => void; curve?: CatmullRomCurve3 }
 export class Beast {
   readonly kine: Kine; readonly group = new Group(); readonly hinges: Record<'l' | 'r', Group>; readonly U: HideUniforms; private fU: HideUniforms[] = []; forest!: Forest; readonly parts = new Set<Object3D>(); readonly lamps: Vector3[] = []; private live: { at: Vector3; local: Vector3 }[] = [];
-  berth: Berth | null = null; leg: Leg | null = null; yaw = 0; private pitch = 0; private lay = 0; private sing = 0; private speed = 0; private anchor = new Vector3(); readonly delta = new Matrix4(); dyaw = 0; private prev = new Matrix4(); private ph: number; away = false; calm = 0;
+  berth: Berth | null = null; leg: Leg | null = null; yaw = 0; private pitch = 0; private roll = 0; private lay = 0; private sing = 0; private speed = 0; private anchor = new Vector3(); readonly delta = new Matrix4(); dyaw = 0; private prev = new Matrix4(); private ph: number; away = false; calm = 0;
   private constructor(readonly kit: Kit, readonly s: BeastSpec) { this.kine = new Kine(s); const h = hideMaterial(s.song); this.U = h.U; this.hide = h.m; this.hinges = { l: new Group(), r: new Group() }; this.ph = s.seed * 1.7; }
   private hide: MeshLambertMaterial;
   static async make(kit: Kit, s: BeastSpec, nSlabs: number): Promise<Beast> {
@@ -66,7 +66,7 @@ export class Beast {
     for (const [g, tag] of [[earth, 'earth'], [wood, 'wood']] as const) if (g.count) { const x = new Mesh(g.build(), ghost); x.visible = false; b.group.add(x); x.updateMatrixWorld(true); ctx.physics.add(x, { moving: true, tag }); b.parts.add(x); await ctx.breathe(); }
     for (const p of [...b.parts]) if (p.parent !== b.group) ctx.physics.add(p, { moving: true, tag: 'earth' }); undergrowth(kit, b.group, k, s.cover, s.shrub ?? 2, Math.max(3, Math.round(s.len / 62)), b.live); return b;
   }
-  private place(p: Vector3, yaw: number) { this.anchor.copy(p); this.yaw = yaw; this.group.position.copy(p); this.group.rotation.set(this.pitch, yaw, 0, 'YXZ'); }
+  private place(p: Vector3, yaw: number) { this.anchor.copy(p); this.yaw = yaw; this.group.position.copy(p); this.group.rotation.set(this.pitch, yaw, this.roll, 'YXZ'); }
   /** A point of the beast, in the world. */
   at(x: number, y: number, z: number) { return V(x, y, z).applyMatrix4(this.group.matrixWorld); }
   toLocal(p: Vector3, o = new Vector3()) { return o.copy(p).applyMatrix4(_m.copy(this.group.matrixWorld).invert()); }
@@ -75,26 +75,28 @@ export class Beast {
   poseFor(b: Berth): { p: Vector3; yaw: number; side: 'l' | 'r' } {
     const right = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), side = right.dot(b.out) > 0 ? 'l' : 'r', sd = side === 'l' ? -1 : 1, F = this.kine.finLen, u = (F - 5) / F, a = Math.asin(FIN_DROP); const tip = V(this.kine.joint.x + Math.cos(a) * u * F, this.kine.joint.y - Math.sin(a) * u * F + 0.12, this.kine.joint.z - u * u * F * 0.12); tip.x *= sd; tip.applyAxisAngle(UP, b.yaw); return { p: b.at.clone().sub(tip), yaw: b.yaw, side };
   }
-  swim(to: { p: Vector3; yaw: number }, berth: Berth | null, done?: () => void) {
+  swim(to: { p: Vector3; yaw: number }, berth: Berth | null, done?: () => void, via?: Vector3[]) {
     const a = this.group.position.clone(), b = to.p.clone(), d = a.distanceTo(b), m = clamp(d * 1.1, 150, 620), fwd = (y: number) => V(Math.sin(y), 0, Math.cos(y)); const over = Math.sign(a.x) !== Math.sign(b.x) && Math.abs(a.z) < 520 && Math.abs(b.z) < 520;
-    if (this.berth) this.berth.ref = null; this.berth = null; if (berth) berth.ref = this.s.id; this.leg = { a, b, ta: fwd(this.yaw).multiplyScalar(m), tb: fwd(to.yaw).multiplyScalar(m), t: 0, dur: clamp(d / 19, 13, 40), yaw1: to.yaw, arc: over ? 150 : 14, berth, done }; this.away = !berth;
+    if (this.berth) this.berth.ref = null; this.berth = null; if (berth) berth.ref = this.s.id; this.leg = { a, b, ta: fwd(this.yaw).multiplyScalar(m), tb: fwd(to.yaw).multiplyScalar(m), t: 0, dur: clamp(d / 19, 13, 40), yaw1: to.yaw, arc: over ? 150 : 14, berth, done }; if (via) { const c = new CatmullRomCurve3([a, a.clone().addScaledVector(fwd(this.yaw), 70), ...via, b.clone().addScaledVector(fwd(to.yaw), -80), b], false, 'centripetal'); c.arcLengthDivisions = 400; this.leg.curve = c; this.leg.dur = clamp(c.getLength() / 34, 34, 74); this.leg.arc = 0; } this.away = !berth;
   }
-  call(b: Berth, done?: () => void) { this.swim(this.poseFor(b), b, done); this.shout(); }
-  goHome(done?: () => void) { this.swim(this.s.home, null, done); this.shout(); }
+  call(b: Berth, done?: () => void, via?: Vector3[]) { this.swim(this.poseFor(b), b, done, via); this.shout(); }
+  /** Put it beside the train: the farewell drives it by hand. */
+  escort(p: Vector3, yaw: number, roll: number, row: number) { if (this.leg?.berth) this.leg.berth.ref = null; this.leg = null; if (this.berth) this.berth.ref = null; this.berth = null; this.speed = row * 24; this.place(p, yaw); this.roll = roll; }
+  goHome(done?: () => void, via?: Vector3[]) { this.swim(this.s.home, null, done, via); this.shout(); }
   shout() { this.sing = 1; }
   /** Finish at once: for the check script. */
-  snap(b: Berth | null) { if (this.berth) this.berth.ref = null; if (this.leg?.berth) this.leg.berth.ref = null; this.leg = null; this.berth = b; if (b) b.ref = this.s.id; const q = b ? this.poseFor(b) : this.s.home; this.pitch = 0; this.place(q.p, q.yaw); this.lay = b ? 1 : 0; this.move(0, 0); }
+  snap(b: Berth | null) { if (this.berth) this.berth.ref = null; if (this.leg?.berth) this.leg.berth.ref = null; this.leg = null; this.berth = b; if (b) b.ref = this.s.id; const q = b ? this.poseFor(b) : this.s.home; this.pitch = this.roll = 0; this.place(q.p, q.yaw); this.lay = b ? 1 : 0; this.move(0, 0); }
   get moving() { return !!this.leg; }
   move(dt: number, t: number) {
     const L = this.leg, g = this.group; let bob = 0.9;
     if (L) {
       L.t = Math.min(1, L.t + dt / L.dur); const k = L.t, s = k * k * k * (k * (k * 6 - 15) + 10), s2 = s * s, s3 = s2 * s, h = [2 * s3 - 3 * s2 + 1, s3 - 2 * s2 + s, -2 * s3 + 3 * s2, s3 - s2], dh = [6 * s2 - 6 * s, 3 * s2 - 4 * s + 1, -6 * s2 + 6 * s, 3 * s2 - 2 * s];
-      const at = (c: number[], o: Vector3) => o.set(0, 0, 0).addScaledVector(L.a, c[0]).addScaledVector(L.ta, c[1]).addScaledVector(L.b, c[2]).addScaledVector(L.tb, c[3]); const p = at(h, new Vector3()), v = at(dh, new Vector3()); p.y += L.arc * Math.sin(Math.PI * s) ** 2; v.y += L.arc * Math.PI * Math.sin(2 * Math.PI * s);
+      const at = (c: number[], o: Vector3) => o.set(0, 0, 0).addScaledVector(L.a, c[0]).addScaledVector(L.ta, c[1]).addScaledVector(L.b, c[2]).addScaledVector(L.tb, c[3]); const p = at(h, new Vector3()), v = at(dh, new Vector3()); p.y += L.arc * Math.sin(Math.PI * s) ** 2; v.y += L.arc * Math.PI * Math.sin(2 * Math.PI * s); if (L.curve) { const r = 0.15, e = k < r ? (k * k) / (2 * r) : k > 1 - r ? 1 - r - ((1 - k) * (1 - k)) / (2 * r) : k - r / 2, f = clamp(e / (1 - r)); L.curve.getPointAt(f, p); L.curve.getTangentAt(f, v); v.multiplyScalar(300); }
       const want = Math.hypot(v.x, v.z) > 1 ? Math.atan2(v.x, v.z) : this.yaw; let dy = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; dy = clamp(dy, -0.5 * dt, 0.5 * dt); let y = this.yaw + dy; if (k > 0.86) { let e = ((L.yaw1 - y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; e *= smooth(0.86, 1, k); y += e; }
-      this.speed = p.distanceTo(this.anchor) / Math.max(dt, 1e-3); this.pitch = damp(this.pitch, clamp(-v.y / Math.max(60, Math.hypot(v.x, v.z)), -0.09, 0.09) * Math.sin(Math.PI * k), 1.2, dt); this.place(p, y); bob = 0.9 * (1 - k); this.lay = L.berth ? smooth(0.9, 1, k) : 0;
+      this.speed = p.distanceTo(this.anchor) / Math.max(dt, 1e-3); this.roll = damp(this.roll, L.curve ? clamp(-dy / Math.max(dt, 1e-3), -0.2, 0.2) * 0.42 * Math.sin(Math.PI * k) : 0, 0.8, dt); this.pitch = damp(this.pitch, clamp(-v.y / Math.max(60, Math.hypot(v.x, v.z)), -0.09, 0.09) * Math.sin(Math.PI * k), 1.2, dt); this.place(p, y); bob = 0.9 * (1 - k); this.lay = L.berth ? smooth(0.9, 1, k) : 0;
       if (L.t >= 1) { this.leg = null; this.berth = L.berth; this.yaw = L.yaw1; L.done?.(); }
-    } else { this.speed = damp(this.speed, 0, 1, dt); this.pitch = damp(this.pitch, 0, 1, dt); if (this.berth) { bob = 0; this.lay = 1; } else this.lay = damp(this.lay, 0, 0.7, dt); }
-    g.position.copy(this.anchor); g.position.y += bob * Math.sin(t * 0.45 + this.ph) + (this.berth ? 0.05 * Math.sin(t * 0.6) : 0); g.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    } else { this.speed = damp(this.speed, 0, 1, dt); this.roll = damp(this.roll, 0, 1, dt); this.pitch = damp(this.pitch, 0, 1, dt); if (this.berth) { bob = 0; this.lay = 1; } else this.lay = damp(this.lay, 0, 0.7, dt); }
+    g.position.copy(this.anchor); g.position.y += bob * Math.sin(t * 0.45 + this.ph) + (this.berth ? 0.05 * Math.sin(t * 0.6) : 0); g.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     const row = 0.6 + clamp(this.speed / 22) * 0.9, beat = 0.55 + clamp(this.speed / 30) * 0.5; this.rowT += dt * beat; this.sing = damp(this.sing, 0, 0.22, dt); this.U.uSing.value = damp(this.U.uSing.value, this.sing, 3, dt); this.U.uRow.value = damp(this.U.uRow.value, row, 0.6, dt);
     const side = this.berth ? this.poseFor(this.berth).side : L?.berth ? this.poseFor(L.berth).side : null; (['l', 'r'] as const).forEach((sd, i) => { const sg = sd === 'l' ? 1 : -1, k = side === sd ? this.lay : 0, w = Math.sin(this.rowT + 0.2 * i); this.hinges[sd].rotation.z = sg * lerp(0.05 + 0.26 * row * w, Math.asin(FIN_DROP), k); this.fU[i].uRow.value = 0; this.fU[i].uFlex.value = (1 - k) * -1.5 * Math.cos(this.rowT + 0.2 * i) * row; });
     g.updateMatrixWorld(true); this.delta.copy(this.prev).invert().premultiply(g.matrixWorld); this.prev.copy(g.matrixWorld); this.dyaw = Math.atan2(this.delta.elements[8], this.delta.elements[0]); for (const l of this.live) l.at.copy(l.local).applyMatrix4(g.matrixWorld);
