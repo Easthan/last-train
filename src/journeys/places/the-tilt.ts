@@ -18,7 +18,7 @@ const crisp = (g: BufferGeometry, f: (c: Vector3) => string | Color): BufferGeom
 };
 
 const def: PassageDef = {
-  id: 'the-tilt', title: 'The Tilt', from: ['land', 'sky'], to: ['land', 'sky', 'sea'], seconds: 66,
+  id: 'the-tilt', title: 'The Tilt', from: ['land', 'sky'], to: ['land', 'sky', 'sea'], seconds: 69,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 71), hand = r.sign(), low = ctx.quality === 'low';
     const tr = new Track().go(A1).go(B1 - A1, { yaw: 14 * hand, pitch: -3 }).go(C1 - B1, { yaw: -18 * hand, pitch: -4 })
@@ -180,7 +180,7 @@ const def: PassageDef = {
     {
       const day = [house(8, 6.4, 9, '#fff4e0', '#d8643e', '#3f7fa0'), house(7, 9.6, 8, '#f6d9b0', '#c4502f', '#4c8a6a'), house(9.5, 5, 11, '#fbe9dc', '#e0774a', '#a84a4a')], lists: ReturnType<typeof pose>[][] = [[], [], []], used: [number, number][] = [], smoke: Puff[] = [];
       const put = (s: number, x: number) => { if (used.some((q) => Math.hypot(q[0] - s, q[1] - x) < 12.5)) return; used.push([s, x]); const k = r.range(0.9, 1.25), i = used.length % 3; lists[i].push(pose(s, x, (Math.floor(r() * 4) * Math.PI) / 2 + r.range(-0.15, 0.15), k)); if (used.length % 4 === 0) smoke.push({ p: at(s, x, 13 * k), size: 2.4, a: 0.5 }, { p: at(s, x, 16.5 * k).add(v3(0, 1.5, 0)), size: 3.6, a: 0.35 }, { p: at(s, x, 19 * k).add(v3(0, 5, 0)), size: 5, a: 0.22 }); };
-      for (let i = 0; i < 260 && used.length < (low ? 62 : 96); i++) { const s = r.range(808, 995), a = 21 + r() ** 1.5 * 125; put(s, r.sign() * a); }
+      for (let i = 0; i < 260 && used.length < (low ? 52 : 96); i++) { const s = r.range(808, 995), a = 21 + r() ** 1.5 * 125; put(s, r.sign() * a); }
       for (const [s, x] of [[215, -34], [300, 40], [470, 46], [520, -38], [640, 30], [1180, -36], [1250, 32], [1330, -30], [1420, 30]] as const) { put(s, x); put(s + 15, x * 1.35); }
       await ctx.breathe(); day.forEach((g, i) => sp.scatter(g, paintM, lists[i], { group: 760, reach: low ? 260 : 420 })); puffs(sp, smoke, { s: 850, drift: 0.6 });
       await ctx.breathe();
@@ -199,7 +199,7 @@ const def: PassageDef = {
       const orange = blob('#8fc04e', '#2f6a35', 2, 2, '#ff8a1e'), pink = blob('#ffe3e6', '#e58aa4', 2.2, 2.1), cyp = new Shape().lathe([[0.02, 12], [0.7, 9.6], [1.25, 5], [1.05, 1.6], [0.3, 0.5], [0.25, -1]], {}, (p) => col('#1f4a35', '#4a7f45', p.y / 12 + 0.3 * noise3(p.x * 2, p.y * 2, p.z * 2)), 9).build();
       const o: ReturnType<typeof pose>[] = [], p: typeof o = [], cy: typeof o = [], ok = (s: number, x: number) => Math.abs(s - FALL) > RIV + 12 && Math.abs(x) > 14;
       for (let s = 555; s < 1480; s += low ? 14 : 9) for (let x = low ? -56 : -81; x <= 81; x += low ? 14 : 9) { const z = noise2(Math.floor(s / 46) * 3.3, Math.floor(x / 34) * 5.1); if (!ok(s, x) || town(s) > 0.1 || z < 0.42) continue; (z > 0.62 ? p : o).push(pose(s + r.range(-1, 1), x + r.range(-1, 1), r() * 6, r.range(0.8, 1.2))); }
-      for (let i = 0; i < (low ? 70 : 130); i++) { const s = r.range(120, 1620), x = r.sign() * (15 + r() ** 1.4 * 150); if (ok(s, x)) cy.push(pose(s, x, 0, r.range(0.7, 1.4))); }
+      for (let i = 0; i < (low ? 56 : 130); i++) { const s = r.range(120, 1620), x = r.sign() * (15 + r() ** 1.4 * 150); if (ok(s, x)) cy.push(pose(s, x, 0, r.range(0.7, 1.4))); }
       for (let i = 0; i < 50; i++) { const s = r.range(110, 520); p.push(pose(s, r.sign() * r.range(15, 80), r() * 6, r.range(0.8, 1.3))); }
       const lm = sky.matte({}, { rim: 0.35, grain: 0.45, grainSize: 0.8, glowVertex: 0.14 }); sp.scatter(orange, lm, o, { reach: low ? 150 : 250, group: 130 }); sp.scatter(pink, lm, p, { reach: low ? 150 : 250, group: 130 }); sp.scatter(cyp, lm, cy, { reach: low ? 220 : 480, group: 300 });
       const sheep = new Shape().ball(0.72, { p: [0, 0.95, 0], s: [0.85, 0.8, 1.25] }, '#fff8ea', 1).ball(0.3, { p: [0, 1.15, -1.05] }, '#3a332f', 1); for (const x of [-0.3, 0.3]) for (const z of [-0.5, 0.5]) sheep.cyl(0.08, 0.08, 0.8, { p: [x, 0.35, z] }, '#3a332f', 4);
@@ -269,8 +269,8 @@ const def: PassageDef = {
       for (let i = 0; i < 60 && a.length < 15; i++) { const s = r.range(2360, L + 300), x = (i % 2 ? 1 : -1) * r.range(75, 420), k = r.range(16, 44), p = tr.offFlat(Math.min(L, s), x, 0).setY(SEA - 6); if (tr.dist(p.clone().setY(tr.at(Math.min(L, s)).p.y)) > k * 1.8 + 30 && p.distanceTo(tr.end) > 190) a.push({ p, r: [0, r() * 6, 0], s: k, at: 2600 }); }
       for (let i = 0; i < 26; i++) { const s = END + r.range(-60, 210), f = tr.at(s), k = r.range(2, 9), x = r.sign() * r.range(14 + k, 110); b.push({ p: tr.off(s, x, r.range(-22, 14)), q: f.quat.multiply(new Quaternion().setFromAxisAngle(v3(r(), 1, r()).normalize(), r() * 6)), s: k, at: 2300 }); }
       sp.scatter(rock(ctx.seed + 2, 2.3), rm, a, { reach: 1100 }); { const crumb = warp(new IcosahedronGeometry(1, 2), (p) => { const k = 0.7 + 0.6 * noise3(p.x * 1.6 + 5, p.y * 1.6, p.z * 1.6 + ctx.seed); p.multiplyScalar(k); p.y = p.y > 0 ? p.y * 0.35 : p.y * 1.5; }); sp.scatter(new Shape().add(crumb, {}, (p, n) => (n.y > 0.5 ? col('#5d8f4a', '#a3bd62', noise2(p.x * 4, p.z * 4)) : col('#fff0da', '#c08f7a', noise2(p.y * 6, 3)))).build(), rm, b); }
-      const cm = cloudMat(sp, { lit: '#fff4e2', shade: '#93a5d2', soft: 0.6 }), cl: Pose[] = []; for (let i = 0; i < 220 && cl.length < 24; i++) { const s = r.range(150, L - 100), f = tr.at(s), a = r() * 6.28, d = r.range(180, 1000), p = f.p.clone().add(v3(Math.cos(a) * d, 0, Math.sin(a) * d)).setY(r.range(60, 330) + d * 0.08), z = r.range(34, 90); const rel = p.clone().sub(f.p); if (tr.dist(p) < z * 1.8 + 60 || rel.dot(f.up) < 40) continue; cl.push({ p, r: [0, r() * 6, 0], s: [z * 1.4, z * 0.8, z] }); }
-      sp.scatter(cloudGeo(ctx.seed + 3, low ? 4 : 7), cm, cl);
+      const cm = cloudMat(sp, { lit: '#fff4e2', shade: '#93a5d2', soft: 0.6 }), cl: Pose[] = []; for (let i = 0; i < 220 && cl.length < 14; i++) { const s = r.range(150, L - 100), f = tr.at(s), a = r() * 6.28, d = r.range(180, 1000), p = f.p.clone().add(v3(Math.cos(a) * d, 0, Math.sin(a) * d)).setY(r.range(60, 330) + d * 0.08), z = r.range(34, 90); const rel = p.clone().sub(f.p); if (tr.dist(p) < z * 1.8 + 60 || rel.dot(f.up) < 40) continue; cl.push({ p, r: [0, r() * 6, 0], s: [z * 1.4, z * 0.8, z] }); }
+      sp.scatter(cloudGeo(ctx.seed + 3, low ? 4 : 8), cm, cl);
       const far = (seed: number) => new Shape().add(sheet(8, 60, (u, v, o) => { const s = (v - 0.5) * 2600, a = v * 6.2832 * 1.5 + seed, w = (u - 0.5) * 420 * Math.sin(v * Math.PI) ** 0.6 * (0.8 + 0.4 * noise2(v * 20, seed)); o.set(Math.cos(a) * w, Math.sin(a) * w + 90 * Math.sin(v * 7 + seed), s); }), {}, (p) => col('#8fb06a', '#f3e2c4', noise3(p.x * 0.02, p.y * 0.02, p.z * 0.02) * 1.4 - 0.2)).build();
       const mid = tr.at(850), m2 = tr.at(2450); sp.mesh(far(1), rm, { p: mid.p.clone().addScaledVector(mid.up, 1300).setY(120), r: [0, 0.5, 0] }); sp.mesh(far(4), rm, { p: m2.p.clone().addScaledVector(tr.at(F1).right, -hand * 1500).setY(SEA + 260), r: [0.1, -0.5, 0] });
       const causeway = new Shape(); if (ends.exit !== 'sky') { for (let s = L - 112; s < L; s += 8) { const f = tr.at(s); causeway.box(5, 1, 7.4, { p: tr.off(s, 0, -1.2), q: f.quat }, '#d9c3a4').box(3, 9, 2, { p: tr.off(s, 0, -6), q: f.quat }, '#b99a7c'); } sp.mesh(causeway.build(), rm); }
