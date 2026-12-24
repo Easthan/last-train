@@ -123,9 +123,9 @@ export function shafts(sp: Space, w: Water, list: { p: Vector3; len: number; wid
   g.instanceCount = list.length; g.boundingSphere = new Sphere(new Vector3(), Infinity);
   const op = { value: 1 }, m = sp.sky.shader({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: 'fade', uniforms: { uD: { value: new Vector3(...o.dir).normalize() }, uC: { value: new Color(o.color) }, uOp: op },
-    head: 'attribute vec4 aP; attribute vec3 aQ; uniform vec3 uD, uC; uniform float uOp; varying vec3 vQ; varying float vN;',
-    vertex: `vec3 c = aP.xyz - uD * position.y * aP.w; vec3 side = normalize(cross(uD, c - cameraPosition)); wp = c + side * position.x * aQ.x * (1.0 - position.y * 0.5); vQ = vec3(position.x, -position.y, aQ.z); float d = length(cross(uD, cameraPosition - aP.xyz)); vN = aQ.y * smoothstep(4.0, 26.0, d);`,
-    fragment: `float n = kn(vec3(vQ.x * 2.4 + vQ.z * 50.0, vQ.z * 9.0, kTime * 0.35)) * 0.7 + kn(vec3(vQ.x * 7.0 + vQ.z * 90.0, 2.0, kTime * 0.5)) * 0.3; float a = smoothstep(1.0, 0.2, abs(vQ.x)) * smoothstep(0.25, 0.8, n) * smoothstep(0.0, 0.06, vQ.y) * pow(1.0 - vQ.y, 1.3); col = vec4(uC, a * vN * uOp);`,
+    head: 'attribute vec4 aP; attribute vec3 aQ; uniform vec3 uD, uC; uniform float uOp; varying vec3 vQ; varying float vN, vTop;',
+    vertex: `vTop = aP.y < ${(w.y - 2).toFixed(1)} ? 1.0 : 0.0; vec3 c = aP.xyz - uD * position.y * aP.w; vec3 side = normalize(cross(uD, c - cameraPosition)); wp = c + side * position.x * aQ.x * (1.0 - position.y * 0.5); vQ = vec3(position.x, -position.y, aQ.z); float d = length(cross(uD, cameraPosition - aP.xyz)); vN = aQ.y * smoothstep(4.0, 26.0, d);`,
+    fragment: `float n = kn(vec3(vQ.x * 2.4 + vQ.z * 50.0, vQ.z * 9.0, kTime * 0.35)) * 0.7 + kn(vec3(vQ.x * 7.0 + vQ.z * 90.0, 2.0, kTime * 0.5)) * 0.3; float a = smoothstep(1.0, 0.2, abs(vQ.x)) * smoothstep(0.25, 0.8, n) * smoothstep(0.0, 0.05 + 0.2 * vTop, vQ.y) * pow(1.0 - vQ.y, 1.1); col = vec4(uC, a * vN * uOp);`,
   });
   const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = 12; sp.add(me, o.s, 0);
   sp.onTick((_, t) => { op.value = o.opacity(t.u); me.visible = me.visible && w.under && op.value > 0.01; });
