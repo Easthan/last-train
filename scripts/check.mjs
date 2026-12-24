@@ -27,19 +27,19 @@ async function run(quality, size) {
     // Step out through the open door.
     const outR = await lt((p) => window.__LT.walkTo(p, 1.2), track.doorOut); if (!outR.ok) fail(`cannot step off the train (stopped at ${outR.pos})`); else ok('stepped off the train');
     const st = await lt(() => window.__LT.state()); if (st.inTrain) fail('still counted as aboard after stepping off'); if (!st.grounded && outR.ok) notes.push('player was not standing on the platform right after stepping off');
-    const tour = await lt(() => window.__LT.tour()); if (tour.length < 5) fail(`tour has ${tour.length} stops, needs at least 5`); if (tour.filter((t) => t.via !== 'jump').length < 3) fail('at least 3 tour stops must be reached by walking');
+    const tour = await lt(() => window.__LT.tour()); if (tour.length < 5) fail(`tour has ${tour.length} stops, needs at least 5`); if (tour.filter((t) => t.via !== 'jump').length < 3) fail(`at least 3 tour stops must be reached by walking, this has ${tour.filter((t) => t.via !== 'jump').length}: add stops near the platform, or leave out via:'jump' where one can simply walk (add path: [...] round corners and up stairs)`);
     let walked = 0; let lastWalk = track.doorOut;
     for (let i = 0; i < tour.length; i++) {
       const t = tour[i]; await lt((n) => window.__LT.before(n), i); await lt(() => window.__LT.step(0.2, null));
-      if (!quick && t.via !== 'jump' && (quality === 'high' || i < 3)) { for (const p of [...(t.path ?? []), t.at]) { const r = await lt((q) => window.__LT.walkTo(q), p); if (!r.ok) { fail(`cannot walk to "${t.name}": stuck at ${r.pos}, ${r.left} m short, ${r.dy} m of height left`); await view(`stuck ${t.name}`, await lt((l) => { window.__LT.look(l); return window.__LT.shot(); }, p)); break; } } walked++; lastWalk = t.at; }
+      if (!quick && t.via !== 'jump' && (quality === 'high' || i < 3)) { for (const p of [...(t.path ?? []), t.at]) { const r = await lt((q) => window.__LT.walkTo(q), p); if (!r.ok) { fail(`cannot walk to "${t.name}": stuck at ${r.pos}, ${r.left} m short, ${r.dy} m of height left${Math.abs(r.dy) > 1.6 && r.left < 3 ? " (right spot, wrong level: list the stairs or ramp in path, or use via:'jump' for a lift or ride)" : ''}`); await view(`stuck ${t.name}`, await lt((l) => { window.__LT.look(l); return window.__LT.shot(); }, p)); break; } } walked++; lastWalk = t.at; }
       await lt((s) => { const w = window.__LT.game.player.position; if (Math.hypot(w.x - s.at[0], w.z - s.at[2]) > 3 || Math.abs(w.y - s.at[1]) > 4) window.__LT.teleport(s.at, s.look); }, t);
       const s = await lt(async (l) => { await window.__LT.step(0.8, null); window.__LT.look(l); return window.__LT.shot(0.1); }, t.look), p = await lt(() => window.__LT.state());
       if (p.mode === 'walk' && t.at[1] - p.pos[1] > (p.grounded ? 8 : 1.6)) fail(`nothing to stand on at "${t.name}": fell from ${t.at[1].toFixed(1)} to ${p.pos[1]}`); await view(t.name, s);
     }
     if (walked) ok(`walked ${walked} of ${tour.length} tour stops`);
     if (quality === 'high' && !quick) {
-      // Back from the furthest walked stop, the way we came. Stops reached by the mechanic break the chain.
-      const back = []; for (let i = tour.length - 1; i >= 0; i--) { const t = tour[i]; if (t.via === 'jump') { back.length = 0; continue; } back.push(t.at, ...[...(t.path ?? [])].reverse()); } back.splice(0, Math.max(0, back.length - 14));
+      // Back to the train from the stops before the first jump, ride or one-way drop, the way we came.
+      const chain = []; for (const t of tour) { if (t.via === 'jump' || t.oneWay) break; chain.push(...(t.path ?? []), t.at); } const back = chain.reverse(); back.splice(0, Math.max(0, back.length - 14));
       if (back.length) { await lt((p) => window.__LT.teleport(p), back[0]); await lt(() => window.__LT.step(0.5, null)); for (const p of back.slice(1)) { const r = await lt((q) => window.__LT.walkTo(q, 3), p); if (!r.ok) { fail(`cannot walk back towards the train: stuck at ${r.pos}, ${r.left} m short of ${p}`); await lt((q) => window.__LT.teleport(q), p); } } }
       const b = await lt(async (p) => { const a = await window.__LT.walkTo(p[0], 1.1); const c = await window.__LT.walkTo(p[1], 0.9); return { ...c, first: a.ok, state: window.__LT.state() }; }, [track.board, track.doorIn]);
       if (!b.ok || !b.state.inTrain) fail(`cannot walk back aboard the train (at ${b.pos})`); else ok('walked back aboard'); void lastWalk;

@@ -127,7 +127,7 @@ export class Env {
   private cloudOff = [0, 0];
   private skyMat: ShaderMaterial;
   private pmrem: WebGLRenderTarget | null = null;
-  private pmremAt = -99; private pmremSum = -1;
+  private pmremAt = -99; private pmremSum = -1; private pmremLum = 1;
   constructor(private scene: Scene, private quality: Quality) {
     this.base = pack(DEFAULT_ENV); this.cur = this.base.slice(); this.goal = this.base.slice(); this.from = this.base.slice();
     scene.fog = new Fog(0xffffff, 1, 10);
@@ -227,14 +227,18 @@ export class Env {
   }
   /** Soft reflections of the sky for shiny (Standard/Physical) materials; rebuilt when the light has changed. */
   updateReflections(renderer: WebGLRenderer, force = false) {
-    let sum = 0; for (let i = 0; i < 12; i++) sum += this.cur[i] * (i + 1); sum += this.value('sunElevation') * 0.05 + this.value('sunAzimuth') * 0.01;
-    if (!force && (Math.abs(sum - this.pmremSum) < 0.06 || this.time - this.pmremAt < 1.5)) return;
+    // Rebuilding is dear, so between rebuilds only the strength follows the light.
+    let sum = 0; for (let i = 0; i < 12; i++) sum += this.cur[i] * (i + 1); sum += this.value('sunElevation') * 0.03;
+    const lum = 0.05 + (this.zenith.r + this.horizon.r) * 0.2126 + (this.zenith.g + this.horizon.g) * 0.7152 + (this.zenith.b + this.horizon.b) * 0.0722;
+    if (this.pmrem) this.scene.environmentIntensity = 0.8 * clamp(lum / this.pmremLum, 0.1, 4);
+    if (!force && (Math.abs(sum - this.pmremSum) < 0.35 || this.time - this.pmremAt < (this.quality === 'high' ? 8 : 20))) return;
+    this.pmremLum = lum;
     this.pmremSum = sum; this.pmremAt = this.time;
     const gen = pmremFor(renderer); const old = this.pmrem;
     this.apply();
     const parent = this.sky.parent, tmp = new Scene(); tmp.add(this.sky);
     const auto = renderer.autoClear; renderer.autoClear = true;
-    this.pmrem = gen.fromScene(tmp, 0.02, 0.1, 10, { size: 64 });
+    this.pmrem = gen.fromScene(tmp, 0, 0.1, 10, { size: this.quality === 'high' ? 64 : 32 });
     renderer.autoClear = auto;
     parent?.add(this.sky);
     this.scene.environment = this.pmrem.texture; this.scene.environmentIntensity = 0.8;

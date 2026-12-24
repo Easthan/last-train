@@ -1,7 +1,7 @@
 /** Ready-made parts so worlds spend their time on what is theirs: materials, painted textures, merging, track, platforms. */
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, ShapeUtils, Vector2, Vector3, type ColorRepresentation, type MeshLambertMaterialParameters, type MeshStandardMaterialParameters } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { RailPath } from '../travel/path';
+import type { RailNode, RailPath } from '../travel/path';
 import type { Space } from './space';
 import { fbm3, noise3 } from './rng';
 import { PLATFORM, TRAIN_LENGTH } from './trainspace';
@@ -77,6 +77,13 @@ export function sweep(outline: Vector2[], frames: Matrix4[], cap = true): Buffer
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); const r = g.toNonIndexed(); r.computeVertexNormals(); g.dispose(); return r;
 }
 
+/**
+ * The last nodes of an arrival: dead straight and level into the stop. heading is the way the train faces, in degrees (0 is -Z, 90 is +X).
+ * Put your own nodes before it, the last about 200 m out: arrival: [...mine, ...straightIn([0, 0, 0], 0)]
+ */
+export function straightIn(stop: [number, number, number], heading: number, speed = 16): RailNode[] {
+  const a = (heading * Math.PI) / 180, dx = Math.sin(a), dz = -Math.cos(a); return [175, 150, 110, 70, 35, 0].map((d) => ({ p: [stop[0] - dx * d, stop[1], stop[2] - dz * d], speed: d > 100 ? speed : Math.max(5, speed * (0.4 + d / 180)) }));
+}
 export interface TrackLook { rail?: ColorRepresentation; sleeper?: ColorRepresentation; sleepers?: boolean; every?: number; bed?: ColorRepresentation | null; glow?: number }
 /** Draw the track along a path wherever the path's nodes say there are rails. Split in pieces, so far ones are culled. */
 export function buildTrack(path: RailPath, look: TrackLook = {}): Group {

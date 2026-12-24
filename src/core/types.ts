@@ -56,6 +56,8 @@ export interface TourStop {
    */
   via?: 'walk' | 'jump';
   path?: V3[];
+  /** Reached by a drop, a lift or a ride, so the check does not try to walk back from here on. */
+  oneWay?: boolean;
   /** Runs before the visit, e.g. to trigger the mechanic. */
   before?(): void;
 }
