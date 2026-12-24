@@ -416,7 +416,7 @@ export class Ride {
       want = Math.min(want, 4 + gone * 0.22);
     }
     let brakeTo = this.stopAt;
-    if (!last.space.isWorld || this.stages.length === 1) {
+    if (this.stopAt === Infinity) {
       // Nothing joined on beyond the last stage yet.
       const end = this.route.end(last.leg);
       const { loop } = last.space;

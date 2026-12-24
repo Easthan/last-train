@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Ride from one world to another and look out of the window the whole way.
- *   npm run ride -- <from> <to> [--view L|R|F|B|X] [--places a,b] [--every 6] [--skip 20] [--phone] [--out dir] [--size 640x360] [--seams]
+ *   npm run ride -- <from> <to> [--view L|R|F|B|X] [--places a,b] [--every 6] [--skip 20] [--phone] [--out dir] [--size 640x360] [--seams] [--fast]
  * Views: Left and Right window, Front, Back, X outside. --places forces the in-between places.
- * --seams takes pictures only near doorways. Prints what each stretch costs and anything that would hitch.
+ * --seams takes pictures only near doorways. --fast draws only the pictures.
+ * Prints what each stretch costs and anything that would hitch.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { openGame } from './lib.mjs';
@@ -13,7 +14,7 @@ const [width, height] = opt('--size', phone ? '390x780' : '640x360').split('x').
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const g = await openGame({ phone, width, height, query: `quality=${phone ? 'low' : 'high'}` }), { page } = g;
 const t0 = Date.now(), log = []; let n = 0;
-await page.evaluate(async ([from, to, view, places]) => {
+await page.evaluate(async ([from, to, view, places, fast]) => {
   const LT = window.__LT, G = LT.game, T = G.travel, V = G.player.position.constructor; await LT.dock(from); await LT.step(0.5, null);
   if (places) { const J = await import(/* @vite-ignore */ '/src/journeys/index.ts'), W = (i) => G.worlds.find((w) => w.id === i); const plan = J.planPlaces(places.split(','), W(from)?.departureMedium, W(to)?.arrivalMedium); T.planner = { planJourney: () => plan }; }
   const p = G.player, stand = { L: [-0.75, Math.PI / 2 - 0.45], R: [0.75, -Math.PI / 2 + 0.45], F: [0, 0], B: [0, Math.PI], X: [0, 0] }[view];
@@ -22,13 +23,13 @@ await page.evaluate(async ([from, to, view, places]) => {
   window.__draw = () => { __aim(); G.placeCamera(0); const c = G.camera; if (view === 'X' && p.aboard) { const m = G.train.cars[1].matrixWorld, o = new V(9, 5.5, 0).applyMatrix4(m), l = new V(-3, 2, -60).applyMatrix4(m); c.position.copy(o); c.up.setFromMatrixColumn(m, 1); c.lookAt(l); c.up.set(0, 1, 0); c.updateMatrixWorld(); }
     const pr = G.renderer.info.programs.length, tm = performance.now(); G.render(); const s = LT.stats(); return { ms: performance.now() - tm, made: s.programs - pr, calls: s.calls, tris: s.triangles, geo: s.geometries, tex: s.textures }; };
   __aim(); await LT.step(0.1, null); if (view === 'X') T.ride.apart = false; T.depart(to); if (T.state === 'docked') throw new Error('did not depart');
-  window.__go = async (sec) => { const r = T.ride; let worst = null, hitch = 0; for (let t = 0; t < sec - 1e-6; t += 1 / 30) { __aim(); const q = performance.now(); G.update(1 / 30); hitch = Math.max(hitch, performance.now() - q); if (Math.round(t * 30) % 5 === 4) await new Promise((f) => setTimeout(f, 0));
-      const near = r.stages.some((s) => s.gate && Math.abs(s.leg.start - (r.nose - at)) < 90 && s.gate.open > 0); if (Math.round(t * 30) % (near ? 6 : 30) === 0) { const d = __draw(); if (!worst || d.calls > worst.calls) worst = { ...d, made: (worst?.made ?? 0) + d.made }; else worst.made += d.made; } }
-    const d = __draw(); return { ...r.stats(), eyeToGate: Math.min(...r.stages.map((s) => (s.gate ? Math.abs(s.leg.start - (r.nose - at)) : 1e9))), worst, update: hitch, geo: d.geo, tex: d.tex, made: d.made, travel: T.state, canSkip: T.canSkip }; };
-}, [from, to, view, places]);
+  window.__go = async (sec, shoot) => { const r = T.ride; let worst = null, hitch = 0; for (let t = 0; t < sec - 1e-6; t += 1 / 30) { __aim(); const q = performance.now(); G.update(1 / 30); hitch = Math.max(hitch, performance.now() - q); if (Math.round(t * 30) % 5 === 4) await new Promise((f) => setTimeout(f, 0));
+      const near = r.stages.some((s) => s.gate && Math.abs(s.leg.start - (r.nose - at)) < 90 && s.gate.open > 0); if (!fast && Math.round(t * 30) % (near ? 6 : 30) === 0) { const d = __draw(); if (!worst || d.calls > worst.calls) worst = { ...d, made: (worst?.made ?? 0) + d.made }; else worst.made += d.made; } }
+    const eyeGate = Math.min(...r.stages.map((s) => (s.gate ? Math.abs(s.leg.start - (r.nose - at)) : 1e9))); const d = fast && !shoot && !(eyeGate < 75) && T.state !== 'docked' ? { calls: 0, tris: 0, geo: 0, tex: 0, made: 0 } : __draw(); worst ??= d; return { ...r.stats(), eyeToGate: Math.min(...r.stages.map((s) => (s.gate ? Math.abs(s.leg.start - (r.nose - at)) : 1e9))), worst, update: hitch, geo: d.geo, tex: d.tex, made: d.made, travel: T.state, canSkip: T.canSkip }; };
+}, [from, to, view, places, has('--fast')]);
 let t = 0, last = -1e9, skipped = false;
 while (t < 420) {
-  const s = await page.evaluate((x) => window.__go(x), 0.5); t += 0.5; const near = s.eyeToGate < 75; if (t >= skipAt && !skipped) { skipped = true; console.log('  skip:', await page.evaluate(() => window.__LT.game.travel.ride.skip())); }
+  const s = await page.evaluate(([x, y]) => window.__go(x, y), [0.5, t + 0.5 - last >= every]); t += 0.5; const near = s.eyeToGate < 75; if (t >= skipAt && !skipped) { skipped = true; console.log('  skip:', await page.evaluate(() => window.__LT.game.travel.ride.skip())); }
   log.push({ t, ...s }); const shoot = has('--seams') ? near : near || t - last >= every || s.travel === 'docked';
   if (s.worst.made || s.made) console.log(`  t=${t}: ${s.worst.made + s.made} shaders compiled late in ${s.space}`);
   if (shoot) { last = t; const name = `${String(++n).padStart(3, '0')}-${t}s-${s.space}`; await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); console.log(`${String(n).padStart(3)} t=${t} ${s.space} ${s.nose}m ${s.speed}m/s [${s.stages.join(' > ')}] doors ${s.doorways} · ${s.worst.calls} calls ${(s.worst.tris / 1e6).toFixed(2)}M · update ${s.update.toFixed(0)}ms · geo ${s.geo} tex ${s.tex}${s.building ? ' · building ' + s.building : ''}`); }
