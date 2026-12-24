@@ -8,7 +8,7 @@
  * train holds in a repeating stretch, or eases off, and its gate stays shut.
  */
 import { Color, Matrix4, Vector3 } from 'three';
-import type { Material, Mesh, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
+import type { Material, Mesh, ShaderMaterial, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
 import type { Doorway } from './doorway';
 import { DoorwayRenderer } from './doorway';
 import { Gate, TRAIN_CENTER_Y } from './gates';
@@ -539,12 +539,24 @@ export class Ride {
   }
 }
 
-/** A sky painted without a depth test would cover the opening of a doorway. */
+/**
+ * A sky painted without a depth test would cover the opening of a doorway, and a
+ * small dome round the eye would be cut by the tilted near plane. Pin both to "far".
+ */
 function depthTestSkies(scene: Scene) {
   scene.traverse((o) => {
     const m = (o as Mesh).material as Material | Material[] | undefined;
     if (!m || o.renderOrder >= 0) return;
-    for (const x of Array.isArray(m) ? m : [m]) if (!x.depthTest) x.depthTest = true;
+    for (const x of Array.isArray(m) ? m : [m]) {
+      if (x.depthTest) continue;
+      x.depthTest = true;
+      const v = (x as ShaderMaterial).vertexShader;
+      if (!v) continue;
+      const end = v.lastIndexOf('}');
+      (x as ShaderMaterial).vertexShader =
+        v.slice(0, end) + ' gl_Position.z = gl_Position.w * 0.999998; }' + v.slice(end + 1);
+      x.needsUpdate = true;
+    }
   });
 }
 

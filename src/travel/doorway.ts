@@ -126,7 +126,7 @@ export class DoorwayRenderer {
     const open = (far: boolean) =>
       new ShaderMaterial({
         vertexShader: `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);${
-          far ? 'gl_Position.z=gl_Position.w*0.999999;' : ''
+          far ? 'gl_Position.z=gl_Position.w;' : ''
         }}`,
         fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
         colorWrite: false,

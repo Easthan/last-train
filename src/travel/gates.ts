@@ -242,7 +242,7 @@ void main(){
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 * 3 + r() * 0.3;
     const s = 0.3 + r() * 0.42;
-    const rad = 0.93 + s * 0.3 + r() * r() * 0.8;
+    const rad = 0.86 + s * 0.3 + r() * r() * 0.8;
     M.makeScale(s, s, s).setPosition(Math.cos(a) * rad, Math.sin(a) * rad, (r() - 0.5) * 0.5);
     m.setMatrixAt(i, M);
     m.setColorAt(i, c.setRGB(r(), 0, 0));
