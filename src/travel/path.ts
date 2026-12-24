@@ -29,7 +29,32 @@ const _r = new Vector3();
 const _q = new Quaternion();
 const _p = new Vector3();
 
-export class RailPath {
+/** Anything the train can run along. RailPath is one; joinPaths makes one of two. */
+export interface PathLike {
+  readonly length: number;
+  point(s: number, out?: Vector3): Vector3;
+  tangent(s: number, out?: Vector3): Vector3;
+  up(s: number, out?: Vector3): Vector3;
+  pose(s: number, out?: Matrix4): Matrix4;
+  speed(s: number): number;
+  rail(s: number): RailKind;
+}
+
+/** Two paths end to end: a world's arrival and its departure. */
+export function joinPaths(a: PathLike, b: PathLike): PathLike {
+  const L = a.length;
+  return {
+    length: L + b.length,
+    point: (s, o) => (s <= L ? a.point(s, o) : b.point(s - L, o)),
+    tangent: (s, o) => (s <= L ? a.tangent(s, o) : b.tangent(s - L, o)),
+    up: (s, o) => (s <= L ? a.up(s, o) : b.up(s - L, o)),
+    pose: (s, o) => (s <= L ? a.pose(s, o) : b.pose(s - L, o)),
+    speed: (s) => (s <= L ? a.speed(s) : b.speed(s - L)),
+    rail: (s) => (s < L ? a.rail(s) : b.rail(s - L)),
+  };
+}
+
+export class RailPath implements PathLike {
   readonly length: number;
   readonly nodes: RailNode[];
   /** Arc length at each node. */
@@ -95,6 +120,7 @@ export class RailPath {
       _t.toArray(this.tan, i * 3);
     }
     this.buildUps(defaultSpeed);
+    if (!nodes.some((n) => n.up || n.roll)) this.lean();
   }
 
   private buildUps(defaultSpeed: number) {
@@ -156,6 +182,41 @@ export class RailPath {
       const v0 = n0.speed ?? defaultSpeed;
       const v1 = n1.speed ?? defaultSpeed;
       this.spd[i] = v0 + (v1 - v0) * e;
+    }
+  }
+
+  /** Lean a few degrees into curves, wherever the author did not say which way is up. */
+  private lean() {
+    const N = this.n + 1;
+    const w = Math.max(2, Math.round(14 / this.step));
+    const raw = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.max(0, i - w) * 3;
+      const b = Math.min(N - 1, i + w) * 3;
+      // Turn about our own up axis over the window; positive is to the left.
+      _t.fromArray(this.tan, a);
+      _r.fromArray(this.tan, b);
+      _u.fromArray(this.ups, i * 3);
+      const turn = _t.cross(_r).dot(_u);
+      const edge = Math.min(1, Math.min(i, N - 1 - i) / (40 / this.step));
+      raw[i] = Math.max(-0.1, Math.min(0.1, turn * 0.7)) * edge;
+    }
+    // Two box blurs, so the train never flicks.
+    for (let k = 0; k < 2; k++) {
+      const src = raw.slice();
+      let sum = 0;
+      let cnt = 0;
+      for (let i = -w; i < N; i++) {
+        if (i + w < N) (sum += src[i + w]), cnt++;
+        if (i - w - 1 >= 0) (sum -= src[i - w - 1]), cnt--;
+        if (i >= 0) raw[i] = sum / cnt;
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      _t.fromArray(this.tan, i * 3);
+      _u.fromArray(this.ups, i * 3)
+        .applyAxisAngle(_t, -raw[i])
+        .toArray(this.ups, i * 3);
     }
   }
 
