@@ -284,7 +284,6 @@ export class Travel implements TravelSystem {
             breathe,
             audio: { ctx: core.audio.ac, out: core.audio.music },
           });
-          core.env.updateReflections(game.renderer, true);
           return placeSpace(game, d.id, place, core);
         } catch (e) {
           core.dispose();

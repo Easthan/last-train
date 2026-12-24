@@ -266,11 +266,6 @@ export class Ride {
   private async build(job: { source: SpaceSource; cancelled: boolean }) {
     const breathe = this.breathe;
     await breathe();
-    if (!this.masked && this.camera) {
-      this.masked = true;
-      this.doorways.warm(this.renderer, this.camera, this.target());
-      await breathe();
-    }
     const space = await job.source.create(breathe);
     if (job.cancelled) return void space.free();
     const track = await this.layTrack(space);
@@ -292,8 +287,10 @@ export class Ride {
     const gate = quick ? quickGate(space) : new Gate(space.gate ?? { kind: 'ring' });
     const before = this.stages[this.stages.length - 1].space.scene;
     if (!job.cancelled)
-      for (const [side, scene] of [before, space.scene].entries())
+      for (const [side, scene] of [before, space.scene].entries()) {
+        this.doorways.warm(this.renderer, scene, this.sideCam!, this.target());
         await warm(this.renderer, scene, this.sideCam!, breathe, this.target(), undefined, gate.sides[side]);
+      }
     if (job.cancelled) {
       gate.dispose();
       track?.dispose();
@@ -439,7 +436,6 @@ export class Ride {
   }
 
   private departFrom = 0;
-  private masked = false;
 
   private setPhase(p: RidePhase) {
     if (p === this.phase) return;

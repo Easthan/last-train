@@ -84,9 +84,10 @@ void main(){
     float ca=pow(abs(sin(fbm(vP*3.+time*.15)*9.)),8.);
     al=veil*.9+(.10+.35*w*(1.-r*.5)+.25*ca)*(1.-near)+fres*.25*(1.-near);
     c=mix(tint*.5,vec3(.85,1.,1.),clamp(w*.7+ca*.8,0.,1.));
-  }else if(kind<3.5){     // cloud: wisps closing the edge
-    float w=fbm(vP*2.2+vec2(time*.05,-time*.03));
-    al=max(veil,smoothstep(.45,1.,r+w*.45-.2)*(1.-near*.25)); c=mix(tint*.8,vec3(1.),w*.6);
+  }else if(kind<3.5){     // cloud: a soft collar that hides the edge of the opening from any distance
+    float w=fbm(vP*2.6+vec2(time*.05,-time*.03)), q=r+(w-.45)*.75;
+    float inner=smoothstep(mix(.55,.8,near),1.,max(q,r*r)), outer=1.-smoothstep(1.02,1.75,q+max(0.,r-1.25)*1.3);
+    al=max(r<1.?veil:0.,inner*outer); c=tint*mix(.8,1.04,smoothstep(.25,.65,w+vP.y*.12));
   }else if(kind<4.5){     // mirror: silver shards that turn clear one by one
     vec2 g=vP*4.; vec2 id=floor(g+vec2(n2(g*1.3),n2(g*1.3+9.))*1.2);
     float k=h21(id); float on=step(k,veil*1.05);
@@ -95,7 +96,7 @@ void main(){
   }else{                  // iris: blades
     float w=fbm(vec2(a*3.,time*.3)); al=veil; c=tint*(.1+.25*w);
   }
-  if(r>1.) discard;
+  if(r>1.&&(kind<2.5||kind>3.5)) discard;
   al=clamp(al,0.,1.);
   if(sweep>0.){          // light tracing the carriage walls where the doorway cuts through them
     vec2 m=vP*radius-vec2(0.,TRAIN_MID);
@@ -206,7 +207,7 @@ void main(){
  vec2 r=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy;
  vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
  vUp=dot(vec3(position.xy,.35),up);
- vFade=smoothstep(2.,14.,-c.z);
+ vFade=smoothstep(1.,8.,-c.z);
  vec4 mvPosition=c+vec4(position.xy*size,0.,0.); vQ=r;
  gl_Position=projectionMatrix*mvPosition;
  #include <logdepthbuf_vertex>
@@ -327,7 +328,7 @@ export class Gate {
     if (this.kind === 'none') return;
 
     const veil = new Mesh(
-      new CircleGeometry(1, 64),
+      new CircleGeometry(this.kind === 'cloud' ? 1.9 : 1, 64),
       new ShaderMaterial({
         uniforms: this.uniforms,
         vertexShader: VERT,

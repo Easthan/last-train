@@ -127,6 +127,13 @@ export function placeSpace(game: Game, id: string, place: JourneyPlace, core: Sp
     });
   };
   mirror();
+  // Reflections change every shader's shape, so they must be there before warming.
+  const reflect = () => {
+    place.scene.environment = own.environment;
+    place.scene.environmentIntensity = own.environmentIntensity;
+  };
+  core.env.updateReflections(game.renderer, true);
+  reflect();
   return {
     id,
     isWorld: false,
@@ -151,8 +158,7 @@ export function placeSpace(game: Game, id: string, place: JourneyPlace, core: Sp
       place.update(dt, t, camera);
     },
     draw(cam, shadows) {
-      place.scene.environment = own.environment;
-      place.scene.environmentIntensity = own.environmentIntensity;
+      reflect();
       game.renderSpace(core, cam, { shadows });
     },
     free() {

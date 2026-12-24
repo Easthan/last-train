@@ -29,7 +29,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import type { WebGLRenderer, WebGLRenderTarget } from 'three';
+import type { Object3D, WebGLRenderer, WebGLRenderTarget } from 'three';
 
 export interface Doorway {
   /** Doorway frame in the active space: origin on the rail, -Z along travel, +Y up. */
@@ -163,15 +163,20 @@ export class DoorwayRenderer {
     this.cam.matrixWorldAutoUpdate = false;
   }
 
-  /** Compile the masking shaders before the first doorway opens. */
-  warm(renderer: WebGLRenderer, camera: PerspectiveCamera, target: WebGLRenderTarget | null) {
-    const s = new Scene();
-    s.children = [this.solid, this.punch, this.fill, this.plugs[0]];
+  /**
+   * Compile the masks for a scene before a doorway there first opens. Shaders are
+   * keyed by the scene's lights, so this is needed for each.
+   */
+  warm(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, target: WebGLRenderTarget | null) {
+    const masks = [this.solid, this.punch, this.plugs[0]];
+    const only = {
+      traverse: (f: (o: Object3D) => void) => masks.forEach(f),
+      traverseVisible: () => {},
+    } as unknown as Object3D;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
-    renderer.compile(s, camera);
+    renderer.compile(only, camera, scene);
     renderer.setRenderTarget(was);
-    s.children = [];
   }
 
   /**
