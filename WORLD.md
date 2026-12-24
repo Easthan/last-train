@@ -36,6 +36,7 @@ Your folder is `worlds/<id>/` and nothing else. It is found automatically; there
 - **s is the train's nose.** `arrival` runs from your entry gate to where the nose stops. `departure` starts at that same point, in the same direction, and runs to your exit gate.
 - **Both 400 m at the very least, 600 to 1500 m to be worth watching.** The path may climb, dive, loop, bank or run upside down. `up` and `roll` steer the tilt; `rail: 'none'` means flying (no track drawn), `'water'` and `'light'` are the other looks.
 - **Straight and level for the last 130 m before the stop**, straight for the first and last 40 m at the gates.
+  Splines bow between far-apart nodes, so end your arrival with the helper: `arrival: [...yours, ...straightIn([0,0,0], heading)]` (0 heads to -Z, 90 to +X), your own last node about 200 m out.
 - **A gate is only a frame: a position, a direction and an up.** The journey ends at a gate frame of its own, and travel joins the two rigidly, so any exit fits any entry. Your scene is drawn live through the doorway before the train is in it. Never build a portal yourself, and put nothing solid within 6 m of the track or right behind the entry gate.
 - **`meta.arrivalMedium` and `departureMedium`** (`land sky sea deep space under void`) tell the journey what the train should be moving through at the gate, so an ocean world puts its gate above its own waves and dives during its arrival. Say how in the two notes.
 - Your world is alive while the train rides through it: `update` runs, chunks stream round the train, zones apply. `onArrive` and `onDepart` mark the doors opening and shutting.
@@ -93,7 +94,7 @@ Cloud machines have no graphics card, so we count instead. Totals include the tr
 
 `create` returns `{ track, tour, update, music?, onArrive?, onDepart?, dispose? }`.
 
-**`tour`** is how the check and the critics see your world: at least 5 `TourStop`s over your regions, landmarks and interiors, `{ name, at, look, via?, path?, before? }`. The check *walks* from each to the next in a straight line (or through `path`), so it proves the place can be explored. Use `via: 'jump'` only where your own mechanic is the way up, and `before()` to set the mechanic going.
+**`tour`** is how the check and the critics see your world: at least 5 `TourStop`s over your regions, landmarks and interiors, `{ name, at, look, via?, path?, before? }`. The check *walks* from each to the next in a straight line (or through `path`), so it proves the place can be explored. Put the walkable stops first. The check walks back to the train from the stops before the first `via: 'jump'` or `oneWay: true`, so mark lifts, rides and drops with one of those. Use `via: 'jump'` only where your own mechanic is the way up, and `before()` to set the mechanic going.
 
 **`music`** is `{ start, update(dt, position), departure }`: a score that answers to where the player is, and a short melody of your own as the train pulls out.
 
