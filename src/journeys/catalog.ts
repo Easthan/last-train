@@ -16,6 +16,10 @@ export const CATALOG: Entry[] = [
   { id: 'the-breach', title: 'The Breach', from: ['deep'], to: ['sky', 'land', 'sea'], seconds: 68, load: () => import('./places/the-breach') },
   { id: 'the-dive', title: 'The Long Dive', from: ['sea', 'land', 'sky'], to: ['deep'], seconds: 66, load: () => import('./places/the-dive') },
   { id: 'the-geode', title: 'The Geode', from: ['under'], to: ['under', 'void', 'deep'], seconds: 58, load: () => import('./places/the-geode') },
+  { id: 'the-waterspout', title: 'The Waterspout', from: ['sky', 'sea', 'land'], to: ['sky', 'deep', 'under'], seconds: 76, load: () => import('./places/the-waterspout') },
+  { id: 'thousand-trains', title: 'The Thousand Trains', from: ['land', 'under', 'void'], to: ['land', 'sky'], seconds: 64, load: () => import('./places/thousand-trains') },
   { id: 'unfinished-bridge', title: 'The Unfinished Bridge', from: ['land', 'sea', 'under', 'void'], to: ['sky'], seconds: 62, load: () => import('./places/unfinished-bridge') },
   { id: 'volcano-throat', title: 'Down the Throat', from: ['land', 'sky', 'sea'], to: ['under'], seconds: 66, load: () => import('./places/volcano-throat') },
+  { id: 'the-tilt', title: 'The Tilt', from: ['land', 'sky'], to: ['land', 'sky', 'sea'], seconds: 69, load: () => import('./places/the-tilt') },
+  { id: 'year-in-a-minute', title: 'A Year in a Minute', from: ['land', 'sea', 'void'], to: ['land', 'sea'], seconds: 69, load: () => import('./places/year-in-a-minute') },
 ];
