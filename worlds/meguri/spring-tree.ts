@@ -52,7 +52,7 @@ async function sapling(s: Stage, bag: Bag) {
 const LEAN: V3[] = [[0, -0.6, 0], [0.1, 3, 0], [-0.3, 7, 0.6], [-1.4, 11.5, 2.2], [-1.6, 16, 4.4], [-0.4, 21, 6.2]];
 const SAG: V3[] = [[0.6, 5.4, 0.2], [5, 6.3, 2.4], [9.5, 5.2, 3.8], [13.6, 2.6, 4.6], [17.4, 0.2, 4.4], [20, -0.35, 4.6], [22.5, 0.6, 5.6], [26, 2.7, 7.4], [28.5, 2.9, 9.4]];
 async function giant(s: Stage, bag: Bag) {
-  const M = frame(S.deg, S.r, S.y), low = s.ctx.quality === 'low' ? 0.5 : 1, pet = new Petals('giant'), R = rng('giant'), sp = path(LEAN, 40), rt = (t: number, a: number) => (3.1 - 1.9 * Math.pow(t, 0.8)) * (1 + 1.05 * Math.exp(-t * 15) * (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(a * 2.5 + 0.6)), 1.6)));
+  const M = frame(S.deg, S.r, S.y), low = s.ctx.quality === 'low' ? 0.72 : 1, pet = new Petals('giant'), R = rng('giant'), sp = path(LEAN, 40), rt = (t: number, a: number) => (3.1 - 1.9 * Math.pow(t, 0.8)) * (1 + 1.05 * Math.exp(-t * 15) * (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(a * 2.5 + 0.6)), 1.6)));
   bag.put('paint', M, tube(sp, low < 1 ? 28 : 48, (t, a, p) => rt(t, a) * (1 + 0.14 * furrow(a, p.y, 0.42, p)), (_t, a, _r, p, o) => { bark(furrow(a, p.y, 0.42, p) * 0.9, p, o); }, { upright: true })); bag.col('wood', M, tube(path(LEAN, 9), 12, rt, () => {}, { upright: true })); await s.breathe();
   roots(bag, M, 11, 3.6, 0.62, 6.5, () => false, 'groots'); await s.breathe();
   // The great bough that has come down to rest its elbow on the ground.
@@ -86,7 +86,7 @@ async function giant(s: Stage, bag: Bag) {
 
 // ---------- a hundred years on, if she was held up ----------
 async function titan(s: Stage, bag: Bag) {
-  const M = frame(S.deg, S.r, S.y), low = s.ctx.quality === 'low' ? 0.5 : 1, pet = new Petals('titan'), R = rng('titan'), TOP = 36, tr = (y: number) => 6.1 - 1.7 * smooth(0, 20, y) + 3 * smooth(20, TOP - 1, y), sp: Vector3[] = []; for (let i = 0; i <= 60; i++) sp.push(v3(0, -1.5 + ((TOP + 1.5) * i) / 60, 0));
+  const M = frame(S.deg, S.r, S.y), low = s.ctx.quality === 'low' ? 0.72 : 1, pet = new Petals('titan'), R = rng('titan'), TOP = 36, tr = (y: number) => 6.1 - 1.7 * smooth(0, 20, y) + 3 * smooth(20, TOP - 1, y), sp: Vector3[] = []; for (let i = 0; i <= 60; i++) sp.push(v3(0, -1.5 + ((TOP + 1.5) * i) / 60, 0));
   const but = (y: number, a: number) => 1 + 0.75 * Math.exp(-Math.max(0, y) / 3) * Math.pow(Math.abs(Math.sin(a * 3 + y * 0.12)), 1.7) * 0.8;
   bag.put('paint', M, tube(sp, low < 1 ? 40 : 72, (_t, a, p) => tr(p.y) * but(p.y, a) * (1 + 0.085 * furrow(a, p.y, 0.24, p)), (_t, a, _r, p, o) => bark(furrow(a, p.y, 0.24, p), p, o), { upright: true })); await s.breathe();
   bag.col('wood', M, tube(sp.filter((_, i) => i % 6 === 0), 18, (_t, a, p) => tr(p.y) * (1 + (but(p.y, a) - 1) * 0.6) * 0.97, () => {}, { upright: true }));
@@ -102,12 +102,12 @@ async function titan(s: Stage, bag: Bag) {
   for (let i = 30; i < nW - 6; i += 2) for (let q = 0; q < 2; q++) { const p = rampAt(i, 1.15 + R() * 0.4, -0.5); pet.strand(p, 1.2 + R() * 2.8, 0.42); }
   roots(bag, M, 13, 7.2, 1.15, 10, (a) => Math.abs(((a - 0.75 + 9.42) % 6.283) - 3.1416) < 0.4, 'troots'); await s.breathe();
   // Fingers.
-  const keep = (p: Vector3, L: number) => { const d = Math.hypot(p.x, p.z); return Math.min(L, p.y - (d < 11 ? TOP + 6.5 : g(p.x, p.z) + 3.5)); }, c: Crown = { bag, M, pet, R, size: 1.18, strands: low < 1 ? 1 : 2, long: 27, keep, low, cy: 62 }, F: [number, number, number, number, number, number][] = [[2.75, 33, 24, 13, 2.1, 0.3], [3.5, 30, 33, 10, 2.2, -0.25], [4.25, 27, 27, 10, 2, 0.35], [4.95, 32, 34, 11, 2.2, 0.2], [5.65, 34, 25, 14, 2.1, -0.2], [0.15, 33, 30, 11, 2.2, 0.25], [0.95, 32, 23, 13, 1.9, -0.1], [3.1, 11, 45, 4, 1.7, 1.2], [5.3, 12, 46, 4, 1.8, 1.1], [0.5, 12, 42, 4, 1.6, 1.3]]; let i = 0; for (const [a, reach, rise, drop, r, curl] of F) { grow(c, { from: v3(Math.cos(a) * 6.9, TOP - 1.6, Math.sin(a) * 6.9), a, reach, rise, drop, r, curl }, i++); await s.breathe(); }
-  dome(c, v3(0, 54, 0), 36, 33, 34, low < 1 ? 64 : 116, 26); await s.breathe();
+  const keep = (p: Vector3, L: number) => { const d = Math.hypot(p.x, p.z); return Math.min(L, p.y - (d < 11 ? TOP + 6.5 : g(p.x, p.z) + 3.5)); }, c: Crown = { bag, M, pet, R, size: 1.18, strands: low < 1 ? 1 : 2, long: 27, keep, low, cy: 62 }, F: [number, number, number, number, number, number][] = [[2.75, 33, 24, 13, 2.1, 0.3], [3.5, 30, 33, 10, 2.2, -0.25], [4.25, 27, 27, 10, 2, 0.35], [4.95, 32, 34, 11, 2.2, 0.2], [5.65, 34, 25, 14, 2.1, -0.2], [0.15, 33, 30, 11, 2.2, 0.25], [0.95, 32, 23, 13, 1.9, -0.1], [3.1, 11, 45, 4, 1.7, 1.2], [5.3, 12, 46, 4, 1.8, 1.1], [0.5, 12, 42, 4, 1.6, 1.3]]; let i = 0; for (const [a, reach, rise, drop, r, curl] of F) { grow(c, { from: v3(Math.cos(a) * 6.1, TOP - 2, Math.sin(a) * 6.1), a, reach, rise, drop, r, curl }, i++); await s.breathe(); }
+  dome(c, v3(0, 54, 0), 36, 33, 34, low < 1 ? 64 : 104, 26); await s.breathe();
   pet.carpet(g, 0, 2, 30, 1900 * low, 0.42, 8); pet.carpet((_x, _z) => TOP + 0.08, 0, 0, 7.2, 90, 0.5, 0);
   // The house, a little tipped, with a twig through the wall.
   const H = new Matrix4().multiplyMatrices(M, new Matrix4().compose(v3(0, TOP + 0.05, -1), new Quaternion().setFromEuler(new Euler(0.02, 0, -0.045)), v3(1, 1, 1))), h = house(7.4, 6, { thatch: true, seed: 5 }); bag.both('flat', 'wood', H, thatched(h.body, 0.9)); bag.put('lamp', H, h.lamps); furnish(bag, H, 7.4, 6, { kite: true, chest: true, hearth: true, old: true });
-  bag.put('paint', H, bough(path([[-4.4, 1, -3.6], [-2.6, 2, -2], [-0.8, 2.5, -1.6], [1.2, 2.35, -1.3]], 9), 0.26, 0.05, 7)); for (let q = 0; q < 16; q++) pet.strand(v3(-2.8 + R() * 3.8, 2.5 + TOP, -3 + R() * 0.9), 0.5 + R() * 0.6, 0.2);
+  bag.put('paint', H, bough(path([[-4.4, 1, -3.6], [-2.6, 2, -2], [-0.8, 2.5, -1.6], [1.2, 2.35, -1.3], [1.9, 2.1, -1.2]], 12), 0.24, 0.012, 7)); for (let q = 0; q < 16; q++) pet.strand(v3(-2.8 + R() * 3.8, 2.5 + TOP, -3 + R() * 0.9), 0.5 + R() * 0.6, 0.2);
   s.add(pet.mesh(s, M)); const inside = v3(0, 1, -0.6).applyMatrix4(H); 
   s.interact({ at: v3(2.2, 0.9, -1.6).applyMatrix4(H), radius: 2.4, label: 'Read the wall', use: () => { s.ctx.secret('crown', 'The house the tree carried'); s.ctx.hud.note('Pencil marks, a child’s height, year by year. Above them, ring marks: the tree’s.'); } }); let told = false, chime = 2; const TONES = [659.3, 784, 880, 987.8, 1318.5]; s.onTick((dt) => { if ((chime -= dt) < 0) { chime = 1.6 + Math.random() * 3.4; const d = s.ctx.focus.distanceTo(inside); if (d < 26) s.ctx.audio.pluck(TONES[Math.floor(Math.random() * 5)], { gain: 0.07 * (1 - d / 26) }); } if (!told && s.ctx.focus.distanceToSquared(inside) < 9) { told = true; s.ctx.hud.note('The kettle is still on its hook. Nobody spilled a drop.'); } });
 }

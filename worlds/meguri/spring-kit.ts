@@ -60,7 +60,7 @@ const cD = new Color('#38272f'), cM = new Color('#71525a'), cL = new Color('#a98
 /** Cherry bark: dark furrows, silvery ridges, and the level scars that cherries have. d is -1 furrow .. 1 ridge. */
 export const bark = (d: number, p: Vector3, o: Color) => { const n = fbm3(p.x * 0.9, p.y * 0.35, p.z * 0.9, 2, 5); o.copy(cD).lerp(cM, Math.min(1, Math.max(0, 0.55 + d * 0.6 + n * 0.4))); if (d > 0.1) o.lerp(cL, Math.min(1, (d - 0.1) * 0.75)); const s = Math.sin(p.y * 5.3 + n * 9 + Math.sin(p.x * 1.3 + p.z) * 1.5); if (s > 0.86 && d > -0.2) o.lerp(cS, 0.42); };
 /** A plain limb with bark. */
-export const bough = (sp: Vector3[], r0: number, r1: number, sides: number, seed = 0, pow = 0.85) => { const f = (t: number, a: number) => 0.1 * Math.sin(a * 3 + t * 5 + seed) + 0.05 * Math.sin(a * 5 - t * 9 + seed); return tube(sp, sides, (t, a) => (r0 + (r1 - r0) * Math.pow(t, pow)) * (1 + f(t, a)), (t, a, _r, p, o) => bark(f(t, a) * 6, p, o)); };
+export const bough = (sp: Vector3[], r0: number, r1: number, sides: number, seed = 0, pow = 0.85) => { const f = (t: number, a: number) => 0.1 * Math.sin(a * 3 + t * 5 + seed) + 0.05 * Math.sin(a * 5 - t * 9 + seed); return tube(sp, sides, (t, a) => (r0 + (r1 - r0) * Math.pow(t, pow)) * (t === 0 ? 0.12 : 1 + f(t, a)), (t, a, _r, p, o) => bark(f(t, a) * 6, p, o)); };
 
 /** Blossom by the card: curtains, clouds and carpets, all in one mesh for mats.leaf.blossom. */
 export class Petals {
