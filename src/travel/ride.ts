@@ -74,6 +74,12 @@ interface Stage {
   closing: boolean;
 }
 
+interface Built {
+  space: RideSpace;
+  track: Track | null;
+  gate: Gate;
+}
+
 const ACCEL = 1.9;
 const BRAKE = 1.7;
 const JERK = 0.9;
@@ -96,8 +102,8 @@ export class Ride {
   readonly doorways = new DoorwayRenderer();
   private queue: SpaceSource[] = [];
   private building: { source: SpaceSource; cancelled: boolean } | null = null;
-  private ready: { space: RideSpace; track: Track | null } | null = null;
-  private quick: { space: RideSpace; track: Track | null } | null = null;
+  private ready: Built | null = null;
+  private quick: Built | null = null;
   private stopAt = Infinity;
   private freeing = 0;
   private sideCam: PerspectiveCamera | null = null;
@@ -160,16 +166,23 @@ export class Ride {
   skip(): boolean {
     if (!this.canSkipNow) return false;
     this.skipping = true;
-    const world = this.stages.length > 1 ? this.stages[this.stages.length - 1] : null;
-    if (world?.space.isWorld && this.stages.indexOf(world) === this.active + 1) {
-      // Already next in line: re-join it further along, unless its gate is upon us.
-      if (this.route.end(this.stage.leg) - this.nose < 220) return true;
-      this.stages.pop();
-      this.route.cutAfter(this.stage.leg, this.stage.leg.to);
-      world.gate?.dispose();
+    // Lift everything off the line that the engine is not about to enter.
+    const at = this.stages.findIndex((s) => s.leg === this.route.legAt(this.nose));
+    const keep = this.route.end(this.stages[at].leg) - this.nose < 220 ? at + 1 : at;
+    const cut = this.stages.splice(keep + 1);
+    if (cut.length) {
+      const tail = this.stages[keep].leg;
+      this.route.cutAfter(tail, tail.to);
       this.stopAt = Infinity;
-      this.quick = { space: world.space, track: world.track };
-      return true;
+      for (const s of cut) {
+        if (s.space.isWorld)
+          this.quick = { space: s.space, track: s.track, gate: quickGate(s.space) };
+        else {
+          s.track?.dispose();
+          void s.space.free();
+        }
+        s.gate?.dispose();
+      }
     }
     // Drop in-between places that are not on the line yet.
     this.queue = this.queue.filter((q) => q.isWorld);
@@ -178,6 +191,7 @@ export class Ride {
       if (this.ready.space.isWorld) this.quick = this.ready;
       else {
         this.ready.track?.dispose();
+        this.ready.gate.dispose();
         void this.ready.space.free();
       }
       this.ready = null;
@@ -233,12 +247,19 @@ export class Ride {
         () => job.cancelled,
       );
     });
+    const quick = this.skipping && space.isWorld;
+    const gate = quick ? quickGate(space) : new Gate(space.gate ?? { kind: 'ring' });
+    const before = this.stages[this.stages.length - 1].space.scene;
+    if (!job.cancelled)
+      for (const [side, scene] of [before, space.scene].entries())
+        await warm(this.renderer, scene, this.sideCam!, breathe, this.target(), undefined, gate.sides[side]);
     if (job.cancelled) {
+      gate.dispose();
       track?.dispose();
       return void space.free();
     }
-    if (this.skipping && space.isWorld) this.quick = { space, track };
-    else this.ready = { space, track };
+    if (this.skipping && space.isWorld) this.quick = { space, track, gate };
+    else this.ready = { space, track, gate };
   }
 
   /** Hook set by the owner: adds stand-ins for the train's lights while warming. */
@@ -251,12 +272,10 @@ export class Ride {
     return t;
   }
 
-  private push(space: RideSpace, track: Track | null, style: GateStyle | null, from: number) {
+  private push(space: RideSpace, track: Track | null, gate: Gate | null, from: number) {
     const leg = this.route.append(space.scene, space.path, from);
-    let gate: Gate | null = null;
     const prev = this.stages[this.stages.length - 1];
-    if (prev && style) {
-      gate = new Gate(style);
+    if (prev && gate) {
       prev.leg.path.pose(prev.leg.to, gate.sides[0].matrix);
       leg.path.pose(leg.from, gate.sides[1].matrix);
       prev.leg.scene.add(gate.sides[0]);
@@ -294,28 +313,26 @@ export class Ride {
   /** Put a finished space on the end of the line. */
   private join() {
     if (this.quick) {
-      const st = this.stages[this.active];
       const last = this.stages[this.stages.length - 1];
-      const end = this.route.end(st.leg);
-      // Only cut a line that the whole eye-side stage still owns.
+      if (last.space.isWorld && this.stages.length > 1) return;
+      const end = this.route.end(last.leg);
       const lead = Math.max(150, this.speed * 4.2);
-      if (last === st && end - this.nose > lead + 30 && this.nose > st.leg.start) {
-        st.leg.to = this.route.local(st.leg, this.nose + lead);
-        this.route.cutAfter(st.leg, st.leg.to);
-      }
-      if (last !== st) return; // wait until we are on the last laid stage
-      if (this.route.end(st.leg) - this.nose < 40) return;
-      const { space, track } = this.quick;
+      const mark = Math.max(this.nose, last.leg.start) + lead;
+      if (end > mark + 30) {
+        last.leg.to = this.route.local(last.leg, mark);
+        this.route.cutAfter(last.leg, last.leg.to);
+      } else if (end - this.nose < 40) return;
+      const { space, track, gate } = this.quick;
       this.quick = null;
       const run = Math.max(420, (this.speed * this.speed) / (2 * BRAKE) + 160);
       const from = Math.max(0, (space.stop ?? space.path.length) - run);
-      this.push(space, track, { kind: 'ring', ...space.gate, radius: 8 }, from);
+      this.push(space, track, gate, from);
       return;
     }
     if (!this.ready) return;
-    const { space, track } = this.ready;
+    const { space, track, gate } = this.ready;
     this.ready = null;
-    this.push(space, track, space.gate ?? { kind: 'ring' }, 0);
+    this.push(space, track, gate, 0);
   }
 
   private drive(dt: number) {
@@ -331,7 +348,7 @@ export class Ride {
       // Nothing beyond the last stage yet: be able to stop short of its end.
       const end = this.route.end(last.leg);
       const loop = last.space.loop;
-      if (loop && this.stages.length === 1 + this.active && this.active === 0 && !this.quick) {
+      if (loop && this.stages.length === 1 && !this.quick) {
         const a = last.leg.start + loop[0] - last.leg.from;
         const b = last.leg.start + loop[1] - last.leg.from;
         if (this.nose >= b && this.nose - (b - a) - this.train.length > last.leg.start) {
@@ -508,6 +525,15 @@ export class Ride {
       skipping: this.skipping,
     };
   }
+}
+
+function quickGate(space: RideSpace): Gate {
+  const kind = space.gate?.kind ?? 'ring';
+  return new Gate({
+    color: space.gate?.color,
+    kind: kind === 'none' || kind === 'tunnel' ? 'ring' : kind,
+    radius: 9,
+  });
 }
 
 export const mediumGate: Record<string, GateStyle> = {

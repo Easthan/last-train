@@ -78,13 +78,15 @@ export async function warm(
   breathe: () => Promise<void>,
   target: WebGLRenderTarget | null = null,
   cancelled: () => boolean = () => false,
+  /** Warm only this, lit as if it stood in `scene`. */
+  root: Object3D = scene,
 ): Promise<void> {
   const drawables: Object3D[] = [];
   const textures = new Set<Texture>();
   const seen = new Set<string>();
   const shaders: Object3D[] = [];
-  scene.updateMatrixWorld();
-  scene.traverse((o) => {
+  root.updateMatrixWorld();
+  root.traverse((o) => {
     const m = o as Mesh;
     if (!m.geometry || !m.material) return;
     drawables.push(o);

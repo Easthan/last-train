@@ -31,7 +31,7 @@ export type GateKind = 'ring' | 'tunnel' | 'water' | 'cloud' | 'mirror' | 'iris'
 
 export interface GateStyle {
   kind: GateKind;
-  /** Opening radius in metres. At least 5 for the train to fit. Default 9. */
+  /** Opening radius in metres. At least 5 for the train to fit. Default 14, tunnels 7. */
   radius?: number;
   color?: ColorRepresentation;
 }
@@ -247,7 +247,7 @@ export class Gate {
 
   constructor(style: GateStyle) {
     this.kind = style.kind;
-    this.radius = Math.max(5, style.radius ?? 9);
+    this.radius = Math.max(5, style.radius ?? (this.kind === 'tunnel' ? 7 : 14));
     const color = new Color(style.color ?? TINT[this.kind]);
     this.uniforms.kind.value = KIND[this.kind];
     this.uniforms.tint.value.copy(color);
