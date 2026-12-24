@@ -1,0 +1,41 @@
+/** The Digger: a kitchen's worth of bathtubs on a wheel, and the house that carries it. It has been told to stop when somebody says so. */
+import { BufferGeometry, CylinderGeometry, Mesh, TorusGeometry, Vector3, type Material } from 'three';
+import { at, glow, merge, paint, rng, scatter } from '../../src/core';
+import { beamGeo, drum, lathe, plates, rbox, truss, tube } from './kit';
+import { ENAMEL, height, PAL, type P3 } from './layout';
+import type { Built, World } from './parts';
+import { puffs, type Lamps } from './stacks-light';
+
+const T = new Vector3(321, -24, -175), W = new Vector3(281, -11.4, -156), R = 10.5;
+export async function digger(w: World, lamps: Lamps, mat: Material): Promise<Built> {
+  const { ctx } = w, d = new Vector3(W.x - T.x, 0, W.z - T.z), L = d.length(); d.divideScalar(L); const s = new Vector3(-d.z, 0, d.x), P = (f: number, u: number, k = 0) => new Vector3(T.x + d.x * f + s.x * k, T.y + u, T.z + d.z * f + s.z * k), ry = Math.atan2(d.x, d.z); // +Z of parts runs along the boom
+  let wheel: Mesh | null = null; lamps.add(T.x, T.y + 5, T.z, 16); lamps.add(W.x + 9, W.y + 6, W.z + 4, 15);
+  ctx.stream.region([T.x, T.y, T.z], 1000, async (k) => {
+    const r = rng('digger'), o: BufferGeometry[] = [], put = (g: BufferGeometry, f: number, u: number, q = 0, a = 0) => { const p = P(f, u, q); o.push(at(g, p.x, p.y, p.z, ry + a)); };
+    // Six elephant feet in enamel buckets.
+    for (const f of [-7.5, 0, 7.5]) for (const q of [-6.5, 6.5]) { const p = P(f, 0, q), y = height(p.x, p.z); o.push(at(lathe([[2.5, -0.6], [2.6, 0.2], [2.1, 1.0], [1.35, 1.5], [1.15, 4.2], [1.7, 5.4], [1.7, 7.2]], 14, r.pick([PAL.cream, PAL.mint, PAL.powder])), p.x, y, p.z), at(lathe([[1.5, 3.1], [1.62, 3.3], [1.62, 3.8], [1.5, 4]], 14, PAL.brick), p.x, y, p.z)); }
+    put(rbox(15.5, 1.6, 20, 0.4, PAL.steel), 0, 7.2); put(drum(6.4, 1.3, PAL.dark, 24), 0, 8.6); await ctx.breathe();
+    // The house: a stove big enough to live in, with a round belly and a chimney.
+    const belly = (u: number, v: number, q: Vector3) => { const a = u * Math.PI * 2, p = Math.pow(Math.sin(Math.min(1, v * 0.98 + 0.02) * Math.PI * 0.5 + 0.0), 1), e = 0.42 + 0.58 * Math.cos(v * 1.45) ** 0.6, x = Math.cos(a) * 7 * e, z = Math.sin(a) * 9.5 * e; q.copy(P(z - 2, 9.2 + p * 11, x)); }; o.push(plates(belly, { nu: 22, nv: 7, gap: 0.03, thick: 0.35, lift: 0.1, wide: 0.35, colors: [PAL.rose, PAL.rose, '#d98f82', PAL.cream, PAL.butter] }, r)); { const c = P(-2, 9, 0); o.push(at(paint(new CylinderGeometry(4.5, 6.6, 9.5, 14), '#6b5167'), c.x, c.y + 4.5, c.z, ry, [1, 1, 1.3])); } await ctx.breathe();
+    for (const q of [-1, 1]) { const a = P(-7, 18, q * 2.4), b = P(-8, 25, q * 2.4); o.push(tube([[a.x, a.y - 2, a.z], [a.x, a.y + 3, a.z], [b.x, b.y, b.z], [b.x - d.x * 1.5, b.y + 1, b.z - d.z * 1.5]], 0.75, q > 0 ? PAL.cream : PAL.steel, 9, 10)); }
+    // Boom, counter-boom, mast and stays.
+    const root = P(6.5, 13.5), top = P(-1, 36), tail = P(-26, 16), tip = W.clone().addScaledVector(d, -1.5).add(new Vector3(0, 0.6, 0)); for (const q of [-1, 1]) { const S = s.clone().multiplyScalar(q * 2.4); o.push(...truss(root.clone().add(S), tip.clone().add(S), 1.7, 13, PAL.butter, 0.26)); o.push(...truss(P(-7, 12, q * 2.4), tail.clone().add(S), 1.7, 7, PAL.butter, 0.26), ...truss(P(3, 18, q * 3), top.clone().addScaledVector(s, q * 0.8), 1.2, 7, PAL.mint, 0.22), beamGeo(P(-8, 17, q * 3), top.clone().addScaledVector(s, q * 0.8), 0.4, PAL.mint)); for (const e of [0.35, 0.62, 0.92]) o.push(beamGeo(top, root.clone().lerp(tip, e).add(S), 0.13, PAL.dark)); for (const e of [0.5, 1]) o.push(beamGeo(top, P(-7, 12).lerp(tail, e).add(S), 0.13, PAL.dark)); }
+    for (let i = 0; i <= 12; i++) { const p = root.clone().lerp(tip, i / 12); o.push(beamGeo(p.clone().addScaledVector(s, -2.4), p.clone().addScaledVector(s, 2.4), 0.3, PAL.steel)); } await ctx.breathe();
+    // Counterweight: a grand piano's worth of safes and one actual piano.
+    for (let i = 0; i < 9; i++) put(rbox(2.3, 2.5, 2.3, 0.2, r.pick([PAL.teal, PAL.steel, PAL.powder, PAL.dark])), -23 - (i % 3) * 2.5, 12.6 - Math.floor(i / 3) * 2.45 * 0 + (i > 5 ? 2.5 : 0), (i % 2 ? 1.3 : -1.3)); put(rbox(3.4, 1.5, 5, 0.3, PAL.ink), -25, 19.2); put(rbox(3, 0.2, 0.9, 0.05, PAL.white), -21.9, 19.1); put(rbox(6.4, 0.4, 9, 0.1, PAL.steel), -25, 11.1);
+    // Cab with one round window, out along the boom where it can see.
+    put(rbox(3.4, 3.4, 3.8, 0.6, PAL.cream), 17, 11.6, 5); put(rbox(4, 0.35, 4.4, 0.1, PAL.teal), 17, 13.5, 5); { const p = P(18.95, 11.9, 5); o.push(at(paint(new TorusGeometry(1.05, 0.18, 6, 18), PAL.teal), p.x, p.y, p.z, ry)); } const chute = P(-3, 12, 0); void chute;
+    for (const q of [-1.9, 1.9]) o.push(beamGeo(W.clone().addScaledVector(s, q).addScaledVector(d, -3), W.clone().addScaledVector(s, q).addScaledVector(d, 1.2), 0.7, PAL.steel, 1.2)); { const a = W.clone().addScaledVector(s, -2.6), b = W.clone().addScaledVector(s, 2.6); o.push(beamGeo(a, b, 1.3, PAL.brick)); }
+    // A walkable stair to the house belly would be nice; a ladder that stops halfway is truer.
+    for (const q of [-0.4, 0.4]) o.push(beamGeo(P(9.9, 2.4, q + 3), P(9.9, 8, q + 3), 0.12, PAL.signal)); for (let i = 0; i < 9; i++) o.push(beamGeo(P(9.9, 2.6 + i * 0.6, 2.6), P(9.9, 2.6 + i * 0.6, 3.4), 0.09, PAL.signal));
+    const m = new Mesh(merge(o), mat); m.castShadow = m.receiveShadow = true; k.solid(m); await ctx.breathe();
+    // The wheel: two rims, spokes, and twelve bathtubs with their taps still on.
+    const q: BufferGeometry[] = []; for (const z of [-1.5, 1.5]) q.push(at(paint(new TorusGeometry(R - 1.4, 0.3, 6, 40), PAL.butter), 0, 0, z), at(paint(new TorusGeometry(R * 0.42, 0.24, 6, 26), PAL.brick), 0, 0, z)); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, c = Math.cos(a), e = Math.sin(a); for (const z of [-1.5, 1.5]) q.push(beamGeo([c, e, z * 0.7], [c * (R - 1.4), e * (R - 1.4), z], 0.24, i % 3 ? PAL.mint : PAL.rose)); q.push(beamGeo([c * (R - 1.4), e * (R - 1.4), -1.5], [c * (R - 1.4), e * (R - 1.4), 1.5], 0.24, PAL.steel));
+      const tub = merge([at(lathe([[0.001, 0], [0.6, 0.06], [0.95, 0.4], [1.12, 1.15], [1.24, 1.2], [1.2, 1.28], [1.06, 1.22], [0.86, 0.45], [0.5, 0.16], [0.001, 0.14]], 12, i % 4 === 1 ? PAL.mint : PAL.white), 0, 0, 0, 0, [1, 1, 1.75]), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => at(lathe([[0.08, -0.35], [0.16, -0.28], [0.08, -0.1], [0.2, 0.15]], 6, PAL.butter), x * 0.6, 0.05, z * 1.1)), tube([[0, 1.1, 1.9], [0, 1.75, 1.95], [0, 1.8, 1.5], [0, 1.55, 1.42]], 0.09, PAL.steel, 6, 8)]); q.push(at(tub, c * (R - 0.7), e * (R - 0.7), 0, 0, 1.2, 0, a)); }
+    wheel = new Mesh(merge(q), mat); wheel.position.copy(W); wheel.rotation.y = ry - Math.PI / 2; wheel.castShadow = wheel.receiveShadow = true; k.group.add(wheel); k.onFree(() => { wheel = null; });
+    const win: { p: P3; ry: number }[] = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3, p = P(Math.cos(a) * 9.3 - 2, 12.2, Math.sin(a) * 6.9), n = P(Math.cos(a) * 12 - 2, 12.2, Math.sin(a) * 9.5).sub(p); win.push({ p: [p.x, p.y, p.z], ry: Math.atan2(n.x, n.z) }); } const c = P(18.95, 11.9, 5); win.push({ p: [c.x, c.y, c.z], ry }); k.group.add(scatter(paint(new CylinderGeometry(0.85, 0.85, 0.5, 14).rotateX(Math.PI / 2), '#fff'), glow('#ffb45e', 2.4), win, false));
+  }, { ignoreHeight: true });
+  ctx.stream.region([W.x, W.y, W.z], 190, (k) => { const r = rng('dust'); k.group.add(puffs([[W.x - 7, W.y - 5, W.z - 1], [W.x - 5, W.y + 4, W.z - 5]], ctx.quality === 'high' ? 16 : 7, { size: [1, 5.5], rise: 5, life: 7, drift: 4, opacity: 0.3, color: '#e0a08a', spread: 3 }, r), puffs([[T.x + d.x * -9.6, T.y + 26, T.z + d.z * -9.6]], 14, { size: [0.7, 4], rise: 15, life: 9, drift: 3, opacity: 0.32, color: '#cbb6cf', spread: 2 }, r)); }, { ignoreHeight: true });
+  let clunk = 0; const spot = ctx.audio.spot(W, { ref: 12, max: 150, gain: 0.8, reverb: 0.3 });
+  return { update(dt, t) { if (!wheel) return; const v = 0.13 + 0.05 * Math.sin(t * 0.9) * Math.sin(t * 0.37); wheel.rotation.z -= v * dt; if (w.near.pit > 0 && (clunk += v * dt) > Math.PI / 6) { clunk = 0; ctx.audio.fm(58, { gain: 0.3, dur: 1.6, ratio: 1.43, index: 3, to: spot }); ctx.audio.hit({ cutoff: 420, dur: 0.9, gain: 0.35, attack: 0.05, to: spot }); } } };
+}
