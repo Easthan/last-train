@@ -65,13 +65,18 @@ export function hour<M extends Material>(m: M, o: HourOpts = {}): M {
       ${o.windows ? `if (abs(vTN.y) < .55) {
         vec2 tn = normalize(vTN.xz + 1e-5); float u = dot(vTL.xz, vec2(-tn.y, tn.x)), v = vTL.y; float face = floor(atan(tn.y, tn.x) * 4. + 20.);
         vec2 cell = vec2(2.6, 3.6), q = vec2(u, v) / cell, id = floor(q), f = fract(q) - .5; vec2 px = fwidth(q); float aa = clamp(1.4 - max(px.x, px.y) * 2.2, 0., 1.);
-        vec2 e = px * .8 + .012; float top = length(vec2(f.x, max(f.y - .08, 0.)) * vec2(1., cell.y/cell.x)) ;
+        vec2 e = px * .8 + .012; 
+        // Every eight windows or so another household built their own: arched, square, round, or bricked up.
+        float hs = tH(vec3(floor((id.x + floor(id.y / 3.) * 2.) / 4.), floor(id.y / 3.), face + vTS * 57.)); float kind = floor(hs * 5.); vec2 fq = f;
+        float top = length(vec2(f.x, max(f.y - .08, 0.)) * vec2(1., cell.y/cell.x)); if (kind > 2.5 && kind < 3.5) top = max(abs(f.x) * 1.25, max(f.y - .1, 0.) * 1.6); if (kind > 3.5) { top = length(vec2(f.x, f.y * cell.y / cell.x) ) * 1.12; }
+        if (kind < .5) top = length(vec2(f.x * 1.75, max(f.y - .16, 0.) * cell.y/cell.x));
         float win = smoothstep(.27 + e.x, .27 - e.x, top) * smoothstep(-.36 - e.y, -.36 + e.y, f.y);
         float rim = smoothstep(.345 + e.x, .345 - e.x, top) * smoothstep(-.42 - e.y, -.42 + e.y, f.y) - win;
         float mull = smoothstep(.02, .035 + e.x, abs(f.x)) * smoothstep(.02, .035 + e.y, abs(f.y + .1));
         float r = tH(vec3(id, face + vTS * 91.)); float shop = tH(vec3(id.y, face, 7. + vTS * 13.));
         float on = step(r, mix(.05, .78, tDusk) * mix(.55, 1.2, shop)); float wa = mix(.17, win, aa);
-        float band = smoothstep(.45, .485, abs(f.y)) * aa; diffuseColor.rgb *= 1. - .34 * band; diffuseColor.rgb *= 1. + .12 * rim * aa;
+        float band = smoothstep(.45, .485, abs(f.y)) * aa; diffuseColor.rgb *= 1. - .34 * band; diffuseColor.rgb *= 1. + .12 * rim * aa; diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.06,.93,.80), vec3(.80,.94,.96), fract(hs * 13.)), .75 * step(.45, fract(hs * 29.)));
+        float shut = step(.7, fract(hs * 41.)) * step(kind, 3.5) * step(abs(abs(f.x) - .385), .075) * step(abs(f.y + .1), .25) * aa; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.12,.33,.36), vec3(.55,.24,.17), step(.5, fract(hs * 71.))), shut);
         vec3 pane = mix(vec3(.10,.23,.27), vec3(.20,.36,.38), f.y + .5);
         diffuseColor.rgb = mix(diffuseColor.rgb, pane, wa * .92);
         vec3 lampc = mix(vec3(1.,.46,.13), vec3(1.,.66,.28), fract(r * 37.)); lampc = mix(lampc, vec3(.45,.95,.9), step(.93, fract(r * 91.)));

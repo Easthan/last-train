@@ -1,5 +1,5 @@
 /** The city without end: hung towers in every direction, other scales tipping in the distance, and the two seas of cloud that hide where it all begins and ends. */
-import { BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, UniformsLib, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, UniformsLib, Vector3 } from 'three';
 import { merge, paint, rng, SKY_GLSL } from '../../src/core';
 import type { City, Part } from './balance';
 import { arc, C, cyl, L, rod, turned } from './shared';
@@ -41,14 +41,14 @@ void main(){
   } else {
     c = mix(ltHorizon*.62 + ltZenith*.25, vec3(1.02,.96,.88), lit) + ltSunColor * .12 * lit; al = smoothstep(.40,.60,a) * .94;
   }
-  al *= smoothstep(2600., 1500., r); gl_FragColor = vec4(c, al);
+  al *= smoothstep(2600., 1500., r) * smoothstep(4., 60., abs(cameraPosition.y - vP.y)); // never a hard sheet: it thins to nothing as you pass through gl_FragColor = vec4(c, al);
   #include <fog_fragment>
 }`;
 export async function buildFar(city: City): Promise<Part> {
   const { ctx, mats, balance } = city, high = ctx.quality === 'high', r = rng('tare far'), G = new Group(); ctx.add(G);
   const line: Vector3[] = []; for (const p of [inn, out]) for (let s = 0; s <= p.length; s += 12) line.push(p.point(s));
   const near = families(high ? 1 : 0.7), far = families(0.5); [...near, ...far].forEach((g) => g.computeBoundingSphere()); await ctx.breathe();
-  const tones = ['#ffffff', '#f3e4cb', '#d9ece9', '#f2cfb9', '#cfd8e6', '#ffffff', '#e8d2a0'], placed: { x: number; z: number; rr: number }[] = [];
+  const tones = ['#ffffff', '#f3dcb8', '#a9cfca', '#e8a98a', '#a9b8d8', '#ffffff', '#e2bc72', '#c98f86'], placed: { x: number; z: number; rr: number }[] = [];
   type T = { f: number; m: Matrix4; c: string; x: number; y: number; z: number; s: number; near: boolean; sector: number }; const all: T[] = [];
   const put = (x: number, y: number, z: number, s: number) => {
     const f = r.int(0, 3), rr = 22 * s; if (Math.abs(x) < 420 && Math.abs(z) < 100 + rr) return; if (placed.some((q) => Math.hypot(q.x - x, q.z - z) < q.rr + rr + 10)) return;
@@ -74,6 +74,19 @@ export async function buildFar(city: City): Promise<Part> {
   // Cloud: a morning sea above the crowns, a night sea under the last lamps.
   const mk = (deep: number, y: number) => { const g = new CircleGeometry(2700, 40); g.rotateX(-Math.PI / 2); const m = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: true, defines: { OCT: high ? 5 : 3 }, uniforms: { ...UniformsLib.fog, uDeep: { value: deep } }, vertexShader: CLOUD_V, fragmentShader: CLOUD_F }), o = new Mesh(g, m); o.position.y = y; o.renderOrder = 900; G.add(o); return o; };
   mk(1, -176); mk(0, 232); void SKY_GLSL; void L; void arc; void cyl; void balance;
+  // Soft heads of cloud where the train goes through, so a crossing has depth.
+  { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const o: number[] = [], n = high ? 90 : 36; for (let i = 0; i < n; i++) { const top = i % 5 < 3, path = top ? inn : out, y0 = top ? 232 : -176; let s = 0; for (let q = 0; q < path.length; q += 6) if ((path.point(q).y - y0) * (path.point(q + 6).y - y0) <= 0) { s = q; break; } const c = path.point(s), a = r() * 6.28, d = 26 + 330 * Math.pow(r(), 1.3); o.push(c.x + Math.cos(a) * d, y0 + r.range(-26, 22), c.z + Math.sin(a) * d, r.range(34, 78) * (0.6 + d / 400)); } g.setAttribute('aP', new InstancedBufferAttribute(new Float32Array(o), 4)); g.instanceCount = n;
+    const m = new ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...UniformsLib.fog }, vertexShader: `attribute vec4 aP; varying vec2 vQ; varying float vD, vS, vY;
+#include <fog_pars_vertex>
+void main(){ vQ = position.xy; vS = fract(aP.x * .137); vY = aP.y; vec4 mvPosition = viewMatrix * vec4(aP.xyz, 1.); vD = -mvPosition.z; mvPosition.xy += position.xy * aP.w * vec2(1.5, .8); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`, fragmentShader: `varying vec2 vQ; varying float vD, vS, vY;
+#include <common>
+#include <fog_pars_fragment>
+float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+void main(){ float k = n(vQ*2.2+vS*40.)*.6 + n(vQ*5.+vS*90.)*.4; float a = smoothstep(1., .15, length(vQ) + (k-.5)*.9) * smoothstep(8., 60., vD) * .62; vec3 up = mix(ltHorizon*.75+ltZenith*.2, vec3(1.02,.96,.88), clamp(.5+vQ.y*.6+k*.4,0.,1.)); vec3 dn = mix(vec3(.10,.13,.30), vec3(.52,.34,.42), clamp(.3+vQ.y*.6+k*.4,0.,1.)); gl_FragColor = vec4(vY > 0. ? up : dn, a);
+#include <fog_fragment>
+}` }); const p = new Mesh(g, m); p.frustumCulled = false; p.renderOrder = 901; p.name = 'cloud heads'; G.add(p); }
   let tick = 0;
   const swing = (time: number) => { spots.forEach(([x, y, z, ry], i) => { const a = 0.17 * Math.sin(time * 0.055 + i * 1.9); Y.setFromAxisAngle(up, ry); Zq.setFromAxisAngle(zz, a); bm.setMatrixAt(i, M.compose(V.set(x, y, z), Y.clone().multiply(Zq), S2)); for (const s of [-1, 1]) { V.set(s * 168 * 1.25 * Math.cos(a), s * 168 * 1.25 * Math.sin(a) - 124 * 1.25, 0).applyQuaternion(Y); V.x += x; V.y += y; V.z += z; pm.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), M.compose(V, Y, S2)); } }); bm.instanceMatrix.needsUpdate = pm.instanceMatrix.needsUpdate = true; };
   swing(0); return { update(_dt, time) { if (++tick % 2 === 0) swing(time); } };

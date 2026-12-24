@@ -1,7 +1,7 @@
 /** Light that belongs to height: morning at the crowns, gold at the station, dusk below, night in the depths. */
 import { type EnvPreset, type EnvZone, smooth, type WorldContext } from '../../src/core';
 export const GOLD: Partial<EnvPreset> = {
-  zenith: '#2f8794', horizon: '#efd3a0', ground: '#6f9a9a', sunAzimuth: 305, sunElevation: 17, sunColor: '#ffcf8c', sunIntensity: 4.1, sunSize: 2.6, sunGlow: 0.5,
+  zenith: '#26808f', horizon: '#e6c493', ground: '#6f9a9a', sunAzimuth: 305, sunElevation: 17, sunColor: '#ffcf8c', sunIntensity: 4.1, sunSize: 2.6, sunGlow: 0.5,
   ambient: 1.3, skyLight: '#b4d4e2', groundLight: '#a8876a', fog: 0.00105, fogFalloff: 0.0018, fogBase: 0, fogMax: 0.97, clouds: 0.42, cloudColor: '#fff3da', cloudShade: '#8fb3b1', cloudScale: 1.3, cloudSpeed: 1.4,
   stars: 0, aurora: 0, rain: 0, snow: 0, windX: 3, windZ: 1, rim: 0.55, exposure: 1.02, contrast: 1.06, saturation: 0.9, tint: '#fffaf0', shadowTint: '#6f8f98', bloom: 0.6, vignette: 0.38,
 };

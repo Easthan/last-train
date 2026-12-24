@@ -5,5 +5,5 @@ export default defineMeta({
   arrivalMedium: 'sky', departureMedium: 'sky',
   arrivalNote: 'Comes in over the morning clouds, tips over the edge and dives past the towers from morning into night.',
   departureNote: 'Runs off the end of its rails and falls, through dusk and dark, while the city sways up behind it.',
-  secrets: 7,
+  secrets: 9,
 });

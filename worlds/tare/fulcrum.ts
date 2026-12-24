@@ -2,6 +2,7 @@
 import { type BufferGeometry, CircleGeometry, Color, Group, Mesh, Vector3 } from 'three';
 import { at, midi, merge, paint, rng } from '../../src/core';
 import { rides, still, type City, type Part } from './balance';
+import { cloudTree, cushion } from './east-flora';
 import { arc, balustrade, ball, bevel, box, C, copies, cyl, helix, hoop, Kit, L, mat4, ringPts, rod, turned, U } from './shared';
 
 const PI = Math.PI, V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -34,13 +35,13 @@ export async function buildFulcrum(city: City): Promise<Part> {
       for (let j = 0; j < 8; j++) { const a = (j / 8) * PI * 2; k.add(rod([x + Math.cos(a) * 0.7, top - 0.25, 49.5 + Math.sin(a) * 0.7], [x + Math.cos(a) * R * 0.97, top + 1.72, 49.5 + Math.sin(a) * R * 0.97], 0.05, 4), C.oldBrass); }
       const ax = x * 0.34, c = curve(V(ax, 46, 18), V(x * 0.9, 38, 46), V(x, top + 0.6, 49.5), hi ? 12 : 8); rib(k, c, 0.55, 0.16, C.teal);
       lamp(k, x, top - 1.35, 49.5, 1.7); k.add(rod([x, top - 0.8, 49.5], [x, top - 0.3, 49.5], 0.04, 4), C.oldBrass);
-      if (i !== 3) { k.add(turned([[2, 0], [2, 0.42], [1.7, 0.5], [0.5, 0.55]], 20).translate(x, 0, 48), C.porcelain); k.wall(cyl(2, 2, 0.5, 14, x, 0.25, 48)); k.add(turned([[0.5, 0.5], [0.9, 0.9], [0.7, 1.5], [0.25, 2.3], [0.05, 2.5]], 10, 0.1).translate(x, 0, 48), C.moss, 'leaf'); }
+      if (i !== 3 && i !== 0) { k.add(turned([[2, 0], [2, 0.42], [1.7, 0.5], [0.5, 0.55]], 20).translate(x, 0, 48), C.porcelain); k.wall(cyl(2, 2, 0.5, 14, x, 0.25, 48)); k.push(x, 0.4, 48); cloudTree(k, r, !hi, 4.6 + (i % 3) * 0.5); k.pop(); }
       if (i < 6) { bench(k, x + 9, 46.6, 0); }
     }
     // Weighing machines and luggage scales, one of them still loaded.
     for (const [x, z] of [[-28, 46.2], [22, 46.2], [44, 46.4]]) { k.push(x, 0, z); k.put(bevel(1.3, 0.22, 1.3, 0.05, 0, 0.11, 0), C.oldBrass, 'brass', 'metal'); k.put(bevel(0.34, 1.7, 0.34, 0.08, 0, 0.95, -0.55), C.teal); k.add(at(cyl(0.55, 0.55, 0.16, 20), 0, 2.05, -0.5, 0, 1, PI / 2), C.brass, 'brass'); k.add(at(cyl(0.46, 0.46, 0.18, 20), 0, 2.05, -0.49, 0, 1, PI / 2), '#f3ead6'); k.add(rod([0, 2.05, -0.38], [0.2, 2.35, -0.38], 0.02, 4), C.darkWood); k.pop(); }
     for (let i = 0; i < 9; i++) { const s = r.range(0.4, 0.8); k.add(bevel(s * 1.5, s, s, 0.06, -28.1 + r.range(-0.4, 0.4) + (i > 3 ? 3 + r() * 2 : 0), (i > 3 ? 0 : 0.22) + s / 2 + (i < 3 ? i * 0.55 : 0), 46.2 + r.range(-0.3, 0.3), r() * 0.6), r.pick([C.wood, C.clay, C.slate, C.rose])); }
-    balustrade(k, [V(-60, 0, 44), V(-12, 0, 44)], 1.05, C.teal, 2.4); balustrade(k, [V(12, 0, 44), V(62, 0, 44)], 1.05, C.teal, 2.4); balustrade(k, [V(-60, 0, 57), V(-60, 0, 44)], 1.05, C.teal, 2.4); balustrade(k, [V(62, 0, 57), V(62, 0, 44)], 1.05, C.teal, 2.4);
+    balustrade(k, [V(-60, 0, 44), V(-12, 0, 44)], 1.05, C.teal, 2.4); balustrade(k, [V(12, 0, 44), V(62, 0, 44)], 1.05, C.teal, 2.4); for (const x of [-59.8, 61.8]) { balustrade(k, [V(x, 0, 58.1), V(x, 0, 44)], 1.05, C.teal, 2.4); k.wall(box(0.2, 3, 14.2, x, 1.5, 51.1)); }
     // Hung beneath: girders and lodgings seen from the climb in.
     for (let i = 0; i < 9; i++) { const x = -52 + i * 13; k.add(turned([[0.2, -15 - (i % 3) * 5], [1.8, -11 - (i % 3) * 3], [3.4, -8], [3.6, -2.4], [2.2, -1.2]], 10, 0.05).translate(x, 0, 51), i % 2 ? C.porcelain : C.bone, 'window'); k.add(hoop(3.6, 0.22, x, -5.2, 51, true, 14), C.brass); }
     k.finish(g, solid); await ctx.breathe();
@@ -55,6 +56,9 @@ export async function buildFulcrum(city: City): Promise<Part> {
     const gap = Math.asin(6 / R), gz = Math.asin(12 / R); for (const [a, b] of [[gap, PI / 2 - gz], [PI / 2 + gz, PI - gap], [PI + gap, PI * 2 - gap]]) balustrade(k, ringPts(R - 0.3, 0, a, b, Math.round((b - a) * 14)), 1.05, C.teal, 1.8);
     for (let i = 0; i < 16; i++) { const a = ((i + 0.5) / 16) * PI * 2; if (Math.sin(a) < -0.45) continue; post(k, Math.cos(a) * 34.8, 0, Math.sin(a) * 34.8, -a - PI / 2); }
     for (const a of [0.55, 1.05, 2.1, 2.6]) bench(k, Math.cos(a) * 30, Math.sin(a) * 30, -a - PI / 2);
+    // A vermilion line in the paving, from the carriage door to the first hook, with a whole district hanging behind it.
+    const red = (x0: number, z0: number, x1: number, z1: number) => k.add(box(0.3, 0.03, Math.hypot(x1 - x0, z1 - z0) + 0.3, (x0 + x1) / 2, 0.016, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0)), C.vermilion); red(-20.5, 57.4, -20.5, 53.6); red(-20.5, 53.6, -50.4, 53.6); red(-50.4, 53.6, -53.4, 52); k.add(arc(1.9, 2.2, 0.03, 0.03, 0, PI * 2, 28).translate(-55, 0, 51), C.vermilion); for (const x of [-11.9, 11.9]) balustrade(k, [V(x, 0, 37.8), V(x, 0, 44)], 1.05, C.teal, 1.6);
+    balance.hook('first', null, [-56.4, 0, 51], PI / 2, { side: -1, label: 'Lend your weight, and watch the west' });
     // Two small shops on wheels with awnings, and planters.
     for (const [a, c] of [[0.8, C.rose], [2.35, C.cloth]] as const) { k.push(Math.cos(a) * 29, 0, Math.sin(a) * 29, -a - PI / 2 + PI); k.put(bevel(3.4, 1.1, 1.5, 0.08, 0, 0.75, 0), C.wood, 'stone', 'wood'); k.add(at(turned([[2.6, 0], [1.4, 0.7], [0.1, 1.5]], 10, 0.12), 0, 2.7, 0, 0, [1, 1, 0.7]), (p, _n, o) => { o.set(Math.floor((Math.atan2(p.z, p.x) / PI) * 5 + 10) % 2 ? c : C.porcelain); }, 'cloth'); for (const sx of [-1, 1]) k.add(cyl(0.05, 0.05, 2.7, 5, sx * 1.5, 1.4, 0.6), C.oldBrass); for (let i = 0; i < 9; i++) k.add(ball(r.range(0.12, 0.22), -1.4 + i * 0.35, 1.42, r.range(-0.3, 0.3), 7), r.pick([C.rose, C.leaf, C.brass, C.clay])); lamp(k, 0, 2.3, 0.7, 0.8); k.pop(); }
     k.finish(g, solid); await ctx.breathe();
@@ -99,7 +103,7 @@ export async function buildFulcrum(city: City): Promise<Part> {
     for (let i = 4; i < 44; i++) { const t = i / 44, a = stairA0 + (stairA1 - stairA0) * t; k.add(rod([Math.cos(a) * 18.6, L.beamY * t - 0.4, Math.sin(a) * 18.6], [Math.cos(a) * 20.4, L.beamY * t - 2, Math.sin(a) * 20.4], 0.14, 4), C.oldBrass); if (i % 2) lamp(k, Math.cos(a) * 18.2, L.beamY * t + 3, Math.sin(a) * 18.2, 1.1); }
     // Gallery at the height of the beam: two crescents, north and south, each with a step on to the beam.
     const e = 0.52; for (const s of [1, -1]) { const m = (s * PI) / 2, a0 = m - (PI / 2 - e), a1 = m + (PI / 2 - e); const cut = stairA1 % (PI * 2); if (s === 1) { // leave the stairhead open
-        k.put(arc(13.6, 24.5, L.beamY, 0.8, cut - 0.02, a1), '#dfd0ad'); k.put(arc(18.65, 24.5, L.beamY, 0.8, a0, cut), '#dfd0ad'); k.put(arc(13.6, 14.6, L.beamY, 0.8, a0, cut), '#dfd0ad'); } else k.put(arc(13.6, 24.5, L.beamY, 0.8, a0, a1), '#dfd0ad');
+        k.put(arc(13.6, 24.5, L.beamY, 0.8, cut - 0.02, a1), '#dfd0ad'); k.put(arc(18.65, 24.5, L.beamY, 0.8, a0, cut), '#dfd0ad'); k.put(arc(13.6, 14.6, L.beamY, 0.8, a0, cut), '#dfd0ad'); k.put(arc(14.6, 18.65, L.beamY, 0.8, a0, cut - 0.5), '#dfd0ad'); balustrade(k, ringPts(18.75, L.beamY, cut - 0.5, cut, 4), 1.05, C.brass, 1.2); balustrade(k, ringPts(14.5, L.beamY, cut - 0.5, cut, 3), 1.05, C.brass, 1.2); balustrade(k, [14.5, 18.75].map((q) => V(Math.cos(cut - 0.5) * q, L.beamY, Math.sin(cut - 0.5) * q)), 1.05, C.brass, 1.2); } else k.put(arc(13.6, 24.5, L.beamY, 0.8, a0, a1), '#dfd0ad');
       if (s < 0) balustrade(k, ringPts(24.2, L.beamY, a0, a1, 18), 1.1, C.brass, 1.4); else { balustrade(k, ringPts(24.2, L.beamY, a0, m - 0.2, 9), 1.1, C.brass, 1.4); balustrade(k, ringPts(24.2, L.beamY, m + 0.2, a1, 9), 1.1, C.brass, 1.4); } k.put(box(6, 0.5, 8.4, 0, L.beamY - 0.24, s * 9.4), C.teal, 'stone', 'metal'); for (const q of [-1, 1]) balustrade(k, [V(q * 3, L.beamY, s * 5.8), V(q * 3, L.beamY, s * 13.8)], 1.05, C.brass, 1.2);
       balustrade(k, ringPts(13.7, L.beamY, s > 0 ? a0 : a0, m - 0.24, 7), 1.05, C.brass, 1.2); balustrade(k, ringPts(13.7, L.beamY, m + 0.24, a1, 7), 1.05, C.brass, 1.2);
       // Horn that carries the beam's bearing.
@@ -111,8 +115,6 @@ export async function buildFulcrum(city: City): Promise<Part> {
     k.add(hoop(19, 0.7, 0, 124, 0, true, 40), C.brass); k.add(hoop(19, 0.35, 0, 120.5, 0, true, 40), C.teal); k.wall(arc(18, 20, 124.6, 1), 'metal'); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * PI * 2; rib(k, curve(V(Math.cos(a) * 19, 124, Math.sin(a) * 19), V(Math.cos(a) * 13, 146, Math.sin(a) * 13), V(0, 152, 0), 7), 0.55, 0.3, C.teal); }
     k.add(turned([[0.3, 148], [2.6, 152], [3, 155], [1, 160], [0.8, 170], [1.6, 172], [0.2, 190]], 12), C.brass); k.add(ball(1.5, 0, 163, 0, 12), C.vermilion); k.add(rod([0, 190, 0], [0, 420, 0], 0.3, 5), C.oldBrass);
     k.push(0, 116, 0); k.add(turned([[0.2, -6], [2.4, -3.4], [4.6, -1], [4.7, -0.05]], 12), C.bone, 'window'); k.put(arc(0.01, 5.2, 0, 0.3), C.wood, 'stone', 'wood'); k.add(turned([[4.9, 3.1], [5.8, 3], [3.2, 5], [1.2, 8.6], [0.2, 10]], 12, 0.05), C.teal); for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2 + 0.2; k.add(rod([Math.cos(a) * 4.5, 0, Math.sin(a) * 4.5], [Math.cos(a) * 4.5, 3.2, Math.sin(a) * 4.5], 0.14, 6), C.porcelain); } k.add(rod([0, 9, 0], [0, 33, 0], 0.18, 5), C.oldBrass); k.put(bevel(1.6, 0.8, 0.9, 0.06, 0, 0.4, 0), C.wood, 'stone', 'wood'); k.add(at(cyl(0.5, 0.5, 0.06, 16), -0.4, 1.35, 0), C.brass, 'brass'); k.add(at(cyl(0.5, 0.5, 0.06, 16), 0.4, 1.2, 0), C.brass, 'brass'); k.add(rod([-0.45, 1.8, 0], [0.45, 1.65, 0], 0.03, 4), C.brass); k.add(rod([0, 0.8, 0], [0, 1.75, 0], 0.04, 5), C.brass); k.add(bevel(0.34, 0.03, 0.22, 0.01, 0.4, 1.25, 0, 0.3), '#f7f0df'); lamp(k, 0, 2.6, 0, 1.4); k.pop();
-    // Floating pads to the crown house, for those who weigh nothing.
-    const pads: [number, number, number][] = [[7, 93, 17.5], [12.5, 98, 13], [14.5, 103, 6.5], [11, 108, 1.5], [7.6, 112.5, -3.4]]; for (const [x, y, z] of pads) { k.put(turned([[0.2, -1.6], [1.4, -0.5], [1.9, -0.12], [1.9, 0]], 10).translate(x, y, z), C.bone); k.wall(cyl(1.9, 1.9, 0.2, 10, x, y - 0.1, z)); k.add(rod([x, y, z], [x * 1.25, 124, z * 1.25], 0.04, 4), C.oldBrass); }
     k.finish(g, solid); await ctx.breathe();
   }
   const pend = group('pendulum'); { const k = new Kit(mats); k.add(rod([0, 0, 0], [0, -66, 0], 0.24, 6), C.brass, 'brass'); k.add(at(turned([[0.05, -6.6], [0.5, -5], [2.4, -2], [3.4, 0.4], [3.3, 1.4], [1.6, 3], [0.5, 4.2], [0.3, 6]], hi ? 28 : 18, 0, true), 0, -69, 0), (p, _n, o) => { o.set(p.y > -0.4 && p.y < 1.2 ? C.vermilion : C.brass); }, 'brass'); k.add(hoop(3.5, 0.16, 0, -67.6, 0, true, 28), C.oldBrass); k.finish(pend); pend.position.y = 82; ctx.interact({ at: [0, 1.2, 13.6], radius: 3, label: 'Listen to the well', use: () => { ctx.audio.fm(midi(38), { dur: 6, gain: 0.2, ratio: 1.41, index: 2, reverb: 1, to: ctx.audio.sfx }); ctx.audio.fm(midi(62), { at: ctx.audio.now + 3.2, dur: 5, gain: 0.05, ratio: 2, index: 1, reverb: 1, to: ctx.audio.sfx }); ctx.hud.note('Your knock goes down. A moment later it comes back, from above.'); } }); }
@@ -146,7 +148,7 @@ export async function buildFulcrum(city: City): Promise<Part> {
     for (let i = 0; i < 30; i++) { const x = 40.4 + i * 5; k.add(bevel(4.96, 1.1, 11.9, 0.05, X(x + 2), -0.555, 0), i % 2 ? '#ddccaa' : '#d3bf98'); k.add(box(4.96, 0.02, 1.1, X(x + 2), 0.004, 0), i % 2 ? C.teal : '#7f9b95'); } k.add(box(150, 0.03, 0.16, X(115), 0.012, 0), C.brass, 'brass');
     // Arched keel below.
     for (let i = 0; i < 15; i++) { const d = (x: number) => -2 - 15 * Math.pow(Math.abs((x - 115) / 75), 2.2), x0 = 40 + i * 10, x1 = x0 + 10; for (const z of [-4.6, 4.6]) { k.add(rod([X(x0), d(x0), z * 0.8], [X(x1), d(x1), z * 0.8], 0.55, 6), C.teal); k.add(rod([X(x0), d(x0), z * 0.8], [X(x0), -0.8, z], 0.26, 5), C.oldBrass); k.add(rod([X(x0), d(x0), z * 0.8], [X(x1), -0.9, z], 0.14, 4), C.oldBrass); } k.add(rod([X(x0), d(x0), -3.7], [X(x0), d(x0), 3.7], 0.2, 4), C.oldBrass); }
-    for (const z of [-5.8, 5.8]) balustrade(k, [V(X(41), 0, z), V(X(66), 0, z)], 1.05, C.teal, 2), balustrade(k, [V(X(66), 0, z), V(X(189.5), 0, z)], 1.05, C.teal, 2);
+    for (const z of [-5.8, 5.8]) balustrade(k, [V(X(41), 0, z), V(X(66), 0, z)], 1.05, C.teal, 2), (z === -s * 5.8 ? [[66, 93.4], [98.6, 189.5]] : [[66, 189.5]]).forEach(([a, b]) => balustrade(k, [V(X(a), 0, z), V(X(b), 0, z)], 1.05, C.teal, 2));
     // Gatehouses: people live over the street.
     for (const [x, hh, c] of [[74, 1, C.rose], [116, 1.35, C.teal], [158, 0.9, C.clay]] as const) {
       k.push(X(x), 0, 0); for (const z of [-5.1, 5.1]) { k.put(turned([[1.5, -1.2], [1.35, 1], [1, 2], [0.95, 5], [1.5, 6.4]], 10, 0.05).translate(0, 0, z), C.porcelain); k.add(turned([[0.1, -9], [1.2, -5.5], [1.5, -1.2]], 8).translate(0, 0, z), C.bone, 'window'); }
@@ -156,9 +158,10 @@ export async function buildFulcrum(city: City): Promise<Part> {
     }
     // Between them: stalls, lamps, planters on overhanging balconies, washing.
     for (const [x, z, t] of [[56, -1, 0], [56, 1, 1], [94, 1, 0], [96, -1, 1], [136, -1, 0], [138, 1, 2], [176, 1, 1], [176, -1, 0]] as const) {
+      if (z === -s && (x === 94 || x === 96)) continue;
       k.push(X(x), 0, z * 7.6, z > 0 ? PI : 0); k.put(bevel(7, 0.9, 5, 0.2, 0, -0.46, 0), '#cdb68c'); k.add(turned([[0.2, -5], [1.6, -2.6], [3, -0.9]], 8), C.bone);
       if (t === 0) { k.put(bevel(4.4, 1, 1.1, 0.08, 0, 0.5, 0.2), C.wood, 'stone', 'wood'); k.add(at(bevel(5.2, 0.1, 3.2, 0.04), 0, 3, 0.4, 0, 1, 0.22), r.pick([C.rose, C.cloth, C.leaf]), 'cloth'); for (const q of [-1, 1]) { k.add(cyl(0.06, 0.06, 3, 5, q * 2.3, 1.5, -0.8), C.oldBrass); k.add(cyl(0.06, 0.06, 2.7, 5, q * 2.3, 1.35, 1.6), C.oldBrass); } for (let i = 0; i < 14; i++) k.add(turned([[0.06, 0], [0.16, 0.1], [0.12, 0.26], [0.05, 0.36]], 6).translate(-1.9 + (i % 7) * 0.62, 1, i < 7 ? 0 : 0.42), r.pick([C.brass, C.rose, C.teal, C.clay])); lamp(k, 0, 2.5, 0.9, 1.1); }
-      else { k.put(turned([[1.9, 0], [2, 0.5], [1.7, 0.62], [0.2, 0.62]], 12), C.porcelain); for (let i = 0; i < 5; i++) k.add(turned([[0.1, 0], [0.9, 0.7], [0.75, 1.2], [0.05, 1.6]], 7).translate(Math.cos(i * 1.4) * 0.8, 0.6 + (i % 3) * 0.7, Math.sin(i * 1.4) * 0.7), i % 3 ? C.moss : C.leaf, 'leaf'); if (t === 2) for (let i = 0; i < 16; i++) k.add(ball(0.13, r.range(-1.2, 1.2), 1.4 + r() * 1.2, r.range(-1, 1.2), 5), C.rose, 'leaf'); }
+      else { k.put(turned([[1.9, 0], [2, 0.5], [1.7, 0.62], [0.2, 0.62]], 12), C.porcelain); if (t === 1) cloudTree(k, r, !hi, 5.4); else for (let i = 0; i < 4; i++) k.add(cushion(1.1, 0.8, 1, hi ? 2 : 1, i + 40).translate(Math.cos(i * 1.6) * 0.8, 1 + (i % 3) * 0.55, Math.sin(i * 1.6) * 0.7), i % 3 ? C.moss : C.leaf, 'leaf'); if (t === 2) for (let i = 0; i < 16; i++) k.add(ball(0.13, r.range(-1.2, 1.2), 1.4 + r() * 1.2, r.range(-1, 1.2), 5), C.rose, 'leaf'); }
       k.pop();
     }
     for (let x = 48; x < 190; x += 14) for (const z of [-1, 1]) if ((x / 14) % 2 < 1 === z > 0) post(k, X(x), 0, z * 5.3, z > 0 ? PI : 0);
@@ -196,24 +199,14 @@ export async function buildFulcrum(city: City): Promise<Part> {
     ctx.interact({ at: feather, radius: 3, label: 'Lift the feather', use: () => { ctx.secret('feather', 'One feather was holding up the west'); balance.sway(0.06); ctx.audio.fm(midi(86), { dur: 3, gain: 0.1, reverb: 1, to: ctx.audio.sfx }); lifted = 1; } });
     await ctx.breathe();
   }
-  let lifted = 0, lift: (dt: number) => void = () => {};
+  let lifted = 0;
   ctx.interact({ at: [0.4, 117.4, 0], radius: 3.4, label: 'Weigh the letter', use: () => { ctx.secret('letter', 'A letter weighs what it says'); ctx.hud.note('“To whoever finds the ground: please wave.”'); } });
-  // A lift for tired legs: its twin car goes down as you go up.
-  {
-    const cars: Group[] = []; let y = 0, want = 0; const top = L.beamY, X0 = 0, spots: [number, number][] = [[-2.6, 27], [2.6, 27]];
-    for (const [i, [x, z]] of spots.entries()) { const g = group('lift'), k = new Kit(mats); k.put(arc(0.01, 1.9, 0, 0.3, 0, PI * 2, 14), C.wood, 'stone', 'wood'); k.add(hoop(1.9, 0.09, 0, 0.02, 0, true, 18), C.brass); k.add(turned([[2, 2.7], [1.9, 2.95], [1, 3.6], [0.1, 4.1]], 14, 0.06), C.teal); k.add(turned([[0.1, -1.6], [1.2, -0.8], [1.9, -0.3]], 12), C.bone); for (let j = 0; j < 8; j++) { const a = (j / 8) * PI * 2 + 0.39; k.add(rod([Math.cos(a) * 1.85, 0, Math.sin(a) * 1.85], [Math.cos(a) * 1.85, 2.75, Math.sin(a) * 1.85], 0.05, 5), C.brass); } lamp(k, 0, 2.4, 0, 0.9); k.finish(g, rides(city)); g.position.set(x, i ? top : 0, z); cars.push(g);
-      const sg = group('lift frame'), q = new Kit(mats); for (const e of [-1, 1]) q.add(rod([x + e * 0.2, 0, z + 2.3], [x + e * 0.2, 96, z + 2.3], 0.09, 5), C.oldBrass); q.add(rod([x, 96, z + 2.3], [x, 96, z - 6], 0.3, 6), C.teal); q.finish(sg);
-      const call = (yy: number, zz: number) => ctx.interact({ at: [x, yy + 1.2, zz], radius: 2.4, label: () => (Math.abs(y - want) > 0.1 ? 'The lift is moving' : 'Send the lifts'), use: () => { want = want ? 0 : top; ctx.audio.hit({ cutoff: 900, dur: 0.08, gain: 0.3 }); } }); call(0, z); call(top, z); }
-    // Landing at the gallery.
-    const g = group('landing'), k = new Kit(mats); k.put(box(9, 0.6, 1.2, 0, top - 0.3, 24.55), C.teal, 'stone', 'metal'); k.finish(g, solid); void X0;
-    lift = (dt) => { if (y !== want) { const d = want - y, v = Math.min(9, 0.6 + Math.sqrt(Math.abs(d)) * 2.2, 0.6 + Math.sqrt(Math.abs(top - Math.abs(d)) + 0.01) * 2.6) * dt; y = Math.abs(d) <= v ? want : y + Math.sign(d) * v; } cars[0].position.y = y; cars[1].position.y = top - y; };
-  }
   void merge; void paint; void copies; void mat4; void U;
   // Coming home from the fall.
   let fell = false;
   return {
     update(dt, time) {
-      const t = balance.tilt, ang = -Math.asin((L.swing * t) / L.arm); beam.rotation.z = ang; pend.rotation.z = 0.105 * Math.sin(time * 0.72) + ang * 0.25; needle.rotation.z = -t * 1.2; lift(dt);
+      const t = balance.tilt, ang = -Math.asin((L.swing * t) / L.arm); beam.rotation.z = ang; pend.rotation.z = 0.105 * Math.sin(time * 0.72) + ang * 0.25; needle.rotation.z = -t * 1.2;
       model.rotation.z = -t * 0.3; modelPans.forEach((p, i) => { const s = i ? 1 : -1; p.position.set(s * 3.6 * Math.cos(t * 0.3), 4 - s * 3.6 * Math.sin(t * 0.3), -31.5); });
       if (lifted) { feather.position.y += dt * (0.5 + 0.4 * Math.sin(time * 2)); feather.position.x += dt * 0.6; feather.rotation.y += dt; if (feather.position.y > 40) { lifted = 0; feather.position.set(257.6, 1.32, 0); } }
       const p = ctx.player; if (!p.aboard && balance.live) { if (p.position.y > 290 && p.velocity.y < -4) fell = true; if (fell && p.grounded && p.position.y < 200) { fell = false; ctx.secret('round', 'Down comes round to up'); } if (p.position.y > 230) { p.velocity.y = Math.max(p.velocity.y, -60); } if (fell && p.position.y < 90 && p.position.y > 0) p.velocity.y = Math.max(p.velocity.y, -(5 + p.position.y * 0.6)); }

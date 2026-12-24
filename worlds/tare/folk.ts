@@ -55,14 +55,14 @@ export async function buildFolk(city: City): Promise<Part> {
   const straight = (x0: number, x1: number, z: number) => Array.from({ length: Math.ceil(Math.abs(x1 - x0)) }, (_, i) => new Vector3(x0 + Math.sign(x1 - x0) * i, 0, z));
   await lane(circle(22.5), 13); await lane(circle(29), 14); await lane(circle(37), 16);
   await lane(straight(-50, 50, 47), 13); await lane(straight(-50, 50, 53), 17);
-  for (const s of [-1, 1] as const) { await lane(straight(s * 45, s * 188, 2.8), 17); await lane(straight(s * 188, s * 45, -2.8), 17); await lane(straight(-46, 46, 2.4), 13, s); await lane(straight(46, -46, -2.4), 13, s); await lane(circle(44), 17, s); await lane(circle(30), 17, s); }
+  for (const s of [-1, 1] as const) { await lane(straight(s * 45, s * 188, 4.1), 17); await lane(straight(s * 188, s * 45, -4.1), 17); await lane(straight(-46, 46, 3.9), 13, s); await lane(straight(46, -46, -3.9), 13, s); await lane(circle(44), 17, s); await lane(circle(30), 17, s); }
   /** Little knots of people who have stopped to talk. */
   const knot = async (x: number, z: number, spread: number, pan: 0 | -1 | 1 = 0) => { for (let t = 0; t < 14; t++) { const X = x + r.range(-spread, spread), Z = z + r.range(-spread, spread), n = r.int(2, 4), a0 = r() * 6; let ok = true; for (let i = 0; i < n && ok; i++) ok = clear(X + Math.cos(a0 + (i * 6.283) / n) * 0.95 + pan * L.panX, 0, Z + Math.sin(a0 + (i * 6.283) / n) * 0.95); if (!ok) continue; for (let i = 0; i < n; i++) { const a = a0 + (i * 6.283) / n; soul(kind(), [new Vector3(X + Math.cos(a) * 0.95, 0, Z + Math.sin(a) * 0.95)], { home: Math.atan2(-Math.cos(a), -Math.sin(a)), pan }); } await ctx.breathe(); return; } };
-  const knots: [number, number, number, (0 | -1 | 1)?][] = [[26, 14, 5], [-26, 16, 5], [-24, -20, 5], [25, -18, 5], [-30, 50, 8], [22, 50, 8], [95, 0, 9], [-95, 0, 9], [0, 0, 18, -1], [-20, 0, 14, -1], [20, 12, 14, -1], [0, 0, 18, 1], [18, -10, 14, 1], [-20, 8, 14, 1]];
+  const knots: [number, number, number, (0 | -1 | 1)?][] = [[26, 14, 5], [-26, 16, 5], [-24, -20, 5], [25, -18, 5], [-30, 50, 8], [22, 50, 8], [84, 0, 9], [-128, 0, 9], [0, 0, 18, -1], [-20, 0, 14, -1], [20, 12, 14, -1], [0, 0, 18, 1], [18, -10, 14, 1], [-20, 8, 14, 1]];
   for (const k of high ? knots : knots.filter((_, i) => i % 2 === 0)) await knot(k[0], k[1], k[2], k[3] ?? 0);
   // Three with names, or nearly.
   const spot = (x: number, y: number, z: number) => { for (let t = 0; t < 40; t++) { const X = x + (t ? r.range(-1, 1) * t * 0.12 : 0), Z = z + (t ? r.range(-1, 1) * t * 0.12 : 0); if (clear(X, y, Z)) return new Vector3(X, y, Z); } return new Vector3(x, y, z); };
-  const mp = spot(0, 0, -30); soul('weigher', [mp], { tag: 'master', scale: 1.42, tint: new Color('#2f6f78'), home: 0 });
+  const mp = spot(3.1, 0, -27.8); soul('weigher', [mp], { tag: 'master', scale: 1.42, tint: new Color('#2f6f78'), home: 0 });
   const da = 0.62, dp = new Vector3(Math.cos(da) * 14.1, 0, Math.sin(da) * 14.1); const dropper = soul('child', [dp], { tag: 'dropper', scale: 1.05, tint: new Color('#e0a040'), home: Math.atan2(-dp.x, -dp.z) });
   const insp = soul('lantern', [new Vector3(4.6, L.beamY, 2.6)], { tag: 'inspector', scale: 1.1, tint: new Color('#efe6d2'), home: 1.2 });
 
@@ -103,7 +103,7 @@ export async function buildFolk(city: City): Promise<Part> {
           }
         }
         // Step aside, and turn to look.
-        const ax = pos.x + s.ox - f.x, az = pos.z + s.oz - f.z, ad = Math.hypot(ax, az), push = near2 && ad < 1.6 ? 1.6 - ad : 0; let tx = 0, tz = 0; if (push > 0) { const w = 1 / Math.max(0.05, ad); tx = s.ox + ax * w * push; tz = s.oz + az * w * push; const l = Math.hypot(tx, tz); if (l > 1.5) { tx *= 1.5 / l; tz *= 1.5 / l; } } else if (near2 && ad < 2.2) { tx = s.ox; tz = s.oz; }
+        const ax = pos.x + s.ox - f.x, az = pos.z + s.oz - f.z, ad = Math.hypot(ax, az), push = near2 && ad < 2.9 ? 2.9 - ad : 0; let tx = 0, tz = 0; if (push > 0) { const w = 1 / Math.max(0.05, ad); tx = s.ox + ax * w * push; tz = s.oz + az * w * push; const l = Math.hypot(tx, tz); if (l > 2.3) { tx *= 2.3 / l; tz *= 2.3 / l; } } else if (near2 && ad < 3.6) { tx = s.ox; tz = s.oz; }
         s.ox = damp(s.ox, tx, push > 0 ? 7 : 1.6, dt); s.oz = damp(s.oz, tz, push > 0 ? 7 : 1.6, dt); pos.x += s.ox; pos.z += s.oz;
         const toMe = Math.atan2(f.x - pos.x, f.z - pos.z); if (near2 && !(s === dropper && talking !== s)) want = toMe;
         let dy = want - s.yaw; dy -= Math.round(dy / 6.28318) * 6.28318; s.yaw += dy * (1 - Math.exp(-(near2 ? 3.2 : 2) * dt));

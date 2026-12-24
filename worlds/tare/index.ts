@@ -6,6 +6,7 @@ import { buildEast } from './east';
 import { buildFar } from './far';
 import { buildFolk } from './folk';
 import { buildFulcrum } from './fulcrum';
+import { buildMachines } from './machines';
 import { makeMusic } from './music';
 import { L, makeMats } from './shared';
 import { Sky } from './sky';
@@ -20,7 +21,7 @@ export default defineWorld({
     const rail = { rail: '#a7793a', sleeper: '#4b3530', bed: '#8d8a78' } as never;
     ctx.add(buildTrack(inn, rail), buildTrack(out, rail)); void matte; await ctx.breathe();
     const parts: Part[] = [];
-    for (const make of [buildFulcrum, buildWest, buildEast, buildFar, buildFolk]) { parts.push(await make(city)); await ctx.breathe(); }
+    for (const make of [buildFulcrum, buildMachines, buildWest, buildEast, buildFar, buildFolk]) { parts.push(await make(city)); await ctx.breathe(); }
     const tour: TourStop[] = parts.flatMap((p) => p.tour ?? []);
     // Down comes round to up: whoever falls out of the bottom of the city falls in at the top.
     ctx.player.killY = -400;
