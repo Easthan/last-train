@@ -12,7 +12,7 @@ export const liftY = (h: number) => lerp(0.5, LIFT.top, smooth(6.2, 11.6, h) * (
 export interface Landmarks { pendulum: Group; bobRoom: Group; hand: Group; doors: (open: number) => void; update(): void; lift: Group }
 
 export async function buildLandmarks(w: HH): Promise<Landmarks> {
-  const { ctx, H } = w, brass = brassMat(), stone = painted({ flatShading: true });
+  const { ctx, H } = w, brass = painted(), stone = painted({ flatShading: true });
   // ------------------------------------------------ pendulum
   const pend = new Group(); pend.position.set(BOWL.x, BOWL.pivotY, BOWL.z); ctx.add(pend);
   const rod: BufferGeometry[] = []; for (const [x, z] of [[-1.5, 0], [1.5, 0], [0, 1.3], [0, -1.3]]) rod.push(paint(at(new CylinderGeometry(0.34, 0.34, ROD - BOB_R + 1, 8), x, -(ROD - BOB_R) / 2, z), x ? BRASS : '#8f96a8')); for (let i = 0; i < 12; i++) rod.push(paint(at(new BoxGeometry(4.6, 0.8, 3.6), 0, -8 - i * 18.5, 0), DARKBRASS)); rod.push(paint(at(new CylinderGeometry(2.4, 2.4, 9, 20), 0, 0, 0, 0, 1, Math.PI / 2), DARKBRASS));
@@ -22,7 +22,7 @@ export async function buildLandmarks(w: HH): Promise<Landmarks> {
   const prof = [[7.2, 4.4], [11, 4.1], [14, 3.2], [16, 1.9], [17, 0.6], [17, -0.6], [16, -1.9], [14, -3.2], [11, -4.1], [7.2, -4.4]].map(([a, b]) => new Vector2(a, b));
   const engraved = (p: Vector3, _n: Vector3, c: { set(s: string): { multiplyScalar(k: number): unknown } }) => { const r = Math.hypot(p.x, p.y), a = Math.atan2(p.y, p.x); c.set(r > 15.4 ? DARKBRASS : BRASS).multiplyScalar(0.86 + 0.16 * Math.sin(a * 24 + r * 1.5) * Math.sin(a * 24 - r * 1.5)); };
   const lens = paint(new LatheGeometry(prof, 72).rotateX(Math.PI / 2), engraved as never), ringG = paint(new TorusGeometry(7.2, 0.55, 8, 48).translate(0, 0, 4.3), IVORY), ring2 = paint(new TorusGeometry(7.2, 0.55, 8, 48).translate(0, 0, -4.3), IVORY);
-  const bobM = new Mesh(merge([lens, ringG, ring2]), new MeshStandardMaterial({ vertexColors: true, metalness: 0.72, roughness: 0.3, side: 2 })); bobM.castShadow = true; bob.add(bobM);
+  const bobM = new Mesh(merge([lens, ringG, ring2]), new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.46, side: 2 })); bobM.castShadow = true; bob.add(bobM);
   const room = new Group(); bob.add(room);
   const shell = new Mesh(merge([paint(new CylinderGeometry(7, 7, 8.4, 36, 1, true).rotateX(Math.PI / 2), '#6d3b34'), paint(at(new BoxGeometry(12.6, 0.3, 8.4), 0, -3.1, 0), '#8a5a3a')]), painted({ side: 2 })); room.add(shell);
   const panes = new Mesh(new CircleGeometry(7, 40).translate(0, 0, -4.2), new MeshStandardMaterial({ color: '#e8d8b0', transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.2, side: 2, depthWrite: false })); room.add(panes);

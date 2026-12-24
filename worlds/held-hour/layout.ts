@@ -50,6 +50,8 @@ export const canyonW = (z: number) => (z < -130 ? lerp(14, 34, smooth(-140, -250
 export const canyonD = (x: number, z: number) => Math.abs(x - canyonX(z)) - canyonW(z);
 const step = (h: number, size: number, sharp: number) => { const k = h / size, f = Math.floor(k), t = k - f; return (f + smooth(0.5 - 0.5 / sharp, 0.5 + 0.5 / sharp, t)) * size; };
 
+const lineZ: [number, number][] = []; { let j = 0; const v = new Vector3(); for (let s = arrival.length; s > 0 && j < 340; s -= 1) { arrival.point(s, v); while (j < 340 && v.z >= 125 + j) { lineZ[j++] = [v.x, v.y]; } } }
+const lineAt = (z: number) => lineZ[Math.min(lineZ.length - 1, Math.max(0, Math.round(z - 125)))];
 export function ground(x: number, z: number): number {
   const wob = fbm2(x / 90, z / 90, 3, 3), buttress = 13 * fbm2(x / 46, z / 46, 3, 8);
   // Plateaus: high in the east and north, low in the west where the sun must be seen.
@@ -77,6 +79,8 @@ export function ground(x: number, z: number): number {
     const d = canyonD(x, z) + buttress * (0.35 + 0.4 * smooth(40, 200, z)) * smooth(0, 12, canyonD(x, z)), yf = lerp(-47, -58, smooth(-140, -260, z)) + 1.2 * wob;
     if (d < 80) { const c = d <= 0 ? yf : yf + step(d * 2.9, 15.5, 2.1) + d * 0.35; h = Math.min(h, c); }
   }
+  // Open the canyon side of the line where it comes down, so the windows look out over the sand and not into rock.
+  if (z > 126 && z < 460 && x < 0) { const [tx, ty] = lineAt(z), d = tx - x; if (d > 2) { const lim = ty + lerp(0.3, -2.4, smooth(1, 9, ty)) - 0.28 * Math.max(0, d - 8) * smooth(1, 9, ty); if (h > lim) h = lerp(h, lim, smooth(2, 4, d) * smooth(460, 435, z)); } }
   // The slot in the cliff that the hall is built into, and its forecourt.
   if (z < -560 && x > HALL.x0 - 14 && x < HALL.x1 + 14 && z > HALL.z0 - 10) { const k = smooth(HALL.x0 - 12, HALL.x0 - 7, x) * smooth(HALL.x1 + 12, HALL.x1 + 7, x) * smooth(HALL.z0 - 9, HALL.z0 - 5, z); h = lerp(h, Math.min(h, -0.35), k); }
   // Tracks and footpaths.

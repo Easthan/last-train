@@ -18,7 +18,7 @@ export function buildSand(w: HH) {
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * c, z = z0 + j * c; if (!inside(x, z)) continue; id[j * (nx + 1) + i] = P.length / 3; P.push(x, sandAt(x, z, ref) ?? -60, z); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = id[j * (nx + 1) + i], b = id[j * (nx + 1) + i + 1], d = id[(j + 1) * (nx + 1) + i], e = id[(j + 1) * (nx + 1) + i + 1]; if (a < 0 || b < 0 || d < 0 || e < 0) continue; I.push(a, d, b, b, d, e); }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-  const c = hi ? 3.2 : 5, up = [[-128, 60], [60, 250], [250, 590]].map(([a, b]) => new Mesh(grid(-270, -20, a, b, a > 200 ? c * 1.5 : c, (x, z) => inUpper(x, z)), mat)), low = new Mesh(grid(BOWL.x - 174, BOWL.x + 174, BOWL.z - 174, BOWL.z + 174, c * 1.15, inLower), mat);
+  const c = hi ? 3.2 : 5, up = [[-128, 64], [58, 254], [244, 590]].map(([a, b]) => new Mesh(grid(-270, -20, a, b, a > 200 ? c * 1.5 : c, (x, z) => inUpper(x, z)), mat)), low = new Mesh(grid(BOWL.x - 174, BOWL.x + 174, BOWL.z - 174, BOWL.z + 174, c * 1.15, inLower), mat);
   for (const m of [...up, low]) { m.receiveShadow = true; ctx.add(m); }
   ctx.physics.addHeight((x, z) => sandAt(x, z, H.h));
   // Falls: ribbons of sand pouring through the neck. They run upwards round midnight and when the hour goes back.
