@@ -97,7 +97,8 @@ export default defineWorld({
     const sd = (b: Beast, q: Berth) => (b.poseFor(q).side === 'l' ? -1 : 1), root = (f: ReturnType<typeof posed>, b: Beast, s: number, x: number) => { const F = b.kine.finLen, u = (F - x) / F; void u; return f(s * (b.kine.joint.x - 8), b.kine.joint.z); }; const hs = hush.kine.top(HOLLOW.x, HOLLOW.z), hc = hushClimb, top = hc[hc.length - 1], vr = spots['hush:top'], clear = () => { bower.s.home = near0; for (const b of beasts) b.snap(null); };
     const tour: TourStop[] = [
       { name: 'platform', at: [-5, 1.3, 34], look: arr(bower.s.home.p, 14), before: clear },
-      { name: 'west jetty', at: jw, path: [[-7, 1.3, 46], [-16, -0.5, 46], g(-52, 54), g(-90, 60)], look: B(0, 30, 24), before() { clear(); bower.snap(W); } },
+      { name: 'drovers rest', at: g(-50, -1), path: [[-7, 1.3, 46], [-16, -0.5, 46], g(-26, 52), g(-38, 34), g(-48, 12)], look: arr(ommer.places.rest, 1.4) },
+      { name: 'west jetty', via: 'jump', at: jw, path: [[-7, 1.3, 46], [-16, -0.5, 46], g(-52, 54), g(-90, 60)], look: B(0, 30, 24), before() { clear(); bower.snap(W); } },
       { name: 'Bower square', at: B(0, 12), path: [root(B, bower, sd(bower, W), 0), B(sd(bower, W) * 20, 36), B(0, 24)], look: B(0, -6, 23), before() { clear(); bower.snap(W); } },
       { name: 'a drovers house', at: B(-22, 6, spots.box.y - 0.8), path: [B(-14, 3)], look: B(-24, 6, spots.box.y + 0.6) },
       { name: 'Bower brow', at: B(0.4, 66), path: [B(-14, 3), B(0, 12), B(0, 24), B(3, 50)], look: B(0, 74, spots['bells:tarn'].y) },
@@ -105,7 +106,7 @@ export default defineWorld({
       { name: 'Hush forest', at: H(8, 20), look: H(0, HOLLOW.z, 40), via: 'jump', before() { clear(); hush.snap(W); room(true); } }, { name: 'hollow tree', at: H(0, HOLLOW.z + 1.5, hs + 0.2), path: [H(0, HOLLOW.z + 14)], look: H(-2, HOLLOW.z - 6, hs + 16) },
       { name: 'canopy', at: H(vr.x, vr.z, vr.y + 0.2), path: [...hc.map((p) => H(p.x, p.z, p.y + 0.1)), H(top.x * 1.25, HOLLOW.z + (top.z - HOLLOW.z) * 1.35, top.y + 0.2)], look: [40, 40, 200] },
       { name: 'under the cloud', at: HH(-74, -62, hush.kine.top(-42, -62) + 0.3), look: HH(-230, -150, -40), via: 'jump', before() { clear(); } }, { name: 'song house', at: arr(ommer.places.hill.clone().add(V(2.6, 0, -2.6)), 0.1), look: arr(ommer.places.hill, 3), via: 'jump', before() { clear(); tarn.snap(E); bower.snap(W); vane.snap(WT); } },
-      { name: 'crow nest', at: ommer.nest, path: ommer.climb.slice(4), look: [0, 10, 60], via: ctx.quality === 'low' ? 'jump' : 'jump' }, { name: 'the eye', at: arr(ommer.places.eye, 0.1), path: [arr(ommer.places.stair, 0.1)], look: arr(ommer.places.eyeBall), via: 'jump' },
+      { name: 'crow nest', at: ommer.nest, path: ommer.climb.slice(4), look: [0, 10, 60], via: 'jump' }, { name: 'the eye', at: arr(ommer.places.eye, 0.1), path: [arr(ommer.places.stair, 0.1)], look: arr(ommer.places.eyeBall), via: 'jump' },
       { name: 'Vane', at: VN(4, 6), look: VN(0, MAST.z, 34), via: 'jump', before() { clear(); vane.snap(rest.berth); } }, { name: 'the first one', at: rest.path[2], path: [VN(sd(vane, rest.berth) * 20, 32), root(VN, vane, sd(vane, rest.berth), 0), rest.path[0], rest.path[1]], look: arr(rest.skull) }, { name: 'inside the skull', at: rest.path[5], path: [rest.path[3], rest.path[4]], look: arr(rest.bells) }, { name: 'station again', at: g(-24, 50), look: [-5, 5, 50], via: 'jump', before: clear },
     ]; void damp;
     return { track: TRACK, tour, music: song.music, update, onDepart() { nib.shout(); beasts.forEach((b) => b.shout()); } };
