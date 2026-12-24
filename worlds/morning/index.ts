@@ -1,13 +1,15 @@
 /** Morning: the hidden final stop. See CONCEPT.md. */
 import { Vector3 } from 'three';
 import { Color } from 'three';
-import { defineWorld, rng, smooth, type EnvPreset, type TourStop, type V3 } from '../../src/core';
+import { defineWorld, Rail, rng, smooth, type EnvPreset, type TourStop, type V3 } from '../../src/core';
 import { makeDome, makeUniforms, sleeping } from './look';
 import { buildStation } from './station';
 import { buildYard } from './yard';
 import { buildEdge } from './edge';
 import { Lights } from './lights';
-import { makeLetters, makeSteam } from './air';
+import { makeCloudSea, makeLetters, makeLightRails, makeShafts, makeSteam } from './air';
+import { makeAway } from './away';
+import { buildGrounds } from './grounds';
 import { makeMusic } from './music';
 import { buildToy } from './toy';
 import { placePeople, type Lamps } from './people';
@@ -16,11 +18,11 @@ import { PIVOTS } from './lamps';
 
 const NIGHT: Partial<EnvPreset> = {
   zenith: '#0d1126', horizon: '#465078', ground: '#15172c', sunAzimuth: 215, sunElevation: 48, sunColor: '#93a4e8', sunIntensity: 0.85, sunSize: 0, sunGlow: 0, ambient: 1.5, skyLight: '#7f8cc0', groundLight: '#5a4c66',
-  fog: 0.0021, fogFalloff: 0.012, fogBase: 0, fogMax: 1, clouds: 0, stars: 0, aurora: 0, rain: 0, snow: 0, windX: 0.6, windZ: 1.5, rim: 1.1, exposure: 1.15, contrast: 1.04, saturation: 0.86, tint: '#fbf4ff', shadowTint: '#8d90ac', bloom: 0.75, vignette: 0.4,
+  fog: 0.0021, fogFalloff: 0.012, fogBase: 0, fogMax: 0.97, clouds: 0, stars: 0, aurora: 0, rain: 0, snow: 0, windX: 0.6, windZ: 1.5, rim: 1.1, exposure: 1.15, contrast: 1.04, saturation: 0.86, tint: '#fbf4ff', shadowTint: '#8d90ac', bloom: 0.75, vignette: 0.4,
 };
 const HALF: Partial<EnvPreset> = { zenith: '#1c2352', horizon: '#77719a', ground: '#3a3450', saturation: 0.95, sunIntensity: 1.15, sunColor: '#c4bcf0', ambient: 1.75, skyLight: '#9a9cd4', groundLight: '#6a5a80', fog: 0.0016, rim: 0.9 };
 const ROSE: Partial<EnvPreset> = { zenith: '#36407e', horizon: '#ef9184', ground: '#7d5676', sunAzimuth: 0, sunElevation: -2.5, sunColor: '#ff9a5e', sunIntensity: 3, sunSize: 5, sunGlow: 0.6, ambient: 1.7, skyLight: '#d8a9bd', groundLight: '#7c6488', fog: 0.0015, clouds: 0.36, cloudColor: '#ffb48f', cloudShade: '#8c6a96', stars: 0.25, rim: 0.8, tint: '#fff2ea', shadowTint: '#958aa6', exposure: 1.05 };
-const DAY: Partial<EnvPreset> = { zenith: '#6f9fd0', horizon: '#ffd6a4', ground: '#d6a08e', sunAzimuth: 0, sunElevation: 9, sunColor: '#ffcf86', sunIntensity: 4.2, sunSize: 5, sunGlow: 0.5, ambient: 1.55, skyLight: '#e6c9cf', groundLight: '#b08a8c', fog: 0.0011, clouds: 0.4, cloudColor: '#ffe0bd', cloudShade: '#d49aa0', stars: 0, rim: 0.65, tint: '#fff5e8', shadowTint: '#9a8fa8', exposure: 1, contrast: 1.03, saturation: 1.05, bloom: 0.6, vignette: 0.3 };
+const DAY: Partial<EnvPreset> = { zenith: '#4d8ad0', horizon: '#ffd0a2', ground: '#d6a08e', sunAzimuth: 0, sunElevation: 13, sunColor: '#ffcf8c', sunIntensity: 3.6, sunSize: 5, sunGlow: 0.42, ambient: 1.25, skyLight: '#c9c4e4', groundLight: '#b08a8c', fog: 0.0008, clouds: 0.4, cloudColor: '#ffe0bd', cloudShade: '#d49aa0', stars: 0, rim: 0.65, tint: '#fff5e8', shadowTint: '#9a8fa8', exposure: 1, contrast: 1.03, saturation: 1.05, bloom: 0.6, vignette: 0.3 };
 const mixEnv = (a: Partial<EnvPreset>, b: Partial<EnvPreset>, t: number) => { const o: Record<string, unknown> = {}; for (const k of Object.keys(b) as (keyof EnvPreset)[]) { const y = b[k]!, x = a[k] ?? y; o[k] = typeof y === 'number' ? (x as number) + (y - (x as number)) * t : '#' + new Color(x).lerp(new Color(y), t).getHexString(); } return o as Partial<EnvPreset>; };
 /** The dawn, in seconds. */
 const D = { whistle: 6, chorus: 10, hands: 17, handsEnd: 45, rise: 13, sun: 40, board: 47, bloom: 50, end: 84 };
@@ -28,9 +30,9 @@ const D = { whistle: 6, chorus: 10, hands: 17, handsEnd: 45, rise: 13, sun: 40, 
 export default defineWorld({
   async create(ctx) {
     const u = makeUniforms(), mat = sleeping(u), hi = ctx.quality === 'high'; ctx.env.set(NIGHT); ctx.env.shadowRange = hi ? 80 : 45; ctx.player.killY = -60; ctx.add(makeDome(u)); await ctx.breathe();
-    const st = await buildStation(ctx, u, mat), yard = await buildYard(ctx, u, mat), edge = await buildEdge(ctx, mat); await ctx.breathe();
+    const st = await buildStation(ctx, u, mat), yard = await buildYard(ctx, u, mat), edge = await buildEdge(ctx, mat); await buildGrounds(ctx, mat, yard); await ctx.breathe();
     ctx.physics.addHeight(ground);
-    const lights = new Lights(ctx, u, mat), steam = makeSteam(ctx, u, yard.steam), letters = makeLetters(ctx, u, [-152, 2, 262]), music = makeMusic(ctx); await ctx.breathe();
+    const lights = new Lights(ctx, u, mat), steam = makeSteam(ctx, u, yard.steam), letters = makeLetters(ctx, u, [-152, 2, 262]), music = makeMusic(ctx); makeCloudSea(ctx, u); makeShafts(ctx, u); makeLightRails(ctx, u, new Rail(departure), 392); const away = makeAway(ctx, mat, yard.eng[1], yard.coach); await ctx.breathe();
 
     // ---- what is lit, and what follows from it
     let dawnT = -1, state: 'night' | 'breaking' | 'day' = 'night', wait = -1; const onDawn = new Set<() => void>(), fired = new Set<string>(); st.hands.set(245, 60);
@@ -46,7 +48,7 @@ export default defineWorld({
       const h = ease(Math.min(1, Math.max(0, (t - D.hands) / (D.handsEnd - D.hands)))); st.hands.set(245 + 230 * h, 60 + 2760 * h); if (t >= D.board) st.board('FIRST TRAIN', smooth(D.board, D.board + 6, t)); };
     const startDawn = (at = 0) => { if (state === 'day') return; state = 'breaking'; dawnT = at; st.hands.solid(false); if (at === 0) { ctx.env.to({ sunIntensity: 0, sunGlow: 0 }, 6); music.state.dawn = 1; } };
     /** Straight to a moment of it: for the check, and for coming back on another day. */
-    const jumpDawn = (t: number) => { state = 'breaking'; dawnT = t; st.hands.solid(false); for (const k of ['whistle', 'env', 'env2', 'letters', 'bloom', 'chorus']) fired.add(k); ctx.env.set(NIGHT); ctx.env.set(HALF); ctx.env.set(t < D.sun ? mixEnv({ ...HALF, ...NIGHT, ...HALF, sunAzimuth: 0, sunElevation: -9, sunIntensity: 0, clouds: 0.2, cloudColor: '#8a7aa8', cloudShade: '#4a4a80', sunSize: 5, stars: 0 }, ROSE, smooth(13, 40, t)) : mixEnv(ROSE, { ...ROSE, ...DAY }, smooth(D.sun, D.end, t))); letters.time.value = Math.max(0, t - 26); music.state.day = t >= D.end; pose(); if (t >= D.end) finish(); };
+    const jumpDawn = (t: number) => { state = 'breaking'; dawnT = t; st.hands.solid(false); for (const k of ['whistle', 'env', 'env2', 'letters', 'bloom', 'chorus']) fired.add(k); ctx.env.set(NIGHT); ctx.env.set(HALF); ctx.env.set(t < D.sun ? mixEnv({ ...HALF, ...NIGHT, ...HALF, sunAzimuth: 0, sunElevation: -9, sunIntensity: 0, clouds: 0.2, cloudColor: '#8a7aa8', cloudShade: '#4a4a80', sunSize: 5, stars: 0 }, ROSE, smooth(13, 40, t)) : mixEnv(ROSE, { ...ROSE, ...DAY }, smooth(D.sun, D.end, t))); letters.time.value = Math.max(0, t - 26); away.jump(t >= D.end ? 70 : Math.max(0, t - 52)); music.state.day = t >= D.end; pose(); if (t >= D.end) finish(); };
 
     const lamps: Lamps = { lightLamp: (i, sky) => lights.light(i, sky), isLit: (i) => lights.lamps[i].lit, get litCount() { return lights.count; }, onLit: (f) => lights.onLit(f), get dawn() { return state; }, get dawnTime() { return dawnT; }, onDawn(f) { if (state === 'day') f(); else onDawn.add(f); return () => onDawn.delete(f); } };
 
@@ -108,6 +110,7 @@ export default defineWorld({
           while (ci < chorus.length && t > chorus[ci].t) { const c = chorus[ci++]; music.whistle(c.p, c.n, 1.5); }
           if (t >= D.end) { finish(); } }
         if (letters.time.value >= 0) letters.time.value += dt;
+        { const f = ctx.focus, on = ctx.player.aboard ? 1 : 0; u.uNose.value.set(f.x, f.y + 2.2, f.z, on * 0.8 * (1 - u.uDawn.value)); } away.update(dt, state === 'day' || dawnT > 52 ? 1 : 0);
         const run = state === 'night' ? 0 : state === 'day' ? 1 : smooth(D.hands - 2, D.hands + 3, dawnT) * (dawnT < D.handsEnd ? 6 : 1); for (const g of st.gears) g.rotation.z += dt * 0.18 * run * (g.userData.speed as number); st.pendulum.rotation.z = Math.sin(time * 1.35) * 0.16 * Math.min(1, run);
         if (run > 0 && (tickT -= dt) < 0) { tickT = run > 2 ? 0.17 : 1.163; ctx.audio.hit({ cutoff: run > 2 ? 900 : 1300, q: 5, dur: 0.06, gain: 0.35, to: tick }); ctx.audio.hit({ cutoff: 180, dur: 0.12, gain: 0.3, filter: 'lowpass', to: tick }); }
         const asleep = 1 - u.uDawn.value; breathing.forEach((o) => { const s = Math.sin(time * o.w); o.b.gain.setTargetAtTime(asleep * 0.5 * Math.max(0, s) ** 2, ctx.audio.now, 0.1); }); hums.forEach((o, i) => { if (lights.lamps[i].lit) o.gain.setTargetAtTime(0.9, ctx.audio.now, 1.5); }); toy.update(dt, time);

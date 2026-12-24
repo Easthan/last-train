@@ -3,9 +3,9 @@ import type { V3 } from '../../src/core/types';
 export type LampId = 'guard' | 'knitter' | 'child' | 'cartographer' | 'diver' | 'cellist';
 export interface LampSpot { id: LampId; /** Feet of whoever waits here. */ at: V3; yaw: number }
 export const LAMPS: LampSpot[] = [
-  { id: 'guard', at: [-11.2, 1.2, -13], yaw: -2.6 },
+  { id: 'guard', at: [-10, 1.2, -17.2], yaw: -2.6 },
   { id: 'knitter', at: [-99.5, 15.2, 82], yaw: -1.9 },
-  { id: 'child', at: [12.4, -0.6, -380], yaw: 0 },
+  { id: 'child', at: [6, -0.6, -380.8], yaw: 0 },
   { id: 'cartographer', at: [-139.2, 64, 211.6], yaw: -0.7 },
   { id: 'diver', at: [-217, -0.6, 289.5], yaw: 2.4 },
   { id: 'cellist', at: [-3.8, 8, -25.5], yaw: 3.1 },

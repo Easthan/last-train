@@ -1,6 +1,6 @@
 /** The yard: lanes fanning out, last trains asleep on them, terraces of more, the signal tower, the water tower and the mail siding. */
 import { Color, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, PlaneGeometry, Vector3, type Material, type BufferGeometry } from 'three';
-import { rng, SKY_GLSL, type WorldContext } from '../../src/core';
+import { fbm2, rng, SKY_GLSL, type WorldContext } from '../../src/core';
 import { Builder, K, type P3 } from './build';
 import type { U } from './look';
 import { BACK_Z, EDGE_Z, G, INSIDE, INSIDE_TRAINS, land, laneX, laneY, spread } from './plan';
@@ -16,7 +16,7 @@ function carTrim(b: Builder) {
 }
 const eyes = (b: Builder, z: number, x = 0.85) => { for (const k of [-1, 1]) { b.push(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(k * x, 1.75, z)); b.k(0).col(C.brass).lathe([[0.4, -0.25], [0.42, 0], [0.33, 0.04]], 0, 0, 0, 14); b.pop(); b.k(K.eye, 0.4).col('#6c6f86').disc(k * x, 1.75, z - 0.03, 0.33, 14, true); b.k(0); } };
 /** Three families of engine, faces towards -Z, rail at 0. */
-function engine(b: Builder, kind: number, detail: boolean) {
+export function engine(b: Builder, kind: number, detail: boolean) {
   const seg = detail ? 18 : 9; b.k(0);
   if (kind === 0) { // a boiler on wheels with a cab behind
     b.push(new Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, 2.35, 0)); b.col('#ffffff', 0.62).lathe([[0, 9.5], [0.8, 9.45], [1.05, 9.2], [1.22, 9.1], [1.26, 5], [1.36, 4.9], [1.36, 4.7], [1.3, 4.6], [1.42, -2.6]].reverse() as [number, number][], 0, 0, 0, seg); b.col(C.brass).lathe([[1.33, 0.9], [1.4, 0.95], [1.4, 1.15], [1.33, 1.2]], 0, 0, 0, seg); b.lathe([[1.3, 3.2], [1.37, 3.25], [1.37, 3.45], [1.3, 3.5]], 0, 0, 0, seg); b.pop();
@@ -36,7 +36,7 @@ function engine(b: Builder, kind: number, detail: boolean) {
 }
 function carTrimLow(b: Builder) { b.k(0).col(C.dark, 1.2); for (const d of [-6, 6]) b.box(0, 0.3, d, 2, 0.6, 4, 0.05); }
 
-export interface Yard { steam: { at: P3; seed: number }[]; horns: P3[]; water: Mesh }
+export interface Yard { eng: BufferGeometry[]; coach: BufferGeometry; steam: { at: P3; seed: number }[]; horns: P3[]; water: Mesh }
 export async function buildYard(ctx: WorldContext, u: U, mat: Material): Promise<Yard> {
   const hi = ctx.quality === 'high', r = rng('yard'), b = new Builder(), s = new Builder(), steam: Yard['steam'] = [], horns: P3[] = []; mat.shadowSide = null;
   const share = (fn: (b: Builder) => void): BufferGeometry => { fn(b); return ctx.track(b.geo()); };
@@ -47,7 +47,7 @@ export async function buildYard(ctx: WorldContext, u: U, mat: Material): Promise
     for (let i = -22; i <= 22; i++) { lane(b, (z) => laneX(i, z), () => 0, 198, 640, step, { ties: i === 0 ? 0.9 : hi && Math.abs(i) < 5 ? 1.8 : 0, w: 0.12 }); if (!INSIDE.includes(i)) { let near = 0; for (const k of INSIDE) if (Math.abs(k - i) < Math.abs(near - i)) near = k; lane(b, (z) => { const t = (z - 128) / 70, e = t * t * (3 - 2 * t); return near * 5.1 + (i - near) * 5.1 * e; }, () => 0.002, 128, 198, 7, { bed: false }); } if (i % 6 === 0) await ctx.breathe(); }
     add('yard rails');
     // beyond the yard they come in out of the dark, over nothing
-    for (let i = -22; i <= 22; i++) { if (i && !hi && i % 2) continue; const len = 700; lane(b, (z) => laneX(i, z), (z) => laneY(i, z), 640, 640 + len, i ? 26 : 10, { bed: false, w: i ? 0.3 : 0.12, ties: i ? 9 : 1.4 }); if (i % 6 === 0) await ctx.breathe(); }
+    for (let i = -22; i <= 22; i++) { if (i && !hi && i % 2) continue; const len = 700; lane(b, (z) => laneX(i, z), (z) => laneY(i, z) , 640, 640 + len, i ? 26 : 10, { bed: false, w: i ? 0.3 : 0.12, ties: i ? 0 : 1.4 }); if (i % 6 === 0) await ctx.breathe(); }
     add('rails from the dark'); }
   function add(name: string) { const m = new Mesh(b.geo(), mat); m.name = name; m.receiveShadow = true; ctx.add(m); return m; }
   await ctx.breathe();
@@ -72,10 +72,12 @@ export async function buildYard(ctx: WorldContext, u: U, mat: Material): Promise
 
   // ---- ground of the whole station, and the broken edge it ends in
   { const rowsZ: number[] = []; for (let z = EDGE_Z; z < BACK_Z; z += z < -90 ? 8.5 : 22) rowsZ.push(z); rowsZ.push(BACK_Z); const cols = hi ? 30 : 18, w = (z: number) => land(z) * 1.0 + (z < -96 ? Math.sin(z * 0.31) * 2.4 + Math.sin(z * 0.13) * 3 : 0), P = (i: number, j: number): P3 => { const u0 = (j / cols) * 2 - 1, z = rowsZ[i]; return [w(z) * u0, G - 0.02, z]; }; const c1 = new Color('#4d4a63'), c2 = new Color('#6a6076'), c3 = new Color('#5c6458'), cc = new Color();
-    b.k(0); for (let i = 0; i < rowsZ.length - 1; i++) for (let j = 0; j < cols; j++) { const z = rowsZ[i], a = r(); cc.copy(c1).lerp(z < -96 ? c3 : c2, a * (z < -96 ? 0.9 : 0.5)); b.col(cc).quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
+    b.k(0); for (let i = 0; i < rowsZ.length - 1; i++) for (let j = 0; j < cols; j++) { const z = rowsZ[i], pm = P(i, j), a = 0.5 + 0.5 * fbm2(pm[0] / 60, z / 60, 3, 4); cc.copy(c1).lerp(z < -96 ? c3 : c2, a); if (z < -84) cc.lerp(c3, 0.6); b.col(cc).quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); }
     // the cliff under it, strata and all
     const prof = [0, -5, -13, -26, -48, -80], inset = [0, 2.5, 1, 7, 16, 34], strata = ['#6f6075', '#574c69', '#7a6070', '#453f5e', '#38345460'.slice(0, 7), '#2a2846']; const line: P3[] = []; for (const z of rowsZ) line.push([-w(z), G, z]); const right: P3[] = rowsZ.map((z) => [w(z), G, z]); const ringP = [...line.reverse(), ...right]; for (let i = 0; i < ringP.length - 1; i++) { const a = ringP[i], c = ringP[i + 1]; if (Math.abs(a[0]) > 290 && Math.abs(c[0]) > 290 && a[2] > -90) continue; for (let k = 0; k < prof.length - 1; k++) { const J = (p: P3, kk: number): P3 => { const n = kk ? Math.sin(p[2] * 0.7 + kk * 2.1) * 1.8 + Math.sin(p[0] * 0.5 + kk) * 1.6 : 0, d = inset[kk] + n, L = Math.max(0.02, 1 - d / Math.max(14, Math.abs(p[0]))); return [p[0] * L, G + prof[kk] + n * 0.5, p[2] + (p[2] < -380 ? d : 0)]; }; b.col(strata[k], 0.9 + r() * 0.2).quad(J(a, k + 1), J(c, k + 1), J(c, k), J(a, k), 0.75); } }
-    b.quad([-292, G - 60, BACK_Z], [292, G - 60, BACK_Z], [292, G, BACK_Z], [-292, G, BACK_Z], 0.4); add('ground'); }
+    { const N = hi ? 44 : 24, Q = (i: number, k: number): P3 => { const x = -300 + (600 * i) / N, n = k ? Math.sin(i * 1.9 + k * 2.3) * 2.4 + Math.sin(i * 0.63 + k) * 3 : 0; return [x, G + prof[k] * 1.2 + n * 0.5 * (k ? 1 : 0), BACK_Z - inset[k] * 0.8 - n]; }; for (let i = 0; i < N; i++) for (let k = 0; k < 5; k++) b.col(strata[k], 0.9 + r() * 0.2).quad(Q(i, k + 1), Q(i + 1, k + 1), Q(i + 1, k), Q(i, k), 0.75);
+      // arches under the lanes, where the oldest lines once went in
+      for (const x of [-230, -170, -110, -52, 52, 110, 170, 230]) { b.col(C.stone, 0.9); let p: P3 | null = null; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI, o: P3 = [x + Math.cos(a) * 11, G - 22 + Math.sin(a) * 11, BACK_Z + 1.4]; if (p) b.bar(p, o, 3, 2, [0, 0, 1]); p = o; } for (const k of [-1, 1]) b.box(x + k * 11, G - 48, BACK_Z + 1.4, 3, 26, 3, 0.2); b.col('#141526').quad([x - 11, G - 46, BACK_Z + 0.6], [x + 11, G - 46, BACK_Z + 0.6], [x + 11, G - 12, BACK_Z + 0.6], [x - 11, G - 12, BACK_Z + 0.6]); b.k(K.window, r()).col('#ffb060', 1.4).box(x, G - 18, BACK_Z + 2.4, 1, 1.4, 1, 0.2).k(0); } b.col(C.stone).box(0, G - 0.4, BACK_Z - 0.4, 600, 1.3, 1.4, 0.2); } add('ground'); }
   await ctx.breathe();
 
   // ---- the signal tower
@@ -114,5 +116,5 @@ export async function buildYard(ctx: WorldContext, u: U, mat: Material): Promise
   { b.k(0); const cx = -213, cz = 291; for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.4; b.col(i % 2 ? C.stone : '#7f8f9c').box(cx + Math.cos(a) * 9, G, cz + Math.sin(a) * 9, 1.6, 0.5 + (i % 3) * 0.35, 1, 0.1); } for (const [x, z] of [[-226, 280], [-203, 304], [-196, 268], [-232, 306]]) post(b, x, G, z, 5, r() * 0.8, 2, x); for (let i = 0; i < 5; i++) { const x = -240 + i * 14, z = 262 + (i % 2) * 6; b.col('#6b7f8c').box(x, G, z, 6, 0.7, 2.6, 0.2); b.col(C.wood).box(x, 0.1, z, 5.4, 0.5, 2.1, 0.1); s.box(x, G, z, 6, 1.2, 2.6); }
     for (let i = 0; i < 14; i++) { const x = -168 - r() * 100, z = 210 + r() * 40; b.col(r.pick([C.iron, C.brick, '#6b7f8c'])); if (i % 3) { b.push(new Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, 0, z)); b.lathe([[0.2, -1], [0.62, -1], [0.62, 1], [0.2, 1]], 0, 0, 0, 14); b.pop(); } else b.box(x, G, z, 3, 1.4, 2, 0.15); } for (let i = 0; i < 5; i++) { const x = -190 - i * 17, z = 352 + (i % 2) * 14; b.col(C.iron); b.bar([x, G, z], [x, 13, z], 0.4, 0.4, [0, 0, 1]); b.bar([x - 3, 12, z], [x + 3, 12, z], 0.24, 0.3); b.bar([x, G, z], [x + 2.4, 5, z], 0.2, 0.2, [0, 0, 1]); b.k(K.window, r() * 0.8).col(i % 2 ? '#ff6a58' : '#ffcf8f', 1.2).box(x - 2.4, 10.8, z, 0.6, 0.8, 0.4, 0.1).box(x + 2.4, 10.8, z, 0.6, 0.8, 0.4, 0.1).k(0); }
     const m = add('slip'); m.castShadow = hi; ctx.physics.addGeometry(s.geo(), new Matrix4(), { tag: 'stone' }); }
-  void spread; return { steam, horns, water };
+  void spread; return { eng, coach, steam, horns, water };
 }

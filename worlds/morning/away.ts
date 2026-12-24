@@ -1,0 +1,10 @@
+/** Once there is a morning, they all go. Trains fly over the terminus and out towards the sun, one after another, for as long as anyone watches. */
+import { Color, InstancedMesh, Matrix4, type BufferGeometry, type Material } from 'three';
+import { Rail, rng, type WorldContext, type V3 } from '../../src/core';
+import { LIVERY } from './yard';
+export function makeAway(ctx: WorldContext, mat: Material, eng: BufferGeometry, coach: BufferGeometry) {
+  const hi = ctx.quality === 'high', n = hi ? 9 : 5, cars = 5, r = rng('away'), e = new InstancedMesh(eng, mat, n), c = new InstancedMesh(coach, mat, n * (cars - 1)), col = new Color(), M = new Matrix4(), S = new Matrix4(), O = new Matrix4().makeScale(0, 0, 0);
+  const paths = Array.from({ length: n }, (_, i) => { const k = i % 2 ? 1 : -1, x = k * (70 + r() * 190), y = 96 + r() * 70, L = k * (30 + r() * 150); return new Rail(([[x * 2.6, y + 190, 1500], [x * 2.1, y + 130, 1100], [x * 1.4, y + 40, 600], [x, y, 200], [x * 0.95, y - 6, -80], [L * 1.2, y + 10, -420], [L, y + 60, -900], [L * 0.8, y + 190, -1700], [L * 0.6, y + 420, -2900]] as V3[]).map((p, j) => ({ p, roll: j > 1 && j < 6 ? -k * 0.12 : 0 }))); }); const ph = paths.map((_, i) => i / n);
+  for (let i = 0; i < n; i++) { col.set(r.pick(LIVERY)); e.setColorAt(i, col); for (let k = 0; k < cars - 1; k++) c.setColorAt(i * (cars - 1) + k, col); } e.frustumCulled = c.frustumCulled = false; e.visible = c.visible = false; e.name = c.name = 'first trains'; ctx.add(e, c); let time = 0;
+  return { update(dt: number, on: number) { if (on <= 0) { e.visible = c.visible = false; return; } e.visible = c.visible = true; time += dt; for (let i = 0; i < n; i++) { const P = paths[i], t = time / 110 - ph[i], run = t < 0 ? -1 : t % 1, s0 = run * (P.length - 140) + 120; for (let k = 0; k < cars; k++) { if (run < 0) M.copy(O); else { const s = s0 - k * 21, g = Math.min(1, run * 14, (1 - run) * 10); P.pose(Math.max(0, s), M); M.multiply(S.makeScale(g, g, g)); } if (k) c.setMatrixAt(i * (cars - 1) + k - 1, M); else e.setMatrixAt(i, M); } } e.instanceMatrix.needsUpdate = c.instanceMatrix.needsUpdate = true; }, jump(t: number) { time = t; } };
+}
