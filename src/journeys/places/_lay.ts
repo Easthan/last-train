@@ -34,3 +34,9 @@ export function halos(sp: Space, list: { p: Vector3; size: number; color?: strin
 
 /** GLSL that melts scenery into the sky colour close to the two ends of a place, so nothing is left standing at a doorway. `far`: metres where it starts. */
 export const endFade = (tr: Track, far = 95) => { const e = tr.end, v = (x: number, y: number, z: number) => `vec3(${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`; return `{ float ef = min(distance(vKW, vec3(0.0)), distance(vKW, ${v(e.x, e.y, e.z)})); gl_FragColor.rgb = mix(kSky(normalize(vKRay)), gl_FragColor.rgb, smoothstep(${(far * 0.45).toFixed(1)}, ${far.toFixed(1)}, ef)); }`; };
+
+/** GLSL (needs the noise functions): painted relief, brightness of a bumpy surface lit from above. p in metres, s = size of the bumps, k = depth. Stretch p first for bark or strata. */
+export const RELIEF = /* glsl */ `
+float rkH(vec3 p){ return kn(p) * 0.58 + kn(p * 2.7 + 3.1) * 0.28 + kn(p * 7.1 + 8.2) * 0.14; }
+float relief(vec3 p, float s, float k){ vec3 q = p / s; return clamp(1.0 + (rkH(q) - rkH(q + vec3(0.09, 0.2, 0.07))) * k, 0.3, 1.9); }
+`;
