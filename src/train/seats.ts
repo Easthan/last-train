@@ -17,6 +17,7 @@ export class Comforts {
   private local() { const p = this.g.player.position; if (this.g.player.aboard) return p.clone(); return p.clone().applyMatrix4(new Matrix4().copy(this.cars[1].matrixWorld).invert()).add(new Vector3(0, 0, carZ(1))); }
   private put(l: Vector3) { const p = this.g.player; if (p.aboard) p.position.copy(l); else trainToWorld(this.g.train.cars, l, null, p.position); p.velocity.set(0, 0, 0); }
   private face(yaw: number) { const p = this.g.player, f = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); if (!p.aboard) f.transformDirection(this.cars[1].matrixWorld); p.yaw = Math.atan2(-f.x, -f.z); p.pitch = 0; }
+  set show(v: boolean) { if (this.flowers) this.flowers.visible = v; }
   get seated() { return !!this.seat; }
   update(dt: number) {
     const p = this.g.player, i = this.g.input; this.hold -= dt; const move = Math.hypot(i.move.x, i.move.y) > 0.5 || i.pressed.jump || i.pressed.use;

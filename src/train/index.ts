@@ -3,7 +3,7 @@ import { BufferGeometry, Group, Matrix4, Mesh, Vector2, Vector3, Vector4, BoxGeo
 import { CAR, carZ, clamp, damp, mergeGeometries, Physics, smooth } from '../core';
 import type { Game, TrainMotion, TrainSystem } from '../core/types';
 import type { Interactable } from '../core/space';
-import { Geo } from './geo';
+import { CUTS, Geo } from './geo';
 import { anchors, type Anchor } from './layout';
 import { lightMask } from './openings';
 import { buildShell, gangway } from './shell';
@@ -24,14 +24,14 @@ export interface TrainBody extends TrainSystem {
   taken: Set<string>;
 }
 export function createTrain(game: Game): TrainBody {
-  const high = game.quality === 'high', root = new Group(); root.name = 'train'; const cars: Group[] = [], physics = new Physics(), rooms: Room[] = [], guests: ShaderMaterial[] = [], detailed: Mesh[][] = [], glasses: Mesh[] = [], joints: ShaderMaterial[] = [];
+  const high = game.quality === 'high', root = new Group(); root.name = 'train'; const cars: Group[] = [], physics = new Physics(), rooms: Room[] = [], guests: ShaderMaterial[] = [], detailed: Mesh[][] = [], glasses: Mesh[] = [], sized: { o: Mesh; i: number; cuts: number[] }[] = [], joints: ShaderMaterial[] = [];
   live.uNoise.value = noiseTexture();
   for (let i = 0; i < CAR.count; i++) {
-    const car = new Group(), plan = ROOMS[i], k = high ? 1 : 0.6, hull = new Geo(k), room = new Geo(k), glass = new Geo(k), walls: BufferGeometry[] = []; car.name = `car-${i}`; buildShell({ hull, room, glass, walls }, i, plan.trim); if (i < CAR.count - 1) gangway(room); const shellEnd = room.mark(); plan.furnish(room, glass);
+    const car = new Group(), plan = ROOMS[i], k = high ? 1 : 0.55, hull = new Geo(k), room = new Geo(k), glass = new Geo(k), walls: BufferGeometry[] = []; car.name = `car-${i}`; buildShell({ hull, room, glass, walls }, i, plan.trim); if (i < CAR.count - 1) gangway(room); const shellEnd = room.mark(); plan.furnish(room, glass);
     const lamps = Array.from({ length: 8 }, (_, n) => plan.lamps[n] ?? new Vector4()), r: Room = { mask: lightMask(i, high), vol: roomVolume(room, shellEnd), lamps, pal: plan.pal, wall: plan.wall, ceil: plan.ceil, ends: [i === 0 ? -10.2 : -10, i === CAR.count - 1 ? 10.2 : 10], high }; rooms.push(r);
     const put = (g: Geo, m: ShaderMaterial, name: string) => { const o = new Mesh(g.build(), m); o.name = `${name}-${i}`; car.add(o); return o; };
     const h = put(hull, hullMaterial(r), 'hull'), c = put(room, cabinMaterial(r), 'room'), w = put(glass, glassMaterial(r), 'glass'); h.castShadow = h.receiveShadow = c.receiveShadow = true; w.renderOrder = 6; detailed.push([c]); c.onBeforeRender = () => lookOut(c.material as ShaderMaterial, car.matrixWorld);
-    if (i < CAR.count - 1) joints.push(c.material as ShaderMaterial); glasses.push(w);
+    for (const o of [h, c]) sized.push({ o, i, cuts: o.geometry.userData.cuts as number[] }); if (i < CAR.count - 1) joints.push(c.material as ShaderMaterial); glasses.push(w);
     for (const s of room.solids) { const b = new BoxGeometry(s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]); b.translate((s.max[0] + s.min[0]) / 2, (s.max[1] + s.min[1]) / 2, (s.max[2] + s.min[2]) / 2); walls.push(b); }
     for (const [x0, z0, x1, z1] of room.guides) { const b = new BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 2, 0.06); b.rotateY(-Math.atan2(z1 - z0, x1 - x0)); b.translate((x0 + x1) / 2, 1, (z0 + z1) / 2); walls.push(b); }
     physics.addGeometry(mergeGeometries(walls)!, new Matrix4().makeTranslation(0, 0, carZ(i)), { tag: 'carpet' }); cars.push(car); root.add(car); guests.push(guestMaterial(r));
@@ -65,7 +65,7 @@ export function createTrain(game: Game): TrainBody {
       // Is the camera aboard? Then rooms are clear of the weather. Far away, rooms are not drawn at all.
       const cam = game.camera.position; let best = 1e9, inn = false, mine = -1; cars.forEach((c, i) => { col.copy(cam).applyMatrix4(tmp.copy(c.matrixWorld).invert()); const d = Math.max(0, Math.abs(col.z) - 10.6, Math.abs(col.x) - 1.6, col.y - 3.2, -col.y - 0.2); best = Math.min(best, d); if (Math.abs(col.x) < 1.52 && col.y > -0.1 && col.y < 2.9 && Math.abs(col.z) < 10.8) inn = true; dist[i] = d; if (d < 0.01) mine = i; });
       // Rooms that cannot be seen are not drawn: aboard, only what the doorways show; outside, only what is near.
-      const ab = inn || game.player.aboard, line = mine >= 0 && Math.abs(col.copy(cam).applyMatrix4(tmp.copy(cars[Math.max(0, mine)].matrixWorld).invert()).x) < 0.62; cars.forEach((_, i) => { const n = Math.abs(i - mine), blocked = (mine < 3 && i > 3) || (mine > 3 && i < 3), show = ab && mine >= 0 ? n < 2 || (n < 4 && line && !blocked) : dist[i] < (high ? 55 : 30); for (const o of detailed[i]) o.visible = show; glasses[i].visible = show || !ab; }); star.w = starW * (1 + 1.6 * heat); live.uIndoors.value = inn || game.player.aboard ? 1 : 0; sound.update(dt, m, !!live.uIndoors.value); comforts.update(dt); spill.update(live.uLamp.value, clamp(env.value('fog') * 90 + rain + snow + med.x), t);
+      const ab = inn || game.player.aboard, line = mine >= 0 && Math.abs(col.copy(cam).applyMatrix4(tmp.copy(cars[Math.max(0, mine)].matrixWorld).invert()).x) < 0.62; cars.forEach((_, i) => { const n = Math.abs(i - mine), blocked = (mine < 3 && i > 3) || (mine > 3 && i < 3), show = ab && mine >= 0 ? n < 2 || (n < 4 && line && !blocked) : dist[i] < (high ? 55 : 30); for (const o of detailed[i]) o.visible = show; glasses[i].visible = show || !ab; }); for (const { o, i, cuts } of sized) { const least = dist[i] * (high ? 0.0035 : 0.009); let k = 0; while (k < CUTS.length - 1 && CUTS[k + 1] <= least) k++; o.geometry.setDrawRange(0, cuts[k]); } comforts.show = detailed[4][0].visible; star.w = starW * (1 + 1.6 * heat); live.uIndoors.value = inn || game.player.aboard ? 1 : 0; sound.update(dt, m, !!live.uIndoors.value); comforts.update(dt); spill.update(live.uLamp.value, clamp(env.value('fog') * 90 + rain + snow + med.x), t);
     },
   };
 }
