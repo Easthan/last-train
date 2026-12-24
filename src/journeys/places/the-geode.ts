@@ -52,7 +52,7 @@ const def: PassageDef = {
     const sky = sp.sky;
 
     // One light for everything: the lamps of the train, and four waves of colour that leave it when it enters.
-    const uT = { value: new Vector3() }, uWave = { value: -200 }, uE = { value: door }, uGlow = { value: 0 }, uV = { value: chord.map((c) => new Color(c)) }, uH = { value: H };
+    const uT = { value: new Vector3() }, uWave = { value: -200 }, uE = { value: door }, uGlow = { value: 0 }, uExit = { value: 0 }, uV = { value: chord.map((c) => new Color(c)) }, uH = { value: H };
     const uniforms = { uT, uWave, uE, uGlow, uV, uH };
     const head = 'uniform vec3 uT, uE, uV[4], uH; uniform float uWave, uGlow;';
     // `front` is the crest of the wave, `on` what it leaves behind.
@@ -108,7 +108,7 @@ const def: PassageDef = {
     };
     // Towers that lean right into the train's way; then druses, each a fan of blades around a giant.
     grow(crystal(6, 0.8, 0.3), low ? 14 : 22, [260, 540], [0.05, 0.09], (m, w) => m > w * 1.1 + 9 && m < w + 46, 0.35, 60); await ctx.breathe();
-    const seeds = low ? 64 : 104, per = low ? 15 : 26, big: G[] = [], small: G[] = [];
+    const seeds = low ? 84 : 104, per = low ? 19 : 26, big: G[] = [], small: G[] = [];
     for (let i = 0; i < seeds; i++) {
       const y = 1 - (2 * (i + 0.5)) / seeds, a = i * 2.39996 + r() * 0.5, c = Math.sqrt(1 - y * y), d0 = new Vector3(Math.cos(a) * c, y, Math.sin(a) * c), size = r.range(0.55, 1.5), v0 = Math.floor(noise3(d0.x * 1.3 + 3, d0.y * 1.3 + ctx.seed, d0.z * 1.3) * 4.6) % 4;
       for (let k = 0; k < per; k++) {
@@ -143,14 +143,14 @@ const def: PassageDef = {
       for (let c = 0; c < 2; c++) { const z = (c - 0.5) * 21; old.box(3, 2.6, 19.5, { p: [0, 2.4, z] }, '#150d1c').box(3.3, 0.5, 20, { p: [0, 3.9, z] }, '#0c0812'); for (let i = 0; i < 7; i++) old.box(3.08, 1, 1.6, { p: [0, 2.7, z - 8 + i * 2.66] }, c ? '#ffcf8a' : '#ffbf6e'); }
       sp.mesh(old.build(), sky.matte({}, { glowVertex: 0.9, rim: 0.5 }), { p: H.clone().add(new Vector3(0, -12, 0)), r: [0.3, 0.5, 0.22], s: 1.6 });
       halos(sp, [{ p: H, size: 190, color: '#c9a8ff', a: 0.3 }, { p: H, size: 60, color: '#fff0dc', a: 0.45 }], { gain: uGlow, core: 0.01 });
-      halos(sp, [{ p: tr.offFlat(sOut + 26, 0, 6), size: 120, a: 0.7, color: { void: '#fff4e4', deep: '#4fd8e0' }[ends.exit as string] ?? '#ffb98a' }, { p: tr.offFlat(sOut + 26, 0, 10), size: 34, a: 0.8, color: '#fff6ea' }], { gain: uGlow, core: 0.01 });
+      halos(sp, [{ p: tr.offFlat(sOut + 26, 0, 6), size: 120, a: 0.7, color: { void: '#fff4e4', deep: '#4fd8e0' }[ends.exit as string] ?? '#ffb98a' }, { p: tr.offFlat(sOut + 26, 0, 10), size: 34, a: 0.8, color: '#fff6ea' }], { gain: uExit, core: 0.01 });
       // Light leaves the heart split into its colours.
       const fans = new Shape(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + r(), b = r.range(-0.5, 0.6), w = r.range(0.09, 0.17); fans.add(sheet(1, 10, (u, v, o) => { const an = a + (u - 0.5) * w * 2, d = 40 + v * 560; o.set(Math.cos(an) * Math.cos(b) * d, Math.sin(b) * d + (u - 0.5) * d * 0.12, Math.sin(an) * Math.cos(b) * d); }), {}, (p) => { const an = Math.atan2(p.z, p.x); let q = (an - a) % TAU; if (q > Math.PI) q -= TAU; if (q < -Math.PI) q += TAU; return new Color(clamp(q / (w * 2) + 0.5), clamp(p.length() / 600), 0); }); }
       const fan = sp.mesh(fans.build(), sky.shader({ transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, fog: 'fade', uniforms, head: `attribute vec3 color; varying vec3 vC; ${head}`, vertex: 'vC = color;', fragment: 'vec3 s = clamp(1.5 - abs(vC.x * 4.6 - vec3(0.8, 2.2, 3.7)), 0.0, 1.0); float e = smoothstep(0.0, 0.12, vC.x) * smoothstep(1.0, 0.88, vC.x); col = vec4(s, e * (1.0 - vC.y) * (0.75 + 0.25 * kn(vec3(vC.x * 9.0, vC.y * 3.0, kTime * 0.4))) * smoothstep(20.0, 110.0, length(vKRay)) * uGlow * 0.95);' }), { p: H }); fan.renderOrder = 6; fan.frustumCulled = false;
       sp.onTick((_, t) => { fan.rotation.y = t.u * 5 * h; }); }
 
     // Four rings of light run ahead of the train through the dusk of the hollow.
-    sp.onTick((_, t) => { uT.value.copy(t.pos); uWave.value = lerp(-60, 1900, clamp((t.s - sIn - 10) / 600) ** 1.25); uGlow.value = smooth(sLoop + 120, sLoop + 420, t.s) * (0.85 + 0.15 * Math.sin(t.time * 0.9)); });
+    sp.onTick((_, t) => { uExit.value = uGlow.value * (1 - smooth(sOut - 190, sOut - 50, t.s)); uT.value.copy(t.pos); uWave.value = lerp(-60, 1900, clamp((t.s - sIn - 10) / 600) ** 1.25); uGlow.value = smooth(sLoop + 120, sLoop + 420, t.s) * (0.85 + 0.15 * Math.sin(t.time * 0.9)); });
     motes(sp, { count: low ? 380 : 700, size: 0.06, color: '#ffffff', color2: chord[0], add: true, box: 90, drift: [0.2, 0.35, 0.1], wobble: 1.5, twinkle: 0.95, opacity: (u) => bump(0.04, U(sLoop), U(sOut), 0.96, u) });
     void Sphere; void noise2;
     const uL = U(sLoop);
