@@ -30,11 +30,11 @@ vec3 glimpse(float kind, float sd, vec2 p, vec2 a, float t){
   if (form == 6) { c += vec3(0.4, 0.9, 0.85) * pow(kn(vec3((p.x + a.x * 2.0 + y * 0.35) * 3.0, t * 0.2, sd)), 3.0) * smoothstep(0.4, 2.0, y) * 0.9; for (int i = 0; i < 5; i++) { float fi = float(i); vec2 f = p + a * (1.0 + fi * 0.3) - vec2(fract(sd * 7.0 + fi * 0.37 + t * 0.05) * 2.4 - 1.2, 0.9 + 0.2 * sin(fi * 9.0 + t)); c = mix(c, vec3(1.0, 0.6, 0.15), step(length(f * vec2(1.0, 2.2)) + max(0.0, -f.x) * 0.3, 0.05)); } }
   if (form == 8) { float cl = kfbm(vec3((p + a * 4.0) * vec2(1.6, 3.0) + t * 0.03, sd)); c = mix(c, vec3(1.0), smoothstep(0.44, 0.58, cl) * smoothstep(0.8, 1.1, y)); }
   for (int i = 0; i < 3; i++) { float f = float(i) * 0.5, D = mix(2.6, 0.5, f); vec2 v = p + a * D; float x = v.x * mix(2.6, 1.3, f) + sd * 57.0 + f * 9.0, base = mix(0.82, 0.24, f), h = base;
-    if (form == 0) h += (gR(x * 0.5, f) - 0.4) * 0.5; else if (form == 1) h = mix(0.62, 0.05, f) + 0.012 * sin(x * 14.0 + t * 1.5); else if (form == 2) h += 0.26 * gR(x, f) + 0.3 * (1.0 - abs(fract(x * 2.4) - 0.5) * 2.0) * (0.5 + 0.7 * kh(vec3(floor(x * 2.4), f, 1.0))); else if (form == 3) h += 0.75 * kh(vec3(floor(x * 3.6), f, sd)) * (1.0 - f * 0.4) - 0.1; else if (form == 6) h = mix(0.5, 0.18, f) + 0.3 * pow(abs(sin(x * 3.0 + sin(v.y * 9.0 + t) * 0.12)), 3.0) * kn(vec3(x, f, 3.0)); else if (form == 7) h += 0.7 * max(0.0, 1.0 - abs(x - floor(x + 0.5)) * 2.6) * (1.0 - f); else h += (1.0 - abs(gR(x * 0.8, f + sd) * 2.0 - 1.0)) * (form == 8 ? 0.18 : 0.5) - 0.12;
+    if (form == 0) h += (gR(x * 0.5, f) - 0.4) * 0.5; else if (form == 1) h = mix(0.62, 0.05, f) + 0.012 * sin(x * 14.0 + t * 1.5); else if (form == 2) h += 0.26 * gR(x, f) + 0.3 * (1.0 - abs(fract(x * 2.4) - 0.5) * 2.0) * (0.5 + 0.7 * kh(vec3(floor(x * 2.4), f, 1.0))); else if (form == 3) h += 0.75 * kh(vec3(floor(x * 3.6), f, sd)) * (1.0 - f * 0.4) - 0.1; else if (form == 6) h = mix(0.5, 0.18, f) + 0.3 * pow(abs(sin(x * 3.0 + sin(v.y * 9.0 + t) * 0.12)), 3.0) * kn(vec3(x, f, 3.0)); else if (form == 7) { float m = abs(x * 0.7 - sd * 40.0 - f * 6.3 - 0.35 * sin(sd * 90.0 + f * 5.0)); h += 0.85 * smoothstep(1.5, 0.16, m) * (1.0 - f * 0.75) * (0.86 + 0.2 * gR(x * 3.0, f)); } else h += (1.0 - abs(gR(x * 0.8, f + sd) * 2.0 - 1.0)) * (form == 8 ? 0.18 : 0.5) - 0.12;
     float m = smoothstep(0.012, -0.012, v.y - h); vec3 g = mix(far, near, f); g = mix(g, hor, (1.0 - f) * 0.35 * smoothstep(0.0, 0.8, v.y));
     if (form == 3) { vec2 w = vec2(x * 3.6 * 4.0, v.y * 26.0); g += vec3(1.3, 0.8, 0.3) * step(0.55, kh(vec3(floor(w), f))) * step(0.25, fract(w.x)) * step(0.35, fract(w.y)); }
     if (form == 1) { float gl = pow(kn(vec3(v.x * 5.0, v.y * 60.0 - t * 0.8, f)), 4.0); g += orb * gl * 1.6 * exp(-abs(p.x + a.x * 3.4 - oc.x) * 5.0) + vec3(0.02, 0.06, 0.09) * gl * 4.0; }
-    if (form == 7) g += vec3(2.2, 0.5, 0.05) * smoothstep(0.1, 0.0, abs(v.y - h + 0.12 + 0.1 * kn(vec3(x * 5.0, t * 0.4, f)))) * step(0.3, kn(vec3(x * 3.0, f, t * 0.2)));
+    if (form == 7) { float w = x * 5.0 + 1.2 * kn(vec3(v.y * 6.0, x * 2.0, sd)); float riv = pow(1.0 - abs(kn(vec3(w, v.y * 1.2 + t * 0.12, f)) * 2.0 - 1.0), 9.0); g += vec3(2.4, 0.5, 0.05) * riv * smoothstep(-0.5, 0.25, v.y - h + 0.3); g += vec3(1.6, 0.35, 0.05) * smoothstep(0.06, 0.0, h - v.y) * step(1.05, h + f); }
     if (form == 4) g *= 0.8 + 0.4 * smoothstep(0.3, 0.7, gR(x * 2.0 + v.y * 4.0, 3.0));
     c = mix(c, g, m); }
   return c;
@@ -49,19 +49,19 @@ const def: PassageDef = {
     const r = rng(ctx.seed + 41), h = r.sign(), low = ctx.quality === 'low';
     const tr = new Track().go(170).go(260, { yaw: 24 * h, bank: 4 * h }).go(300, { yaw: -44 * h, bank: -7 * h }).go(170, { yaw: 14 * h })
       .go(940, { yaw: 318 * h, bank: 13 * h, pitch: 7 }).go(140, { pitch: -7 }).go(900);
-    const L = tr.length, DOOR = L - 330, W0 = 900, W1 = 1840; // the last door; the well
+    const L = tr.length, DOOR = L - 215, W0 = 900, W1 = 1840; // the last door; the well
     const flat = SEAM[ends.exit].horizon as string;
     const sp = new Space(ctx, tr, {
       keys: [
         seam(ends.enter, 0), seam(ends.enter, 0.02),
         { u: 0.09, top: '#a9c4ee', horizon: '#fbe7cf', bottom: '#8d86c4', glow: '#ffd9a8', glowSize: 6, glowAmount: 0.28, sun: [h * 0.55, 0.62, 0.35], sunColor: '#ffe3bd', sunLight: 2.7, disc: 0, hemi: 1.05, hemiSky: '#c6d3ff', hemiGround: '#c58fa6', fog: 0.0024, mist: 0.004, mistY: -90, mistFall: 40, stars: 0, clouds: 0 },
-        { u: 0.34, top: '#9fbdf0', horizon: '#ffe5cc', bottom: '#7c74bb', fog: 0.0019 },
-        { u: 0.66, top: '#b3bdf0', horizon: '#ffdccb', bottom: '#8a78bd', fog: 0.0019, sun: [h * 0.3, 0.6, 0.6] },
+        { u: 0.33, top: '#8fb2ee', horizon: '#ffe0c4', bottom: '#6e66b4', fog: 0.00155, mist: 0.0025 },
+        { u: 0.66, top: '#b3bdf0', horizon: '#ffdccb', bottom: '#8270b8', fog: 0.0016, sun: [h * 0.3, 0.6, 0.6] },
         { u: 0.8, top: '#9aa6e2', horizon: '#ffd9c2', bottom: '#8272ba', fog: 0.0021 },
         { u: 0.945, top: '#b9c0ea', horizon: '#ffe6d6', bottom: '#a297cf' },
         seam(ends.exit, 0.975), seam(ends.exit, 1),
       ],
-      speed: [[0, 42], [0.1, 36], [0.33, 40], [0.66, 40], [0.8, 38], [0.9, 48], [1, 46]],
+      speed: [[0, 42], [0.1, 36], [0.33, 43], [0.66, 44], [0.8, 40], [0.9, 48], [1, 46]],
       gate: { kind: 'none', radius: 9, color: flat },
     });
     const sky = sp.sky, uS = { value: 0 };
@@ -72,30 +72,31 @@ const def: PassageDef = {
       fragment: 'gl_FragColor.rgb *= mix(vec3(0.74, 0.7, 0.92), vec3(1.0), smoothstep(-0.55, 0.4, vKPos.y)); { vec2 b = vec2(abs(vKPos.z) > 0.499 ? vSc.x : vSc.z, vSc.y) / vec2(5.2, 2.6); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 f = abs(fract(b) - 0.5); float d = length(vKRay); gl_FragColor.rgb *= 1.0 - 0.16 * max(smoothstep(0.475, 0.5, f.x), smoothstep(0.45, 0.5, f.y)) * smoothstep(260.0, 40.0, d); gl_FragColor.rgb *= 0.95 + 0.1 * kh(vec3(floor(b), 2.0)); }' });
     const cream = '#fff3e0', shade = '#b9a3cf';
     // the frame: a round-headed surround with steps, keystone, side pilasters and its own painted shadow
-    const frameG = (() => {
+    const frame = (rich: boolean) => {
       const s = new Shape(), outer = archShape(1.36, 2.28), hole = archShape(1, 2.1); outer.holes.push(hole);
-      s.add(new ExtrudeGeometry(outer, { depth: 0.16, bevelEnabled: false, curveSegments: 7 }), {}, (p, n) => (n.z > 0.5 ? cream : n.z < -0.5 ? shade : Math.abs(p.x) < 0.52 && p.y < 2.12 ? '#e9b79c' : '#e6d2d6'));
-      s.box(0.26, 0.12, 0.26, { p: [-0.6, SPRING, 0.1] }, cream).box(0.26, 0.12, 0.26, { p: [0.6, SPRING, 0.1] }, cream).box(0.18, 0.3, 0.26, { p: [0, 2.2, 0.1] }, '#ffd9b0');
-      for (let i = 0; i < 3; i++) s.box(1.7 - i * 0.16, 0.07, 0.75 - i * 0.2, { p: [0, -0.175 + i * 0.07, 0.3 - i * 0.08] }, i % 2 ? '#e8d6da' : cream);
-      const sh = archShape(1.36, 2.28); s.add(new ShapeGeometry(sh, 7), { p: [0.16 * -h, -0.14, 0.012] }, '#a48fc4');
+      s.add(new ExtrudeGeometry(outer, { depth: 0.16, bevelEnabled: false, curveSegments: rich ? 9 : 4 }), {}, (p, n) => (n.z > 0.5 ? cream : n.z < -0.5 ? shade : Math.abs(p.x) < 0.52 && p.y < 2.12 ? '#e9b79c' : '#e6d2d6'));
+      if (rich) s.box(0.26, 0.12, 0.26, { p: [-0.6, SPRING, 0.1] }, cream).box(0.26, 0.12, 0.26, { p: [0.6, SPRING, 0.1] }, cream).box(0.18, 0.3, 0.26, { p: [0, 2.2, 0.1] }, '#ffd9b0');
+      for (let i = rich ? 0 : 2; i < 3; i++) s.box(1.7 - i * 0.16, 0.07, 0.75 - i * 0.2, { p: [0, -0.175 + i * 0.07, 0.3 - i * 0.08] }, i % 2 ? '#e8d6da' : cream);
+      const sh = archShape(1.36, 2.28); s.add(new ShapeGeometry(sh, rich ? 7 : 3), { p: [0.16 * -h, -0.14, 0.012] }, '#a48fc4');
       return s.build();
-    })();
-    const leafG = (() => {
-      const s = new Shape(), f = new Shape2(); f.moveTo(0.006, 0); f.lineTo(0.5, 0); f.lineTo(0.5, SPRING); f.absarc(0, SPRING, 0.5, 0, Math.PI / 2 - 0.02, false); f.lineTo(0.006, 0);
+    }, frameG = frame(true), frameS = frame(false);
+    const leaf = (rich: boolean) => {
+      const s = new Shape(), f = new Shape2(); f.moveTo(0.006, 0); f.lineTo(0.5, 0); f.lineTo(0.5, SPRING); f.absarc(0, SPRING, 0.5, 0, Math.PI / 2 - 0.02, false); f.lineTo(0.006, 0); const d = rich ? 0.05 : 0;
       for (const k of [1, -1]) {
-        const g = new ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: false, curveSegments: 5 }); const m = new Matrix4().makeScale(k, 1, 1); g.applyMatrix4(m); if (k < 0) flip(g);
+        const g = d ? new ExtrudeGeometry(f, { depth: d, bevelEnabled: false, curveSegments: 5 }) : new ShapeGeometry(f, 3); const m = new Matrix4().makeScale(k, 1, 1); g.applyMatrix4(m); if (k < 0) flip(g);
         s.add(g, { p: [0, 0, 0.03] }, (p, n) => (Math.abs(n.z) > 0.5 ? '#f2f2f2' : '#b9b9b9'));
+        if (!rich) { s.add(new PlaneGeometry(0.28, 0.55), { p: [k * 0.26, 0.45, 0.04] }, '#bdbdbd').add(new PlaneGeometry(0.28, 0.65), { p: [k * 0.26, 1.2, 0.04] }, '#c4c4c4'); continue; }
         for (const [y, hh] of [[0.36, 0.44], [0.95, 0.5], [1.46, 0.3]]) s.box(0.3, hh, 0.03, { p: [k * 0.26, y, 0.085] }, '#d2d2d2').box(0.23, hh - 0.08, 0.02, { p: [k * 0.26, y, 0.1] }, '#ffffff');
         s.ball(0.035, { p: [k * 0.07, 0.85, 0.12] }, '#ffe2a0', 0);
       }
       return s.build();
-    })();
-    const holeG = new ShapeGeometry(archShape(1.0, 2.1), 7); holeG.deleteAttribute('uv'); holeG.deleteAttribute('normal');
+    }, leafG = leaf(true), leafS = leaf(false);
+    const holeG = new ShapeGeometry(archShape(1.0, 2.1), 7); holeG.deleteAttribute('uv'); holeG.deleteAttribute('normal'); holeG.translate(0, 0, 0.022);
     const flightG = (() => { // a flight along +x, rising, one door wide deep
-      const s = new Shape(), n = 14; for (let i = 0; i < n; i++) s.box(0.16, 0.12, 0.6, { p: [0.08 + i * 0.16, 0.06 + i * 0.12, 0.3] }, i % 2 ? '#fff6e6' : '#eadbdf');
-      const f = new Shape2(); f.moveTo(0, 0); f.lineTo(n * 0.16, n * 0.12); f.lineTo(n * 0.16, n * 0.12 - 0.42); f.absarc(n * 0.16 - 0.9, n * 0.12 - 1.35, 0.9, Math.PI / 2 * 0.98, Math.PI * 0.75, false); f.lineTo(0.12, -0.2); f.lineTo(0, 0);
+      const s = new Shape(), n = 10; for (let i = 0; i < n; i++) s.box(0.224, 0.168, 0.6, { p: [0.112 + i * 0.224, 0.084 + i * 0.168, 0.3] }, i % 2 ? '#fff6e6' : '#eadbdf');
+      const f = new Shape2(); f.moveTo(0, 0); f.lineTo(2.24, 1.68); f.lineTo(2.24, 1.26); f.absarc(1.34, 0.33, 0.9, Math.PI / 2 * 0.98, Math.PI * 0.75, false); f.lineTo(0.12, -0.2); f.lineTo(0, 0);
       s.add(new ExtrudeGeometry(f, { depth: 0.56, bevelEnabled: false, curveSegments: 4 }), {}, (p, n2) => (n2.y < -0.2 ? '#a895c8' : '#eedbd2'));
-      s.beam(new Vector3(0, 0.45, 0.57), new Vector3(n * 0.16, 0.45 + n * 0.12, 0.57), 0.035, '#e2492f'); for (let i = 0; i < n; i += 2) s.box(0.02, 0.45, 0.02, { p: [0.08 + i * 0.16, 0.3 + i * 0.12, 0.57] }, '#8a4a5e');
+      s.beam(new Vector3(0, 0.45, 0.57), new Vector3(2.24, 2.13, 0.57), 0.04, '#e2492f'); for (let i = 0; i < 4; i++) s.box(0.025, 0.45, 0.025, { p: [0.1 + i * 0.67, 0.3 + i * 0.5, 0.57] }, '#8a4a5e');
       return s.build();
     })();
     const arcadeG = (() => { // three open arches, 6 wide, 3.4 tall
@@ -135,7 +136,7 @@ const def: PassageDef = {
     const K = new Kit();
 
     // The first doors: small ones, alone in the white, then more.
-    for (let i = 0; i < 15; i++) { const s = 120 + i * 24, k = i % 2 ? 1 : -1, z = lerp(2, 5.5, i / 14) * r.range(0.8, 1.2), m = beside(s, k * r.range(11, 26 + i), r.range(-1.5, 2.5) + (z > 4 ? -3 : 0), 0.5, i > 6 ? r.pick([0, 0, 0.5, -0.4, Math.PI]) : 0); door(K, mul(m, S(z)), s, r); K.doors[K.doors.length - 1].leaf = LEAF[i % 9]; slab(K, mul(m, T(0, 1.05 * z, -0.35 * z)), 1.5 * z, 2.5 * z, 0.6 * z, s, '#fff1e0'); }
+    for (let i = 0; i < 15; i++) { const s = 120 + i * 24, k = i % 2 ? 1 : -1, z = lerp(2, 5.5, i / 14) * r.range(0.8, 1.2), m = beside(s, k * r.range(11, 26 + i), r.range(-1.5, 2.5) + (z > 4 ? -3 : 0), 0.5, i > 6 ? r.pick([0, 0, 0.5, -0.4, Math.PI]) : 0); door(K, mul(m, S(z)), s, r); K.doors[K.doors.length - 1].leaf = LEAF[i % 9]; K.doors[K.doors.length - 1].shut = i === 9; slab(K, mul(m, T(0, 1.05 * z, -0.35 * z)), 1.5 * z, 2.5 * z, 0.6 * z, s, '#fff1e0'); }
     // The street: walls of doors at every distance.
     for (let i = 0; i < 15; i++) { const s = 235 + i * 46, k = i % 2 ? 1 : -1, near = i % 4 < 2, w = r.range(42, 74), ht = r.range(60, 150); facade(K, beside(s, k * (near ? r.range(46, 66) : r.range(95, 150)), -r.range(38, 60), r.range(0.3, 0.7)), w, ht, s, r, { min: near ? 5 : 8 }); }
     for (let i = 0; i < 6; i++) { const s = 300 + i * 105, m = beside(s, 0, 24 + i * 5, 0); const f = tr.at(s); m.copy(new Matrix4().compose(f.p.clone().add(new Vector3(0, -40, 0)), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-f.fwd.x, -f.fwd.z)), new Vector3(1, 1, 1))); K.arcs.push({ m: mul(m, S(17 + i * 2, 17 + i * 2, 13)), at: s }); }
@@ -163,7 +164,7 @@ const def: PassageDef = {
     // ---- drawing them ----
     const swing = 'float op = aD.z > 0.5 ? 1.0 - smoothstep(aD.x - 60.0, aD.x + 25.0, uS) : smoothstep(aD.x - 95.0 - aD.w * 60.0, aD.x + 5.0 - aD.w * 40.0, uS); op = op + sin(op * 3.1416) * 0.12;';
     const stone = sky.matte({}, { rim: 0.12, grain: 0.18, grainSize: 3 }), instHead = 'attribute vec4 aD; uniform float uS;';
-    const leafM = sky.matte({}, { rim: 0.2, grain: 0.3, grainSize: 1.2, grainY: 3, uniforms: { uS }, head: instHead, vertex: `{ ${swing} float sg = sign(position.x), a = op * 1.95, c = cos(a), s = sin(a); vec3 q = transformed - vec3(sg * 0.5, 0.0, 0.03); q.x *= sg; float ox = q.x * c - 0.0 * s; vec3 n = normal; n.x *= sg;
+    const leafM = sky.matte({ side: DoubleSide }, { rim: 0.2, grain: 0.3, grainSize: 1.2, grainY: 3, uniforms: { uS }, head: instHead, vertex: `{ ${swing} float sg = sign(position.x), a = op * 1.95, c = cos(a), s = sin(a); vec3 q = transformed - vec3(sg * 0.5, 0.0, 0.03); q.x *= sg; float ox = q.x * c - 0.0 * s; vec3 n = normal; n.x *= sg;
       transformed = vec3(sg * (0.5 + q.x * c + q.z * s), q.y, 0.03 - q.x * s + q.z * c); vec3 m = vec3(sg * (n.x * c + n.z * s), n.y, -n.x * s + n.z * c); vNormal = normalize((modelViewMatrix * vec4(mat3(instanceMatrix) * m, 0.0)).xyz); }` });
     const holeM = sky.shader({ side: DoubleSide, uniforms: { uS }, head: `${instHead} varying vec3 vL, vE; varying vec4 vI; ${GLIMPSE}`.replace(GLIMPSE, 'varying float vO;'),
       vertex: `mat4 M = modelMatrix * instanceMatrix; wp = (M * vec4(position, 1.0)).xyz; vL = position; vE = (inverse(M) * vec4(cameraPosition, 1.0)).xyz; vI = aD; ${swing} vO = op;`,
@@ -180,7 +181,9 @@ const def: PassageDef = {
         }
       };
       put(slabG, plaster, k.slabs); if (k.flights.length) put(flightG, stoneD, k.flights); if (k.arcs.length) put(arcadeG, stone, k.arcs);
-      put(frameG, stone, k.doors); put(leafG, leafM, k.doors.map((d) => ({ m: d.m, at: d.at, c: d.leaf, d }))); put(holeG, holeM, k.doors.map((d) => ({ m: d.m, at: d.at, d })));
+      const size2 = (d: D) => Math.cbrt(Math.abs(d.m.determinant())), big = k.doors.filter((d) => size2(d) > 7.5 || (!parent && tr.dist(new Vector3().setFromMatrixPosition(d.m)) < 34)), sm = k.doors.filter((d) => !big.includes(d));
+      for (const [fg, lg, a] of [[frameG, leafG, big], [frameS, leafS, sm]] as [BufferGeometry, BufferGeometry, D[]][]) if (a.length) { put(fg, stone, a); put(lg, leafM, a.map((d) => ({ m: d.m, at: d.at, c: d.leaf, d }))); }
+      put(holeG, holeM, k.doors.map((d) => ({ m: d.m, at: d.at, d })));
     };
     const stoneD = sky.matte({ side: DoubleSide }, { rim: 0.12, grain: 0.18, grainSize: 3 });
     emit(K, null); await ctx.breathe();
@@ -209,7 +212,7 @@ const def: PassageDef = {
 
     // ---- the last door ----
     {
-      const K2 = new Kit(); void K2; const g = new Group(); g.applyMatrix4(endM); sp.add(g, DOOR, 900);
+      const g = new Group(); g.applyMatrix4(endM); sp.add(g, DOOR, 900);
       const fr = new Mesh(frameG, stone); fr.scale.set(Z, Z, Z * 0.5); g.add(fr);
       const uO = { value: 0 }, uN = { value: 0 }, lm = sky.matte({ color: '#d8432c' }, { rim: 0.2, grain: 0.35, grainSize: 5, grainY: 4, uniforms: { uO }, head: 'uniform float uO;', vertex: leafVertex });
       const lf = new Mesh(leafG, lm); lf.scale.set(Z, Z, Z); lf.frustumCulled = false; g.add(lf);
@@ -217,17 +220,33 @@ const def: PassageDef = {
       const vm = sky.shader({ side: DoubleSide, fog: 'none', uniforms: { uN, uFlat: { value: new Color(flat) } }, head: 'varying vec3 vL, vE; uniform float uN; uniform vec3 uFlat;', vertex: 'vL = position; vE = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;',
         fragment: `vec3 d = vL - vE; vec2 a = d.xy / max(0.05, -d.z); col.rgb = mix(glimpse(${kind}.0, 0.31, vL.xy, a, kTime), uFlat, uN);` });
       vm.fragmentShader = vm.fragmentShader.replace('void main()', GLIMPSE + '\nvoid main()');
-      const view = new Mesh(holeG, vm); view.scale.set(Z, Z, 1); g.add(view); ctx.nextWorldView?.(view);
+      const view = new Mesh(holeG, vm); view.scale.set(Z, Z, Z); g.add(view); ctx.nextWorldView?.(view);
       // Past the door there is only the next world's own air.
       const airM = sky.shader({ side: BackSide, fog: 'none', uniforms: { uFlat: { value: new Color(flat) } }, head: 'uniform vec3 uFlat;', vertex: '', fragment: ends.exit === 'space' ? `vec3 d = normalize(vKRay); col.rgb = uFlat; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 90.0 : 210.0; vec3 g = d * sc, id = floor(g); float r = kh(id + float(i) * 31.0); float m = smoothstep(0.42, 0.0, length(fract(g) - 0.5)) * step(0.955, r); float tw = 0.7 + 0.3 * sin(kTime * (1.0 + r * 3.0) + r * 400.0); col.rgb += mix(vec3(1.0, 0.85, 0.7), vec3(0.7, 0.85, 1.0), fract(r * 77.0)) * m * tw * (i == 0 ? 1.5 : 0.7); }` : 'col.rgb = uFlat;' });
       const air = new Mesh(new CylinderGeometry(Z * 0.49, Z * 0.49, 700, 20, 1, true).rotateX(Math.PI / 2), airM), cap = new Mesh(new PlaneGeometry(Z, Z), airM); air.position.set(0, Z * 0.2, -350.4); cap.position.set(0, Z * 0.2, -700); cap.rotation.y = Math.PI; air.renderOrder = -5; g.add(air, cap);
-      const eye = new Vector3(); sp.onTick((_, t) => { uO.value = smooth(DOOR - 430, DOOR - 170, t.s); uN.value = smooth(DOOR - 150, DOOR - 10, t.s); eye.copy(t.eye); void eye; });
-      // light falling out of it along the floor of the nave
-      const beam = new Mesh(new PlaneGeometry(1, 1), sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uO }, head: 'varying vec2 vP; uniform float uO;', vertex: 'vP = position.xy;', fragment: 'col = vec4(1.0, 0.93, 0.8, (0.5 - vP.y) * (0.5 + 0.5 * kn(vec3(vP.x * 9.0, 1.0, kTime * 0.1))) * smoothstep(0.5, 0.2, abs(vP.x)) * uO * 0.35);' })); void beam;
+      sp.onTick((_, t) => { uO.value = smooth(DOOR - 430, DOOR - 170, t.s); uN.value = smooth(DOOR - 75, DOOR - 4, t.s); });
     }
-    void bump; void clamp; void wi; void RAD;
+    {
+      const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), m = sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uS }, head: 'attribute vec4 aD; attribute vec3 aC; uniform float uS; varying vec2 vP; varying vec3 vC; varying float vO;',
+        vertex: 'vec3 q = position; vP = vec2(q.x, q.z); q.x *= 0.92 + q.z * 0.55; wp = (modelMatrix * instanceMatrix * vec4(q, 1.0)).xyz; vC = aC; vO = smoothstep(aD.x - 60.0, aD.x + 30.0, uS);', fragment: 'float n = 0.65 + 0.35 * kn(vec3(vP.x * 14.0, vP.y * 0.7, kTime * 0.15)); col = vec4(vC, vO * n * smoothstep(0.5, 0.36, abs(vP.x)) * smoothstep(1.0, 0.0, vP.y) * 0.75);' });
+      const GLOW = ['#ffb070', '#5aa0e0', '#c9f0a8', '#ff5a9c', '#c4ecff', '#a070d8', '#40d0c8', '#ff7a30', '#bfe8ff'], a = K.doors.filter((d) => d.m.elements[1] ** 2 + d.m.elements[5] ** 2 > 900), D4 = new Float32Array(a.length * 4 + 4), C3 = new Float32Array(a.length * 3 + 3), ig = new InstancedBufferGeometry(), c = new Color();
+      ig.index = g.index; ig.setAttribute('position', g.getAttribute('position')); const im = new InstancedMesh(ig, m, a.length + 1);
+      a.forEach((d, i) => { D4[i * 4] = d.at; c.set(GLOW[d.kind]).toArray(C3, i * 3); im.setMatrixAt(i, mul(d.m, T(0, 0.03, 0.1), S(1, 1, 1.9))); });
+      D4[a.length * 4] = DOOR - 190; c.set(ends.exit === 'land' || ends.exit === 'sky' || ends.exit === 'sea' ? '#fff0d0' : GLOW[{ deep: 6, space: 5, under: 7, void: 4 }[ends.exit]]).toArray(C3, a.length * 3); im.setMatrixAt(a.length, mul(endM, T(0, 0.8, 0), S(Z, 1, 230)));
+      ig.setAttribute('aD', new InstancedBufferAttribute(D4, 4)); ig.setAttribute('aC', new InstancedBufferAttribute(C3, 3)); im.frustumCulled = false; sp.add(im, [N0, DOOR], 700);
+    }
+    // The keepers. Each opens a door, and bows as the train goes by.
+    {
+      const s = new Shape(); s.lathe([[0.3, 0], [0.26, 0.5], [0.2, 1.1], [0.08, 1.32]], {}, (p) => col('#1d1a3a', '#4a3570', p.y), 8).ball(0.15, { p: [0, 1.47, 0] }, '#ffd9b8', 1).cone(0.2, 0.42, { p: [0, 1.72, 0.02] }, '#e2492f', 8).beam(new Vector3(0.2, 1.1, 0), new Vector3(0.46, 0.95, 0.28), 0.08, '#4a3570').ball(0.13, { p: [0.46, 0.75, 0.3] }, () => new Color(3, 2, 0.8), 1);
+      const m = sky.matte({}, { rim: 0.3, uniforms: { uS }, head: 'attribute float aT; uniform float uS;', vertex: '{ float b = smoothstep(aT + 0.0, aT + 45.0, uS) * (1.0 - smoothstep(aT + 80.0, aT + 130.0, uS)) * 1.0, k = max(0.0, transformed.y - 0.55); transformed.z += k * sin(b); transformed.y -= k * (1.0 - cos(b)); }', fragment: 'if (vColor.r > 1.3) gl_FragColor.rgb = vColor.rgb;' });
+      const g0 = s.build(), P = new Vector3(), Q = new Quaternion(), V = new Vector3(), list = K.doors.filter((d) => { d.m.decompose(P, Q, V); return d.m.elements[5] > 2.4 && tr.dist(P) < 95; }).filter((_, i) => i % 2 === 0).slice(0, 70);
+      const by = new Map<number, D[]>(); for (const d of list) { const i = Math.floor(d.at / 700); by.get(i)?.push(d) ?? by.set(i, [d]); }
+      for (const [i, a] of by) { const ig = new InstancedBufferGeometry(); for (const n of Object.keys(g0.attributes)) ig.setAttribute(n, g0.attributes[n]); ig.setAttribute('aT', new InstancedBufferAttribute(new Float32Array(a.map((d) => d.at)), 1)); const im = new InstancedMesh(ig, m, a.length); im.frustumCulled = false;
+        a.forEach((d, j) => { d.m.decompose(P, Q, V); const k = clamp(V.x * 0.38, 1.3, 7); im.setMatrixAt(j, mul(new Matrix4().compose(P, Q, new Vector3(1, 1, 1)), T(V.x * (j % 2 ? 0.62 : -0.62), -0.03 * V.x, V.x * 0.32), S(k))); }); sp.add(im, [i * 700, i * 700 + 700], 300); }
+    }
+    void wi; void RAD;
 
-    const veil: Puff[] = []; for (let i = 0; i < 26; i++) { const s = r.range(90, DOOR - 100); veil.push({ p: tr.offFlat(s, r.sign() * r.range(60, 150), r.range(-75, -45)), size: r.range(30, 52), a: 0.5, color: '#f4e6ee' }); }
+    const veil: Puff[] = []; for (let i = 0; i < 26; i++) { const s = r.range(90, DOOR - 100); veil.push({ p: tr.offFlat(s, r.sign() * r.range(60, 150), r.range(-75, -45)), size: r.range(30, 52), a: s > W0 && s < W1 ? 0.18 : 0.5, color: '#f4e6ee' }); }
     puffs(sp, veil, { shade: '#a99bd0' });
     motes(sp, { count: low ? 120 : 240, size: 0.06, color: '#ffffff', color2: '#ffcf9a', box: 60, opacity: (u) => 0.7 * bump(0.05, 0.12, 0.85, 0.9, u), drift: [0.2, -0.3, 0.1] });
     Score.for(sp, { root: 53, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 3, 6, 2, 5, 1, 4, 0], tempo: 96, beats: 3, echo: 0.55, tune: [[0, 1], [2, 1], [4, 1], [7, 2], [6, 1], [4, 3], [3, 1], [5, 1], [8, 1], [7, 3], [null, 3]],
