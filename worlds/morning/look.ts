@@ -33,7 +33,7 @@ vec4 mDome(vec3 d){
   float al = clamp(W, 0.0, 1.0); return vec4(W > 1e-4 ? c / max(W, .0001) : vec3(0.), al);
 }`;
 
-const VERT_PARS = `attribute vec2 kind; varying vec3 vWP, vLP, vWN; varying vec2 vK; varying float vIH;\n#include <common>`;
+const VERT_PARS = `attribute vec2 kind; varying vec3 vWP, vLP, vWN; flat varying vec2 vK; flat varying float vIH;\n#include <common>`;
 const VERT_POS = `#include <begin_vertex>
   vec4 mwp = vec4(transformed, 1.0); vec3 mwn = objectNormal; vIH = 0.0;
   #ifdef USE_INSTANCING
@@ -41,7 +41,7 @@ const VERT_POS = `#include <begin_vertex>
   #endif
   mwp = modelMatrix * mwp; vWP = mwp.xyz; vWN = normalize(mat3(modelMatrix) * mwn); vLP = position; vK = kind;`;
 const FRAG_PARS = `#include <common>
-varying vec3 vWP, vLP, vWN; varying vec2 vK; varying float vIH;
+varying vec3 vWP, vLP, vWN; flat varying vec2 vK; flat varying float vIH;
 uniform vec4 uWake[6], uLampA[6], uLampB[6]; uniform vec3 uLampC[6]; uniform float uDawn, uT, uAny;
 float mh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float awake(vec2 p, float h){ float w = 0.0; for (int i = 0; i < 6; i++) if (uWake[i].w > 0.0) w = max(w, smoothstep(0.0, 5.0, uWake[i].z - distance(p, uWake[i].xy) - h * 34.0)); return w; }`;
@@ -52,8 +52,8 @@ const FRAG_COLOR = `#include <color_fragment>
     if (abs(vLP.x) > 1.45 && vLP.y > 1.9 && vLP.y < 3.35) { float z = vLP.z / 1.62, cell = floor(z), f = fract(z), aa = clamp(fwidth(z) * 1.6, 0.0, 1.0);
       float mz = smoothstep(.12, .17, f) * smoothstep(.88, .83, f), my = smoothstep(2.05, 2.12, vLP.y) * smoothstep(3.2, 3.12, vLP.y), m = mix(mz, .68, aa) * my; if (abs(cell + .5) < 1.0) m = 0.0;
       float h = mh(vec2(cell + sign(vLP.x) * 9.0, vIH * 91.0)), on = awake(vWP.xz, mix(h, .5, aa)) * mix(step(.2, h), .8, aa);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .016, .03), m); mGlow += m * on * mix(vec3(1.5, .74, .26), vec3(1.55, 1.08, .6), h) * (1.0 - .72 * uDawn) * (.85 + .15 * sin(uT * (1. + h) + h * 40.)); } }
-  else if (kd > 1.0 && kd < 2.0) { float on = awake(vWP.xz, vK.y) * step(.06, vK.y); mGlow += diffuseColor.rgb * on * 1.5 * (1.0 - .7 * uDawn); diffuseColor.rgb = mix(vec3(.015, .02, .035), diffuseColor.rgb, on * .3); }
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .016, .03), m); mGlow += m * (1. - on) * ltHorizon * (.18 + .22 * h) * smoothstep(2.0, 3.2, vLP.y); mGlow += m * on * mix(vec3(1.5, .74, .26), vec3(1.55, 1.08, .6), h) * (1.0 - .72 * uDawn) * (.85 + .15 * sin(uT * (1. + h) + h * 40.)); } }
+  else if (kd > 1.0 && kd < 2.0) { float on = awake(vWP.xz, vK.y) * step(.06, vK.y); mGlow += diffuseColor.rgb * on * 1.5 * (1.0 - .7 * uDawn); vec3 gl = ltHorizon * (.35 + .5 * mh(vec2(vK.y, 3.))) * (.6 + .4 * uDawn); mGlow += gl * (1. - on); diffuseColor.rgb = mix(vec3(.02, .024, .04), diffuseColor.rgb, on * .3); }
   else if (kd > 2.0 && kd < 3.0) { float on = awake(vWP.xz, fract(vIH + vK.y) * .4); float lid = smoothstep(on * 1.5 - .25, on * 1.5 - .35, abs(vLP.y - 1.75) / .3); mGlow += vec3(1.9, 1.45, .8) * lid * on * (1. - .4 * uDawn); diffuseColor.rgb = mix(diffuseColor.rgb * .4, vec3(.9, .8, .6), lid * on); }
   else if (kd > 4.0 && kd < 5.0) mGlow += diffuseColor.rgb * vK.y;`;
 const FRAG_EMIT = `#include <emissivemap_fragment>
@@ -63,7 +63,7 @@ const FRAG_EMIT = `#include <emissivemap_fragment>
       vec3 H = normalize(A + V); float sp = isRail * pow(max(1.0 - abs(H.z), 0.0) * max(H.y, 0.0), 1.0) * 2.0;
       lamp += uLampC[i] * uLampA[i].w * ((nl * .55) / (1.0 + d2 * .10) + (na * 1.5 + sp * 3.) / (1.0 + da * .013)); }
     totalEmissiveRadiance += diffuseColor.rgb * lamp + mGlow;
-    if (isRail > .5) { float fr = pow(1.0 - max(dot(V, vec3(0., 1., 0.)), 0.0), 3.0); vec3 R = reflect(-V, vec3(0., 1., 0.)); totalEmissiveRadiance += (ltHorizon * (.25 + 1.1 * fr) + ltSunColor * pow(max(dot(R, ltSunDir), 0.0), 24.0) * 1.6 + lamp * .22) * smoothstep(.2, .7, wn.y); } }`;
+    if (isRail > .5) { float fr = pow(1.0 - max(dot(V, vec3(0., 1., 0.)), 0.0), 3.0); vec3 R = reflect(-V, vec3(0., 1., 0.)); totalEmissiveRadiance += (ltHorizon * (.18 + 1.0 * fr) * vK.y + ltSunColor * pow(max(dot(R, ltSunDir), 0.0), 24.0) * 1.6 + lamp * .22) * smoothstep(.2, .7, wn.y); } }`;
 const FRAG_FOG = `#ifdef USE_FOG
     { float d = length(vLtRel); vec3 dir = vLtRel / max(d, 1e-4); float k = max(ltFog.y, 1e-5), a = k * (cameraPosition.y - ltFog.z), b = k * vLtRel.y;
       float integ = exp(-clamp(a, -4.0, 40.0)) * (abs(b) > 1e-3 ? (1.0 - exp(-clamp(b, -30.0, 40.0))) / b : 1.0), f = min(1.0 - exp(-ltFog.x * d * min(integ, 30.0)), ltFog.w);
