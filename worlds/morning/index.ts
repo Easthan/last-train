@@ -7,7 +7,7 @@ import { buildStation } from './station';
 import { buildYard } from './yard';
 import { buildEdge } from './edge';
 import { Lights } from './lights';
-import { makeCloudSea, makeLetters, makeLightRails, makeShafts, makeSteam } from './air';
+import { makeCloudSea, makeLetters, makeLightRails, makeShafts, makeSteam, makeThreads } from './air';
 import { makeAway } from './away';
 import { buildGrounds } from './grounds';
 import { makeMusic } from './music';
@@ -15,6 +15,7 @@ import { buildToy } from './toy';
 import { placePeople, type Lamps } from './people';
 import { arrival, departure, ground, H } from './plan';
 import { PIVOTS } from './lamps';
+import { LAMP_COLORS } from './skies';
 
 const NIGHT: Partial<EnvPreset> = {
   zenith: '#0e1220', horizon: '#4d5872', ground: '#171a28', sunAzimuth: 215, sunElevation: 48, sunColor: '#a9b6de', sunIntensity: 0.95, sunSize: 0, sunGlow: 0, ambient: 1.5, skyLight: '#8d98b8', groundLight: '#66545c',
@@ -32,7 +33,7 @@ export default defineWorld({
     const u = makeUniforms(), mat = sleeping(u), hi = ctx.quality === 'high'; ctx.env.set(NIGHT); ctx.env.shadowRange = hi ? 80 : 45; ctx.player.killY = -60; ctx.add(makeDome(u)); await ctx.breathe();
     const st = await buildStation(ctx, u, mat), yard = await buildYard(ctx, u, mat), edge = await buildEdge(ctx, mat); await buildGrounds(ctx, mat, yard); await ctx.breathe();
     ctx.physics.addHeight(ground);
-    const lights = new Lights(ctx, u, mat), steam = makeSteam(ctx, u, yard.steam), letters = makeLetters(ctx, u, [-152, 2, 262]), music = makeMusic(ctx); makeCloudSea(ctx, u); makeShafts(ctx, u); makeLightRails(ctx, u, new Rail(departure), 392); const away = makeAway(ctx, mat, yard.eng[1], yard.coach, new Rail(departure)); await ctx.breathe();
+    const lights = new Lights(ctx, u, mat), steam = makeSteam(ctx, u, yard.steam), letters = makeLetters(ctx, u, [-152, 2, 262]), music = makeMusic(ctx); makeCloudSea(ctx, u); makeShafts(ctx, u); makeThreads(ctx, u, PIVOTS, LAMP_COLORS); makeLightRails(ctx, u, new Rail(departure), 392); const away = makeAway(ctx, mat, yard.eng[1], yard.coach, new Rail(departure)); await ctx.breathe();
 
     // ---- what is lit, and what follows from it
     let dawnT = -1, state: 'night' | 'breaking' | 'day' = 'night', wait = -1; const onDawn = new Set<() => void>(), fired = new Set<string>(); st.hands.set(245, 60);
@@ -44,11 +45,11 @@ export default defineWorld({
     const ease = (t: number) => t * t * (3 - 2 * t);
     const finish = () => { if (state === 'day') return; state = 'day'; dawnT = D.end; ctx.save.set('dawn', true); st.hands.solid(true); onDawn.forEach((f) => f()); };
     const pose = () => { // everything that is a plain function of the dawn's clock
-      const t = dawnT; if (t < 0) return; u.uDawn.value = smooth(26, 72, t); lights.dawn = u.uDawn.value; u.uDome.value = 0.6 + 0.4 * smooth(3, 20, t); if (t > 34) u.uDome.value = 1 - smooth(34, 62, t); steam.amount.value = 0.35 + 0.65 * smooth(D.chorus, D.chorus + 8, t) - 0.45 * smooth(66, 84, t);
+      const t = dawnT; if (t < 0) return; u.uDawn.value = smooth(26, 72, t); lights.dawn = u.uDawn.value; u.uDome.value = 0.6 - 0.36 * smooth(0, 5, t) * (1 - smooth(7, 20, t)) + 0.4 * smooth(7, 20, t); if (t > 34) u.uDome.value = 1 - smooth(34, 62, t); steam.amount.value = 0.35 + 0.65 * smooth(D.chorus, D.chorus + 8, t) - 0.45 * smooth(66, 84, t);
       const h = ease(Math.min(1, Math.max(0, (t - D.hands) / (D.handsEnd - D.hands)))); st.hands.set(245 + 230 * h, 60 + 2760 * h); if (t >= D.board) st.board('FIRST TRAIN', smooth(D.board, D.board + 6, t)); };
     const startDawn = (at = 0) => { if (state === 'day') return; state = 'breaking'; dawnT = at; st.hands.solid(false); if (at === 0) { ctx.env.to({ sunIntensity: 0, sunGlow: 0 }, 6); music.state.dawn = 1; } };
     /** Straight to a moment of it: for the check, and for coming back on another day. */
-    const jumpDawn = (t: number) => { lights.lamps.forEach((l) => { l.wake = Math.max(l.wake, t * 26); }); state = 'breaking'; dawnT = t; st.hands.solid(false); for (const k of ['whistle', 'env', 'env2', 'letters', 'bloom', 'chorus']) fired.add(k); ctx.env.set(NIGHT); ctx.env.set(HALF); ctx.env.set(t < D.sun ? mixEnv({ ...HALF, ...NIGHT, ...HALF, sunAzimuth: 0, sunElevation: -9, sunIntensity: 0, clouds: 0.2, cloudColor: '#8a7aa8', cloudShade: '#4a4a80', sunSize: 5, stars: 0 }, ROSE, smooth(13, 40, t)) : mixEnv(ROSE, { ...ROSE, ...DAY }, smooth(D.sun, D.end, t))); letters.time.value = Math.max(0, t - 26); away.jump(t >= D.end ? 70 : Math.max(0, t - 52)); music.state.day = t >= D.end; pose(); if (t >= D.end) finish(); };
+    const jumpDawn = (t: number) => { lights.lamps.forEach((l) => { l.wake = Math.max(l.wake, t * 26); }); state = 'breaking'; dawnT = t; st.hands.solid(false); for (const k of ['whistle', 'env', 'env2', 'letters', 'bloom', 'chorus', 'name']) fired.add(k); ctx.env.set(NIGHT); ctx.env.set(HALF); ctx.env.set(t < D.sun ? mixEnv({ ...HALF, ...NIGHT, ...HALF, sunAzimuth: 0, sunElevation: -9, sunIntensity: 0, clouds: 0.2, cloudColor: '#8a7aa8', cloudShade: '#4a4a80', sunSize: 5, stars: 0 }, ROSE, smooth(13, 40, t)) : mixEnv(ROSE, { ...ROSE, ...DAY }, smooth(D.sun, D.end, t))); letters.time.value = Math.max(0, t - 26); away.jump(t >= D.end ? 70 : Math.max(0, t - 52)); music.state.day = t >= D.end; pose(); if (t >= D.end) finish(); };
 
     const lamps: Lamps = { lightLamp: (i, sky) => lights.light(i, sky), isLit: (i) => lights.lamps[i].lit, get litCount() { return lights.count; }, onLit: (f) => lights.onLit(f), get dawn() { return state; }, get dawnTime() { return dawnT; }, onDawn(f) { if (state === 'day') f(); else onDawn.add(f); return () => onDawn.delete(f); } };
 
@@ -96,16 +97,16 @@ export default defineWorld({
       { name: 'morning at the end', at: [6, -0.6, -340], look: [0, 6, -520], via: 'jump' },
     ];
 
-    return {
-      track: { arrival, departure, platform: 'left' }, tour, music,
+    const instance = {
+      track: { arrival, departure, platform: 'left' as const }, tour, music,
       onArrive() { ctx.player.killY = -60; if (state === 'night' && !lights.count) ctx.hud.note('There is no sky here. Nobody ever brought one.', 7); },
       onDepart() { if (lights.lamps[0].lit && lights.lamps[0].target === 2) lights.swing(0, 0); },
-      update(dt, time) {
+      update(dt: number, time: number) {
         u.uT.value = time; dt0 += dt; lights.tick(dt);
         if (wait > 0 && (wait -= dt) <= 0 && state === 'night') startDawn();
         if (state === 'breaking') { dawnT += dt; const t = dawnT; pose();
           if (t > 6.5) once('env', () => { ctx.env.set({ sunAzimuth: 0, sunElevation: -9, sunSize: 5, cloudColor: '#8a7aa8', cloudShade: '#4a4a80' }); });
-          if (t > D.whistle) once('whistle', () => music.whistle([-90, 4, 420], 50, 2.6)); if (t > D.rise) once('chorus', () => ctx.env.to(ROSE, D.sun - D.rise)); if (t > 26) once('letters', () => { letters.time.value = 0; }); if (t > D.sun) once('env2', () => ctx.env.to(DAY, D.end - D.sun)); if (t > D.bloom - 1) once('bloom', () => music.bloom());
+          if (t > D.whistle) once('whistle', () => music.whistle([-90, 4, 420], 50, 2.6)); if (t > D.rise) once('chorus', () => ctx.env.to(ROSE, D.sun - D.rise)); if (t > D.board + 9) once('name', () => ctx.hud.caption('Morning', 'The first train leaves when you do.', 9)); if (t > 26) once('letters', () => { letters.time.value = 0; }); if (t > D.sun) once('env2', () => ctx.env.to(DAY, D.end - D.sun)); if (t > D.bloom - 1) once('bloom', () => music.bloom());
           while (ci < chorus.length && t > chorus[ci].t) { const c = chorus[ci++]; music.whistle(c.p, c.n, 1.5); }
           if (t >= D.end) { finish(); } }
         if (letters.time.value >= 0) letters.time.value += dt;
@@ -116,5 +117,6 @@ export default defineWorld({
         if (dt0 > 0.25) { dt0 = 0; if (!ctx.player.aboard) { if (!was.hang && Math.abs(P.x + 1.2) < 1.6 && P.y > 84 && P.z < 82 && P.z > 60) { was.hang = true; ctx.secret('hanging', 'The train that sleeps hanging from the roof'); } if (!was.fallen && P.distanceTo(new Vector3(...edge.fallen)) < 11) { was.fallen = true; ctx.secret('fallen', 'The stop that fell off, and stayed tidy'); } if (!was.clock && P.y > 61 && P.y < 70 && P.z < -71 && P.z > -87 && Math.abs(P.x) < 31) { was.clock = true; ctx.secret('clock', 'Behind ten past eight'); } } }
       },
     };
+    return Object.assign(instance, { lights });
   },
 });

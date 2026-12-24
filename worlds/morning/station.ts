@@ -12,11 +12,12 @@ const steel = '#c9cbe0';
 export function spiral(b: Builder, s: Builder, cx: number, cz: number, r0: number, r1: number, y0: number, y1: number, a0: number, a1: number) {
   const turns = Math.abs(a1 - a0) / 6.28318, n = Math.round(turns * 24), pt = (r: number, a: number, y: number): P3 => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
   b.col(C.iron); b.lathe([[r0 * 0.72, y0 - 0.2], [r0 * 0.5, y0 + 0.6], [r0 * 0.5, y1 + 1.4], [r0 * 0.75, y1 + 1.7], [0, y1 + 2]], cx, 0, cz, 10);
+  s.lathe([[r0 * 0.6, y0 - 0.2], [r0 * 0.6, y1 + 1.6]], cx, 0, cz, 10);
   const railP: P3[] = [], edge: P3[] = [];
   for (let i = 0; i < n; i++) {
     const a = a0 + ((a1 - a0) * i) / n, c = a0 + ((a1 - a0) * (i + 1)) / n, y = y0 + ((y1 - y0) * (i + 1)) / n, yb = y0 + ((y1 - y0) * i) / n;
     b.col(i % 2 ? C.wood : '#7c5743'); b.quad(pt(r1, a, y), pt(r0 * 0.5, a, y), pt(r0 * 0.5, c, y), pt(r1, c, y)); b.col(C.iron); b.quad(pt(r0 * 0.5, a, yb), pt(r1, a, yb), pt(r1, a, y), pt(r0 * 0.5, a, y)); b.quad(pt(r1, a, y - 0.35), pt(r1, c, y - 0.35), pt(r1, c, y + 0.05), pt(r1, a, y + 0.05));
-    s.quad(pt(r1, a, yb), pt(r0 * 0.5, a, yb), pt(r0 * 0.5, c, y), pt(r1, c, y)); s.quad(pt(r1, a, yb + (i < 5 || i > n - 7 ? 0 : 1.1)), pt(r1, c, y + (i < 5 || i > n - 7 ? 0 : 1.1)), pt(r1, c, y - 0.3), pt(r1, a, yb - 0.3));
+    for (let q = 0; q < 5; q++) { const o = r1 + (r0 * 0.6 - r1) * (q / 5), e = r1 + (r0 * 0.6 - r1) * ((q + 1) / 5); s.quad(pt(o, a, yb), pt(e, a, yb), pt(e, c, y), pt(o, c, y)); } s.quad(pt(r1, a, yb + (i < 5 || i > n - 7 ? 0 : 1.1)), pt(r1, c, y + (i < 5 || i > n - 7 ? 0 : 1.1)), pt(r1, c, y - 0.3), pt(r1, a, yb - 0.3));
     railP.push(pt(r1, a, yb + 1.05)); edge.push(pt(r1, a, yb)); if (i % 3 === 0) b.bar(pt(r1, a, yb), pt(r1, a, yb + 1.05), 0.05, 0.05, [1, 0, 0], false);
   }
   b.col(C.brass).pipe(railP, 0.05, 5);
@@ -96,6 +97,7 @@ export async function buildStation(ctx: WorldContext, u: U, mat: import('three')
     b.col(C.dark).pipe([[60, 47, 96], [60, 22, 96]], 0.09, 5); b.pipe([[60.8, 47, 96], [60.3, 22, 96]], 0.09, 5); b.col(C.brass).box(60.2, 20, 96, 1.6, 2, 0.8, 0.3); const hk: P3[] = []; for (let i = 0; i <= 12; i++) { const a = -1.2 + (i / 12) * 4.2; hk.push([60.2 - Math.sin(a) * 1.3, 17.6 + Math.cos(a) * 1.3, 96]); } b.pipe([[60.2, 20, 96], ...hk], 0.24, 7);
     // stair to the ridge
     const top = H(102) - 2.6; spiral(b, s, -5.2, 102, 1, 2.8, y, top, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 7.25);
+    b.col(C.iron).box(-3.5, top - 0.22, 103.2, 2.5, 0.22, 3.2, 0, 1, true); s.box(-3.5, top - 0.22, 103.2, 2.5, 0.22, 3.2); b.col(C.brass).rail([[-4.7, top, 102.6], [-4.7, top, 104.8], [-2.4, top, 104.8]], 1.05, 1.5); s.fence([-4.7, top, 102.9], [-4.7, top, 104.8]); s.fence([-4.7, top, 104.8], [-2.4, top, 104.8]);
     flush('crane'); wall('metal'); await ctx.breathe(); }
 
   // ---- the vault: twenty-eight railway lines that climb, cross and come down the other side

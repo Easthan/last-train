@@ -19,6 +19,6 @@ export const TARGETS: { to: V3; name: string }[][] = [
   [{ to: [-14, 52.2, 92.9], name: 'the great crane' }, { to: [-23, 39.5, -65], name: 'the clock' }, { to: [91, 15.2, 84], name: 'the east gallery' }],
   [{ to: [78, 9, -468], name: 'something past the edge' }, { to: [-26, 62, -88.5], name: 'the back of the clock' }],
   [{ to: [-1.2, 84.6, 168], name: 'the ridge of the roof' }, { to: [-251, 27, 322], name: 'the water tower' }],
-  [{ to: [-140.6, 40, 222], name: 'the signal tower' }, { to: [-251.2, 27, 319.5], name: 'the water tower' }, { to: [-147, -0.4, 262], name: 'the mail siding' }],
+  [{ to: [-140.6, 40, 222], name: 'the signal tower' }, { to: [-251.2, 27, 319.5], name: 'the water tower' }, { to: [-157.4, -0.4, 263], name: 'the mail siding' }],
   [{ to: [23, 39.5, -65], name: 'the clock' }, { to: [14, 52.2, 93.5], name: 'the great crane' }],
 ];

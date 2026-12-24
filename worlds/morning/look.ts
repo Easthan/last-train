@@ -33,16 +33,19 @@ vec4 mDome(vec3 d){
   float al = clamp(W, 0.0, 1.0); return vec4(W > 1e-4 ? c / max(W, .0001) : vec3(0.), al);
 }`;
 
-const VERT_PARS = `attribute vec2 kind; varying vec3 vWP, vLP, vWN; flat varying vec2 vK; flat varying float vIH;\n#include <common>`;
+const VERT_PARS = `attribute vec2 kind; uniform float uT, uDawn; varying vec3 vWP, vLP, vWN; flat varying vec2 vK; flat varying float vIH;\n#include <common>`;
 const VERT_POS = `#include <begin_vertex>
   vec4 mwp = vec4(transformed, 1.0); vec3 mwn = objectNormal; vIH = 0.0;
   #ifdef USE_INSTANCING
-    mwp = instanceMatrix * mwp; mwn = mat3(instanceMatrix) * mwn; vIH = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5);
+    vIH = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5);
+    if (kind.x < 5.5) { transformed.y += max(0., transformed.y - .9) * .011 * sin(uT * .85 + vIH * 6.283) * (1. - uDawn); mwp.y = transformed.y; } // asleep, and breathing
+    mwp = instanceMatrix * mwp; mwn = mat3(instanceMatrix) * mwn;
   #endif
   mwp = modelMatrix * mwp; vWP = mwp.xyz; vWN = normalize(mat3(modelMatrix) * mwn); vLP = position; vK = kind;`;
 const FRAG_PARS = `#include <common>
 varying vec3 vWP, vLP, vWN; flat varying vec2 vK; flat varying float vIH;
 uniform vec4 uWake[6], uLampA[6], uLampB[6]; uniform vec3 uLampC[6]; uniform float uDawn, uT, uAny; uniform vec4 uNose;
+const vec4 ROOM[5] = vec4[5](vec4(4., 67., -79., 26.), vec4(-154., 3.2, 262., 9.), vec4(-129., 66.6, 218., 13.), vec4(-1.2, 89.6, 73., 11.), vec4(-19., 66., -79.5, 20.));
 float mh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float awake(vec2 p, float h){ float w = 0.0; for (int i = 0; i < 6; i++) if (uWake[i].w > 0.0) w = max(w, smoothstep(0.0, 5.0, uWake[i].z - distance(p, uWake[i].xy) - h * 34.0)); return w; }`;
 const FRAG_COLOR = `#include <color_fragment>
@@ -68,14 +71,15 @@ const FRAG_EMIT = `#include <emissivemap_fragment>
       vec3 A = a + vec3(0., 1.6, 0.) - vWP; float da = dot(A, A); A /= sqrt(da) + .001; float nl = max(dot(wn, L) * (gl_FrontFacing ? 1. : -1.), 0.0) * .8 + .2, na = max(dot(wn, A) * (gl_FrontFacing ? 1. : -1.), 0.0) * .85 + .15;
       vec3 H = normalize(A + V); float sp = isRail * pow(max(1.0 - abs(H.z), 0.0) * max(H.y, 0.0), 1.0) * 2.0;
       lamp += uLampC[i] * uLampA[i].w * ((nl * .55) / (1.0 + d2 * .10) + (na * 1.5 + sp * 3.) / (1.0 + da * .013)); }
+    for (int i = 0; i < 5; i++) { vec3 A = ROOM[i].xyz - vWP; float da = length(A); if (da < ROOM[i].w) { A /= da + .001; bool inside = (i == 0 || i == 4) ? (vWP.z < -70.5 && vWP.z > -87.6) : i == 1 ? abs(vWP.x + 154.) < 1.58 : i == 2 ? true : abs(vWP.x + 1.2) < 1.62; if (inside) { float k = 1. - da / ROOM[i].w; lamp += vec3(1.25, .82, .48) * k * k * (.35 + 1.1 * max(dot(wn, A) * (gl_FrontFacing ? 1. : -1.), 0.)) * (.4 + .6 * awake(ROOM[i].xz, 0.)) * 1.5; } } }
     if (uNose.w > 0.) { vec3 A = uNose.xyz - vWP; float da = dot(A, A); A /= sqrt(da) + .001; lamp += vec3(1.0, .72, .42) * uNose.w * (max(dot(wn, A) * (gl_FrontFacing ? 1. : -1.), 0.) * .8 + .25) / (1. + da * .006); }
     if (uDawn > .3 && vWP.z > -69. && ltSunDir.z < -.1) { vec3 q = vWP + ltSunDir * ((-70. - vWP.z) / ltSunDir.z); vec2 c = q.xy - vec2(0., 50.); float r = length(c), g = atan(c.x, c.y) * 7.6394, k = 0.; vec3 L = vec3(0.); float soft = .02 + .0009 * (vWP.z + 70.);
       if (r < 33.) { L = vec3(1.5, 1.08, .62); k = 1. - .55 * smoothstep(soft * 26., 0., abs(r - 26.)) - .5 * smoothstep(soft * 26., 0., abs(r - 7.6)); k *= 1. - .35 * smoothstep(.12 + soft, .0, abs(fract(g * .25) - .5) * 2.) * step(26., r); k *= smoothstep(33., 32., r); }
       else if (r > 39. && r < 60.) { vec2 id = vec2(floor(g), step(48., r)); float h = mh(id + 3.); vec3 pc = h < .2 ? vec3(1.5, .5, .32) : h < .42 ? vec3(1.5, 1., .36) : h < .6 ? vec3(1.3, .42, .62) : h < .8 ? vec3(.35, .75, 1.4) : vec3(.75, .48, 1.4); L = pc * 1.25; k = smoothstep(.0, .1 + soft, fract(g)) * smoothstep(1., .9 - soft, fract(g)) * smoothstep(39., 40., r) * smoothstep(60., 59., r) * (1. - smoothstep(.9, .2, abs(r - 48.))); }
       if (q.y > 17.5) { float nl = max(dot(wn, ltSunDir) * (gl_FrontFacing ? 1. : -1.), 0.); mSun = L * k * smoothstep(.3, .85, uDawn) * (.25 + 1.9 * nl); } }
     totalEmissiveRadiance += diffuseColor.rgb * (lamp + mSun * ltSunColor * 1.5) + mGlow;
-    if (wet > 0. && vWP.z > -68.) { vec3 n2 = normalize(vec3((mn(vWP.xz * 1.7) - .5) * .02, 1., (mn(vWP.xz * 1.3 + 7.) - .5) * .05)), R = reflect(-V, n2); float fr = .05 + .95 * pow(1. - max(dot(V, n2), 0.), 4.); vec3 rc = mix(ltHorizon, ltZenith, 1. - pow(1. - clamp(R.y, 0., 1.), 2.6)) * .55; vec4 dm = mDome(R); rc = mix(rc, dm.rgb * uDome * .6, dm.a);
-      if (R.z < -.05) { float t = (-70. - vWP.z) / R.z; vec2 c = vWP.xy + R.xy * t - vec2(0., 50.); float r = length(c), sf = 1. + t * .035; if (c.y < -32.4) { rc *= smoothstep(-31., -34., c.y) * -.7 + 1.; } float a = mod(atan(c.x, c.y) * .95492966 + 6., 6.); vec3 dc = ltHorizon * 1.7 + vec3(.05, .055, .07); for (int i = 0; i < 6; i++) { float dd = abs(mod(a - float(i) - .5 + 3., 6.) - 3.); dc = mix(dc, uHor[i] * 1.05, smoothstep(.55, .45, dd) * smoothstep(0., .5, uPour[i])); } dc = mix(dc, vec3(1.7, 1.15, .7), uDawn); rc = mix(rc, dc, smoothstep(33. + sf, 32. - sf, r) * (1. - .3 * smoothstep(sf, 0., abs(r - 26.)))); }
+    if (wet > 0. && vWP.z > -68.) { vec3 n2 = normalize(vec3((mn(vWP.xz * 1.7) - .5) * .02, 1., (mn(vWP.xz * 1.3 + 7.) - .5) * .05)), R = reflect(-V, n2); float fr = .1 + .9 * pow(1. - max(dot(V, n2), 0.), 4.); vec3 rc = mix(ltHorizon, ltZenith, 1. - pow(1. - clamp(R.y, 0., 1.), 2.6)) * .55; vec4 dm = mDome(R); rc = mix(rc, dm.rgb * uDome * .6, dm.a);
+      if (R.z < -.05) { float t = (-70. - vWP.z) / R.z; vec2 c = vWP.xy + R.xy * t - vec2(0., 50.); float r = length(c), sf = 1. + t * .035; if (c.y < -32.4) { rc *= smoothstep(-31., -34., c.y) * -.7 + 1.; } float a = mod(atan(c.x, c.y) * .95492966 + 6., 6.); vec3 dc = ltHorizon * 1.7 + vec3(.05, .055, .07); for (int i = 0; i < 6; i++) { float dd = abs(mod(a - float(i) - .5 + 3., 6.) - 3.); dc = mix(dc, uHor[i] * 1.05, smoothstep(.55 + sf * .03, .45 - sf * .03, dd) * smoothstep(0., .5, uPour[i])); } dc = mix(dc, vec3(1.7, 1.15, .7), uDawn); rc = mix(rc, dc, smoothstep(33. + sf, 32. - sf, r) * (1. - .3 * smoothstep(sf, 0., abs(r - 26.)))); }
       totalEmissiveRadiance += rc * fr * wet * 1.15; }
     if (isRail > .5) { float fr = pow(1.0 - max(dot(V, vec3(0., 1., 0.)), 0.0), 3.0); vec3 R = reflect(-V, vec3(0., 1., 0.)); totalEmissiveRadiance += (ltHorizon * (.18 + 1.0 * fr) * vK.y + ltSunColor * pow(max(dot(R, ltSunDir), 0.0), 24.0) * 1.6 + lamp * .22) * smoothstep(.2, .7, wn.y); } }`;
 const FRAG_FOG = `#ifdef USE_FOG
