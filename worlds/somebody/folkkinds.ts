@@ -30,7 +30,7 @@ void folkPose(inout vec3 p, inout vec3 n) {
   }; m.customProgramCacheKey = () => 'somebody-folk'; return m;
 }
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z), WARM = '#ffcf7a';
-const ball = (r: number, c: ColorRepresentation, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], d = 10) => at(paint(new SphereGeometry(r, d, Math.ceil(d * 0.7)), c), x, y, z, 0, s);
+const ball = (r: number, c: ColorRepresentation, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1], d = 8) => at(paint(new SphereGeometry(r, d, Math.ceil(d * 0.7)), c), x, y, z, 0, s);
 const ring = (r: number, t: number, c: ColorRepresentation, x: number, y: number, z: number, n = 16) => at(paint(new TorusGeometry(r, t, 5, n), c), x, y, z);
 /** Turned shape lying along +Z. */
 const lie = (g: BufferGeometry, x: number, y: number, z: number) => at(g, x, y, z, 0, 1, Math.PI / 2);

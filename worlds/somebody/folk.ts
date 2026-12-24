@@ -1,6 +1,6 @@
 /** The retired machines: who they are, where they go, and what they do when somebody comes. */
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, Euler } from 'three';
-import { at, clamp, damp, fbm2, merge, midi, painted, rng, smooth } from '../../src/core';
+import { BoxGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, Euler } from 'three';
+import { at, clamp, damp, merge, midi, painted, rng, smooth } from '../../src/core';
 import { AT, height, nearLine, on, PAL } from './layout';
 import type { Built, World } from './parts';
 import { folkMaterial, KINDS, LOADS, type Kind, type KindName } from './folkkinds';
@@ -43,7 +43,7 @@ export async function build(w: World): Promise<Built> {
   await ctx.breathe();
   // Those who wait. The nearest rows are fullest; there are always empty places.
   const sit: KindName[] = ['kettle', 'washer', 'pillar', 'kettle', 'kettle', 'washer', 'pillar']; let n = 0;
-  SEATS.forEach((p, i) => { if (r() > (i < 24 ? 0.5 : 0.3) * (high ? 1 : 0.6)) return; const k = sit[n++ % sit.length]; add(k, 'sit', p[0], p[2], { y: p[1] - (k === 'kettle' ? 0.02 : 0.05), yaw: Math.PI, fixed: true, size: k === 'kettle' ? r.range(0.85, 1) : r.range(0.78, 0.9), load: null }); });
+  SEATS.forEach((p, i) => { if (r() > (i < 24 ? 0.7 : 0.5) * (high ? 1 : 0.6)) return; const k = sit[n++ % sit.length]; add(k, 'sit', p[0], p[2], { y: p[1] - (k === 'kettle' ? 0.02 : 0.05), yaw: Math.PI, fixed: true, size: k === 'kettle' ? r.range(0.85, 1) : r.range(0.78, 0.9), load: null }); });
   const old = add('pillar', 'sit', OLD[0], OLD[2], { y: OLD[1] - 0.05, yaw: Math.PI, fixed: true, size: 0.84, tint: 0, cool: 0, bold: false });
   for (const [k, x, z, yaw] of [['heron', -8.4, 22, 1.2], ['kettle', -7.8, 58.5, 1.6], ['washer', -7.6, 72, 1.9], ['tortoise', -7, 92, 2.6], ['heron', -27, 66, Math.PI], ['pillar', -8.2, 41.5, 1.4]] as const) add(k, 'stand', x, z, { yaw, face: yaw, fixed: true, size: 1 });
   // The town's own, about the plaza; and a few odd ones out in the open.
@@ -63,10 +63,6 @@ export async function build(w: World): Promise<Built> {
   const lm = painted(), cargo = {} as Record<Load, { im: InstancedMesh; n: number }>; for (const k in LOADS) { const L = k as Load, N = all.filter((m) => m.load === L).length, im = new InstancedMesh(LOADS[L](), lm, Math.max(1, N)); im.instanceMatrix.setUsage(DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; ctx.add(im); cargo[L] = { im, n: 0 }; }
   const slot = new Map<One, number>(); for (const m of all) if (m.load) slot.set(m, cargo[m.load].n++);
 
-  // Raked sand: rings that follow the ground, one for every covey.
-  { const P: number[] = [], C: number[] = [], I: number[] = [], hi = new Color('#f0cdbd'), lo = new Color('#c9988f'); for (const [x, z, R] of CIRCLES) { for (let k = 0; k < 6; k++) { const rr = R + 1.6 - k * 1.05, sg = 56; if (rr < 1) continue; const b = P.length / 3; for (let i = 0; i <= sg; i++) { const a = (i / sg) * 6.2832, s = Math.sin(a), q = Math.cos(a), wob = 0.06 * fbm2(q * 3 + k, s * 3, 2, 3); for (const [o, u, cc] of [[-0.3, 0, lo], [0.08, 0.035, hi], [0.3, 0, lo]] as const) { const px = x + q * (rr + o + wob), pz = z + s * (rr + o + wob); P.push(px, height(px, pz) + u + 0.05, pz); C.push(cc.r, cc.g, cc.b); } if (i < sg) { const e = b + i * 3; I.push(e, e + 1, e + 3, e + 1, e + 4, e + 3, e + 1, e + 2, e + 4, e + 2, e + 5, e + 4); } } } await ctx.breathe(); }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); g.computeVertexNormals(); const m = new Mesh(g, painted({ side: 2 })); m.receiveShadow = true; ctx.add(m); }
-
   // A few solid stand-ins follow whoever is nearest, so nobody can be walked through and a bench can be ridden.
   const box = new BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); ctx.track(box); const ghost = new MeshBasicMaterial(); ctx.track(ghost);
   const stand = Array.from({ length: 7 }, () => { const o = new Mesh(box, ghost); o.visible = false; o.position.set(0, -500, 0); o.scale.set(0.01, 0.01, 0.01); ctx.solid(o, { moving: true, tag: 'metal' }); return { o, m: null as One | null }; });
@@ -79,9 +75,9 @@ export async function build(w: World): Promise<Built> {
     old.at = 2; old.t = 0; old.g = 0; say(old, 2); hello++; ctx.hud.note(hello === 1 ? 'It holds out a ticket. The date has worn away, but the train is yours.' : hello === 2 ? 'It has kept your seat.' : 'It is no trouble, waiting. It says so with its hat.'); if (hello === 1) ctx.secret('ticket', 'Its train was yours');
   } });
 
-  const M = new Matrix4(), M2 = new Matrix4(), Q = new Quaternion(), E = new Euler(0, 0, 0, 'YXZ'), S = new Vector3(), T = new Vector3(), a3 = new Vector3(), b3 = new Vector3(), look = new Vector3(), body = AT.body; let seated = false, amaze = 0, frame = 0, chat = 3; let first = true;
-  story.watch((s) => { if (s.seated && !seated) { seated = true; amaze = 0; } });
-  let faces = 0;
+  const M = new Matrix4(), M2 = new Matrix4(), Q = new Quaternion(), E = new Euler(0, 0, 0, 'YXZ'), S = new Vector3(), T = new Vector3(), a3 = new Vector3(), b3 = new Vector3(), look = new Vector3(), body = AT.body; let done = false, seated = false, amaze = 0, frame = 0, chat = 3; let first = true;
+  let told = false; story.watch((s) => { if (s.seated && !done) { done = true; amaze = told ? 0 : 999; } told = true; });
+  let faces = 0; for (const m of all) if (m.route) { m.route.at(m.s, a3); m.route.at(m.s + 1, b3); m.x = a3.x; m.z = a3.z; m.yaw = Math.atan2(b3.x - a3.x, b3.z - a3.z); }
   const wander = (m: One) => { for (let i = 0; i < 6; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * m.hr, x = m.hx + Math.cos(a) * d, z = m.hz + Math.sin(a) * d; if (nearLine(x, z, 8) || indoors(x, z, 3) || onPlatform(x, z)) continue; m.tx = x; m.tz = z; return; } };
   const move = (m: One, x: number, z: number, sp: number, dt: number) => { const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz); if (d < 0.25) return true; const want = Math.atan2(dx, dz), off = turn(m.yaw, want); m.yaw += clamp(off, -2.4 * dt, 2.4 * dt); const v = sp * smooth(1.4, 0.3, Math.abs(off)) * clamp(d, 0.25, 1); m.v = damp(m.v, v, 5, dt); const nx = m.x + Math.sin(m.yaw) * m.v * dt, nz = m.z + Math.cos(m.yaw) * m.v * dt; if (nearLine(nx, nz, 5.5) || (indoors(nx, nz, 1.5) && !indoors(m.x, m.z, 1.5)) || (onPlatform(nx, nz) && !onPlatform(m.x, m.z))) { m.v = 0; return true; } m.x = nx; m.z = nz; return false; };
 
@@ -96,7 +92,7 @@ export async function build(w: World): Promise<Built> {
       else { m.t += dt; if (m.at === 1) { hold = true; if (m.t > 1.7) { m.at = 2; m.t = 0; if (chat < 0) { say(m); chat = 1.4; } } if (d > 16) m.at = 0; } else if (m.at === 2) { hold = true; const u = m.t / 2.4; want = u < 1 ? Math.sin(u * Math.PI) : 0; if (u > 1.25) { m.at = m.bold && !m.fixed && m.mode !== 'ferry' && m.mode !== 'queue' ? 3 : 4; m.t = 0; } } else if (m.at === 3) { if (m.t > 45 || d > 30) { m.at = 0; m.cool = 40; } } else { if (d > 14 || m.t > 5) { m.at = 0; m.cool = 14; } } }
       const facing = m.at > 0 && m.at < 4 ? 1 : m.at === 4 ? 0.7 : 0, bearing = Math.atan2(dx, dz), off = turn(m.yaw, bearing), head = m.k === 'heron' || m.k === 'tortoise' || m.k === 'bench'; if (facing && head) { m.hy = damp(m.hy, clamp(off, -1.25, 1.25), 5, dt); m.hp = damp(m.hp, clamp(Math.atan2(m.y + m.d.tall * m.size - p.y - 1.6, Math.max(1, d)), -0.8, 1.0), 4, dt); } else { m.hy = damp(m.hy, head ? 0.3 * Math.sin(t * 0.37 + m.i * 2) : 0, 2, dt); m.hp = damp(m.hp, head ? 0.12 * Math.sin(t * 0.51 + m.i) : facing ? -0.12 : 0, 2, dt); }
       if (hold && m.mode !== 'sit' && m.mode !== 'ferry') { const lim = head ? 0.8 : 0.1; if (Math.abs(off) > lim) m.yaw += clamp(off * 3, -2, 2) * dt; } else if (m.mode === 'sit') { const q = facing ? clamp(turn(Math.PI, bearing), -0.9, 0.9) : 0; m.yaw += turn(m.yaw, Math.PI + q) * (1 - Math.exp(-3 * dt)); } else if (m.mode === 'stand' && !hold && !carts.some((q) => q.rider === m)) m.yaw += turn(m.yaw, m.face) * (1 - Math.exp(-1.2 * dt));
-      m.glow = damp(m.glow, m.at === 2 && m.k === 'heron' ? (Math.sin(m.t * 9) > 0 ? 1.8 : 0.15) : m.at > 0 ? 1.1 : 0.5 + 0.12 * Math.sin(t * 0.9 + m.i * 1.7), m.at === 2 ? 14 : 3, dt);
+      m.glow = damp(m.glow, m.at === 2 && m.k === 'heron' ? (Math.sin(m.t * 9) > 0 ? 1.8 : 0.15) : m.at > 0 ? 1.1 : (done ? 0.95 : 0.5) + 0.12 * Math.sin(t * 0.9 + m.i * 1.7), m.at === 2 ? 14 : 3, dt);
     } else m.glow = 0.6;
     m.g = m.at === 2 ? want : damp(m.g, 0, 6, dt);
     if (!m.fixed && d < m.d.r + 0.42 && dy < m.d.tall && m.mode !== 'ferry' && m.mode !== 'queue') { const k = (m.d.r + 0.42 - d) / Math.max(0.1, d); m.x -= dx * k * 0.5; m.z -= dz * k * 0.5; }
@@ -119,7 +115,7 @@ export async function build(w: World): Promise<Built> {
     if (!m.fixed && !carts.some((q) => q.rider === m)) { m.y = floor(m.x, m.z); }
     E.set(m.g * m.d.bow, m.yaw, sw); Q.setFromEuler(E); S.setScalar(m.size); T.set(m.x, m.y + bob - 0.02, m.z); M.compose(T, Q, S); h.im.setMatrixAt(m.i, M);
     h.A.setXYZW(m.i, m.ph % 6283.185, m.amp, m.g, m.glow); h.B.setXY(m.i, m.hy, m.hp);
-    if (m.load) { const l = cargo[m.load], full = !m.route || m.s < m.route.half ? 1 : 0; M2.makeScale(full || 0.0001, full || 0.0001, full || 0.0001).setPosition(0, m.d.load, m.k === 'heron' ? -0.25 : 0); l.im.setMatrixAt(slot.get(m)!, M2.premultiply(M)); }
+    if (m.load) { const l = cargo[m.load], full = !(done && !seated) && (!m.route || m.s < m.route.half) ? 1 : 0; M2.makeScale(full || 0.0001, full || 0.0001, full || 0.0001).setPosition(0, m.d.load, m.k === 'heron' ? -0.25 : 0); l.im.setMatrixAt(slot.get(m)!, M2.premultiply(M)); }
     if (m.rider) { T.set(-0.05, 0.76, m.i ? 0.7 : -0.6).applyMatrix4(M); m.rider.x = T.x; m.rider.y = T.y; m.rider.z = T.z; if (m.rider.at === 0 || m.rider.at === 4) m.rider.yaw = m.yaw + 1.5708; }
   }
   const near2: { m: One; d: number }[] = all.map((m) => ({ m, d: 0 }));
@@ -129,13 +125,14 @@ export async function build(w: World): Promise<Built> {
   };
   return {
     update(dt, t, p) {
-      frame++; chat -= dt; amaze += seated ? dt : 0; faces = damp(faces, ctx.player.aboard ? 0 : 1, 2, dt); if (ctx.player.aboard) faces = 0; ctx.camera.getWorldDirection(look); look.y = 0; look.normalize(); dt = Math.min(dt, 0.1);
+      frame++; chat -= dt; amaze += done ? dt : 0; seated = done && amaze < 80; // a long look; then, for the first time in years, a stroll
+      faces = damp(faces, ctx.player.aboard ? 0 : 1, 2, dt); if (ctx.player.aboard) faces = 0; ctx.camera.getWorldDirection(look); look.y = 0; look.normalize(); dt = Math.min(dt, 0.1);
       for (const F of coveys) { const dx = F.x - p.x, dz = F.z - p.z, d = Math.hypot(dx, dz); F.scare -= dt; if (!seated && faces && F.scare <= 0) for (const m of all) if (m.flock >= 0 && coveys[m.flock] === F && (m.x - p.x) ** 2 + (m.z - p.z) ** 2 < 12) { F.scare = 3.4; F.sx = dx / (d || 1); F.sz = dz / (d || 1); if (d < 3) { F.sx = -look.x; F.sz = -look.z; } say(m, 5); break; } F.a += dt * (F.scare > 0 ? 0 : 1.7 / F.R); }
       for (let i = 0; i < all.length; i++) { const m = all[i], d = (m.x - p.x) ** 2 + (m.z - p.z) ** 2, every = first ? 1 : d < 6400 ? 1 : d < 40000 ? 3 : 8; if ((frame + i) % every) continue; if (m.fixed && d > 14400 && !first && !seated) continue; step(m, dt * every, p, t); write(m); }
       for (const k in meshes) { const h = meshes[k as KindName]; h.im.instanceMatrix.needsUpdate = h.A.needsUpdate = h.B.needsUpdate = true; } for (const k in cargo) cargo[k as Load].im.instanceMatrix.needsUpdate = true;
       if (frame % 10 === 1) proxies(p); for (const s of stand) if (s.m) { s.o.position.set(s.m.x, s.m.y, s.m.z); s.o.rotation.y = s.m.yaw; s.o.scale.set(s.m.d.r * 1.25 * s.m.size, s.m.d.tall * s.m.size, s.m.d.r * (s.m.k === 'tortoise' ? 2.2 : 1.25) * s.m.size); } else s.o.position.y = -500;
       for (const { b, o } of deck) { o.position.set(b.x, b.y, b.z); o.rotation.y = b.yaw; o.scale.set(0.9, 0.76, 3); }
-      ticket.position.set(old.x + Math.sin(old.yaw) * 0.42, old.y + 1.29 * 0.84 - 0.03, old.z + Math.cos(old.yaw) * 0.42); ticket.rotation.set(0.14, old.yaw, 0, 'YXZ');
+      ticket.position.set(old.x + Math.sin(old.yaw) * 0.42, old.y + 1.29 * 0.84 - 0.06, old.z + Math.cos(old.yaw) * 0.42); ticket.rotation.set(0.8, old.yaw, 0, 'YXZ');
       first = false;
     },
     tour: [

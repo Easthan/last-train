@@ -77,12 +77,24 @@ export async function build(w: World): Promise<Built> {
     if (grass.length) { const im = new InstancedMesh(blade, gm, grass.length); grass.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = true; im.computeBoundingSphere(); c.group.add(im); }
   }, { ignoreHeight: true }); }
 
+  // Wind on the sand itself: ripples close to, long bands further off. The land's own material, given a finer skin.
+  let raked = false; const rake = () => { const t = ctx.scene.getObjectByName('terrain'); if (!t) return; raked = true; const m = (t as Mesh).material as ReturnType<typeof painted>; m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    #ifdef USE_FOG
+    { vec3 W = cameraPosition + vLtRel; float far = length(vLtRel); vec2 p = W.xz; vec2 q = p + vec2(sin(p.y * .31 + sin(p.x * .17) * 2.), sin(p.x * .27 + sin(p.y * .13) * 2.)) * .9;
+      float mask = smoothstep(-.9, .35, sin(p.x * .061 + sin(p.y * .043) * 1.7) + .7 * sin(p.y * .083 + p.x * .031)) * smoothstep(.55, .8, (transpose(mat3(viewMatrix)) * normal).y);
+      vec2 D = vec2(.423, .906); float a = dot(q, D) * 9.5 + 1.2 * sin(dot(q, vec2(-.9, .42)) * 1.1), b = dot(q, D) * 1.15 + sin(p.x * .12) * 1.4; float k1 = mask * (1. - smoothstep(9., 34., far)), k2 = (.35 + .65 * mask) * (1. - smoothstep(60., 190., far));
+      float rk = 0., rn = 0.; vec2 rd = vec2(0.); ${CIRCLES.map(([x, z, R]) => `{ vec2 o = p - vec2(${x.toFixed(1)}, ${z.toFixed(1)}); float l = length(o); if (l < ${(R + 2.4).toFixed(1)}) { rk = smoothstep(${(R + 2.4).toFixed(1)}, ${(R + 1.7).toFixed(1)}, l) * smoothstep(.2, .9, l); rd = o / max(l, .01); rn = (l + .05 * sin(atan(o.y, o.x) * 7.)) * 5.984; } }`).join(' ')} k1 *= 1. - rk; k2 *= 1. - rk; rk *= 1. - smoothstep(70., 170., far);
+      normal = normalize(normal - mat3(viewMatrix) * vec3(rd.x, 0., rd.y) * cos(rn) * .3 * rk); diffuseColor.rgb *= 1. + rk * (.07 * sin(rn) + .05);
+      float s1 = cos(a) * (.65 + .35 * sin(a)), s2 = cos(b); normal = normalize(normal - mat3(viewMatrix) * vec3(D.x, 0., D.y) * (s1 * .2 * k1 + s2 * .075 * k2));
+      diffuseColor.rgb *= 1. + .055 * sin(a) * k1 + .04 * sin(b) * k2; float gr = fract(sin(dot(floor(p * 34.), vec2(12.99, 78.23))) * 43758.5); diffuseColor.rgb *= 1. + (gr - .5) * .075 * (1. - smoothstep(4., 15., far)); }
+    #endif`); }; m.needsUpdate = true; };
+
   // Iron filings on the wind, always about the eye.
   const n = high ? 900 : 320, r = rng('filings'), S = new Float32Array(n * 3); for (let i = 0; i < S.length; i++) S[i] = r(); const dg = new BufferGeometry(); dg.setAttribute('position', new BufferAttribute(S, 3));
   const dm = new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uC: { value: new Color('#ffe2bd') }, uPx: { value: high ? 1 : 1.4 } }, vertexShader: `uniform float uT, uPx; varying float vA; void main(){ vec3 b = vec3(56., 13., 56.); vec3 p = position * b + vec3(uT * (2.6 + position.y * 2.4), sin(uT * .7 + position.x * 40.) * .7, uT * .8 + sin(uT * .5 + position.z * 30.) * .8); p = mod(p - cameraPosition, b) - b * .5; float d = length(p); float tw = .35 + .65 * pow(abs(sin(uT * (2. + position.y * 5.) + position.x * 90.)), 3.); vA = tw * smoothstep(27., 14., d) * smoothstep(.8, 3., d); vec4 q = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.); gl_Position = q; gl_PointSize = uPx * clamp(26. / d, 1., 5.); }`, fragmentShader: `uniform vec3 uC; varying float vA; void main(){ vec2 c = gl_PointCoord - .5; if (dot(c, c) > .25) discard; gl_FragColor = vec4(uC, vA * .75); }` });
   const dust = new Points(dg, dm); dust.frustumCulled = false; dust.renderOrder = 5; ctx.add(dust);
   return {
-    update(dt, t, p) { dm.uniforms.uT.value = t; dust.visible = p.y > -30 && w.near.station < 0.97; door?.update(dt, t); },
+    update(dt, t, p) { if (!raked) rake(); dm.uniforms.uT.value = t; dust.visible = p.y > -30 && w.near.station < 0.97; door?.update(dt, t); },
     tour: [
       { name: 'the wreck', at: on(-168, 118, 0.1), look: [-192, 8, 96], via: 'jump' },
       { name: 'the field of doors', at: on(-126, 172, 0.1), look: [-108, 3, 200], path: [on(-150, 146, 0.1)] },
