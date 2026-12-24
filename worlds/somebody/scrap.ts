@@ -21,7 +21,7 @@ const DOOR = { x: -112, z: 191 };
 export async function build(w: World): Promise<Built> {
   const { ctx } = w, high = ctx.quality === 'high', mat = ctx.stream.share(painted()), both = ctx.stream.share(painted({ side: DoubleSide })); let door: ReturnType<typeof buildDoor> | null = null;
   /** One sector of giants: few draw calls, seen from far, solid when loaded. */
-  const sector = (x: number, z: number, reach: number, make: (r: ReturnType<typeof rng>, add: (g: G[], solid?: boolean) => void) => void | Promise<void>) => ctx.stream.region([x, 0, z], reach, async (c) => { const hard: G[] = [], soft: G[] = []; await make(rng(`sector${x},${z}`), (g, s = true) => (s ? hard : soft).push(...g)); await ctx.breathe(); for (const [l, solid] of [[hard, true], [soft, false]] as const) if (l.length) { const m = new Mesh(merge([...l]), both); m.castShadow = m.receiveShadow = true; if (solid) c.solid(m, { tag: 'metal' }); else { m.userData.noCollide = true; c.group.add(m); } await ctx.breathe(); } }, { ignoreHeight: true });
+  const sector = (x: number, z: number, reach: number, make: (r: ReturnType<typeof rng>, add: (g: G[], solid?: boolean) => void) => void | Promise<void>) => ctx.stream.region([x, 0, z], reach, async (c) => { const hard: G[] = [], soft: G[] = []; await make(rng(`sector${x},${z}`), (g, s = true) => (s ? hard : soft).push(...g)); await ctx.breathe(); for (const [l, solid] of [[hard, true], [soft, false]] as const) if (l.length) { const m = new Mesh(merge([...l]), both); m.castShadow = high; m.receiveShadow = true; if (solid) c.solid(m, { tag: 'metal' }); else { m.userData.noCollide = true; c.group.add(m); } await ctx.breathe(); } }, { ignoreHeight: true });
 
   // West of the station: two great wheels still in mesh, one a gate; the lamps that lean the way everybody went.
   sector(-108, 34, 460, async (r, add) => {
@@ -30,7 +30,7 @@ export async function build(w: World): Promise<Built> {
   });
   // The wreck, on the way to the Attempts.
   sector(-196, 92, 520, (r, add) => { const x = -192, z = 98, y = h(x, z); add(weather(put(wreck(r), x, y + 0.1, z, 0.55, 0.13, -0.09), 6, 3)); // a gangplank of ironing boards
-    const a = V(x + 5.2, y - 0.4, z + 16.4), b = V(x + 1.6, y + 6.4, z + 4.3); for (let i = 0; i < 4; i++) { const p = a.clone().lerp(b, i / 4), q = a.clone().lerp(b, (i + 1) / 4 + 0.02); add([beamGeo(p, q, 1.7, i % 2 ? PAL.powder : PAL.rose, 0.14)]); } for (const t of [0.4, 0.8]) { const p = a.clone().lerp(b, t); add([beamGeo(V(p.x - 0.7, h(p.x, p.z) - 0.3, p.z), V(p.x + 0.6, p.y, p.z), 0.12, PAL.teal), beamGeo(V(p.x + 0.7, h(p.x, p.z) - 0.3, p.z), V(p.x - 0.6, p.y, p.z), 0.12, PAL.teal)]); }
+    const a = V(x + 6.4, h(x + 6.4, z + 16.4) - 0.35, z + 16.4), b = V(x + 2.6, y + 6.5, z + 3.6); for (let i = 0; i < 4; i++) { const p = a.clone().lerp(b, i / 4), q = a.clone().lerp(b, (i + 1) / 4 + 0.02); add([beamGeo(p, q, 1.7, i % 2 ? PAL.powder : PAL.rose, 0.14)]); } for (const t of [0.4, 0.8]) { const p = a.clone().lerp(b, t); add([beamGeo(V(p.x - 0.7, h(p.x, p.z) - 0.3, p.z), V(p.x + 0.6, p.y, p.z), 0.12, PAL.teal), beamGeo(V(p.x + 0.7, h(p.x, p.z) - 0.3, p.z), V(p.x - 0.6, p.y, p.z), 0.12, PAL.teal)]); }
     add(put([paint(rbox(3.2, 1.2, 1.4, 0.4), PAL.butter), paint(rbox(1.1, 0.9, 1.0, 0.3), PAL.butter).translate(1.7, 0.7, 0), at(lathe([[0.18, 0], [0.24, 0.1], [0.01, 0.2]], 8, PAL.brick), 2.35, 0.75, 0, 0, 1, 0, -1.57)], x + 22, h(x + 22, z + 11) + 0.35, z + 11, -0.7, 0.1, 0.12, 1.5)); });
   // North, towards Somebody: the sunken clock, and a ladder with a chair at the top.
   sector(78, -150, 560, async (r, add) => { add(weather(put(dial(15), 76, h(76, -146) + 3.4, -146, 0.5, 0.56, 0.06), 3, 2)); await ctx.breathe(); const lx = 44, lz = -204, y = h(lx, lz), hh = 33; const top: G[] = [...ladder(hh, 2.6, PAL.cream), rbox(1.8, 0.16, 1.6, 0.05, PAL.powder).translate(0, hh - 0.1, 0.4), rbox(0.7, 0.08, 0.7, 0.03, PAL.signal).translate(0, hh + 0.75, 0.4), rbox(0.7, 0.9, 0.08, 0.03, PAL.signal).translate(0, hh + 1.2, 0.72)]; for (const [a, b] of [[-0.3, 0.1], [0.3, 0.1], [-0.3, 0.7], [0.3, 0.7]]) top.push(beamGeo(V(a, hh, b), V(a, hh + 0.75, b), 0.07, PAL.teal)); add(put(top, lx, y, lz, 0.35, 0.07, 0.03)); add(put([rbox(1.0, 0.7, 0.5, 0.08, PAL.rose)], lx + 1.7, y + 0.3, lz + 0.8, 0.4)); add(weather(put([gear(5, 13, 1.2, 4, PAL.mint)], 34, h(34, -122) + 0.6, -122, 1.2, 1.1, 0), 4)); void r; });
@@ -55,7 +55,7 @@ export async function build(w: World): Promise<Built> {
   poles([[-54, 60], [-84, 72], [-114, 78], [-146, 74], [-178, 70], [-210, 66], [-242, 68]], 3);
 
   // The field of doors. All of them shut, all facing the way people left.
-  ctx.stream.region([DOOR.x, 0, DOOR.z], 330, async (c) => {
+  ctx.stream.region([DOOR.x, 0, DOOR.z], high ? 300 : 190, async (c) => {
     const r = rng('doors'), g: G[] = []; for (let j = 0; j < 7; j++) { for (let i = -4; i <= 4; i++) { const R = 9 + j * 6.2, a = 0.55 + i * (4.6 / (R * 0.75)) * (0.9 + 0.1 * j), x = -132 + Math.sin(a) * R + r.range(-0.5, 0.5), z = 160 + Math.cos(a) * R + r.range(-0.5, 0.5); if (Math.abs(i) > 2 + j * 0.5 || r() < 0.12 || Math.hypot(x - DOOR.x, z - DOOR.z) < 3.2 || taken(x, z)) continue; const s = r.range(0.92, 1.12), W = 1.12 * s, H = 2.3 * s, col = r.pick(ENAMEL), p = [...doorGeo(W, H, col, r.pick([PAL.cream, PAL.white, col]), r), ...[-1, 1].map((k) => rbox(0.13, H + 0.2, 0.22, 0.03, PAL.cream).translate(k * (W / 2 + 0.06), H / 2, 0)), rbox(W + 0.38, 0.15, 0.26, 0.03, PAL.cream).translate(0, H + 0.08, 0), rbox(W + 0.3, 0.1, 0.5, 0.02, PAL.steel).translate(0, 0, 0)]; const mound = 0.25 * r(); g.push(...put(p, x, h(x, z) - mound, z, a + Math.PI + r.range(-0.1, 0.1), r.range(-0.07, 0.07), r.range(-0.09, 0.09))); if (r() < 0.3) g.push(at(rbox(0.7, 0.04, 0.45, 0.01, r.pick([PAL.brick, PAL.teal])), x - Math.sin(a) * 0.7, h(x - Math.sin(a) * 0.7, z - Math.cos(a) * 0.7) + 0.04, z - Math.cos(a) * 0.7, a)); if (r() < 0.22) g.push(...[0, 1].map((k) => at(lathe([[0.05, 0], [0.055, 0.2], [0.05, 0.24], [0.02, 0.26]], 8, k ? PAL.white : PAL.powder), x - Math.sin(a) * 0.45 + 0.5 * Math.cos(a) + k * 0.13, h(x, z), z - Math.cos(a) * 0.45 - 0.5 * Math.sin(a)))); } await ctx.breathe(); }
     const m = new Mesh(merge(g), mat); m.castShadow = m.receiveShadow = true; c.solid(m, { tag: 'wood' }); await ctx.breathe(); const a = Math.atan2(DOOR.x + 132, DOOR.z - 160); door = buildDoor(w, c.group, (o) => c.solid(o, { tag: 'wood' }), DOOR.x, h(DOOR.x, DOOR.z) - 0.02, DOOR.z, a + Math.PI); c.onFree(() => { door?.free(); door = null; });
   }, { ignoreHeight: true });
@@ -86,7 +86,7 @@ export async function build(w: World): Promise<Built> {
       float rk = 0., rn = 0.; vec2 rd = vec2(0.); ${CIRCLES.map(([x, z, R]) => `{ vec2 o = p - vec2(${x.toFixed(1)}, ${z.toFixed(1)}); float l = length(o); if (l < ${(R + 2.4).toFixed(1)}) { rk = smoothstep(${(R + 2.4).toFixed(1)}, ${(R + 1.7).toFixed(1)}, l) * smoothstep(.2, .9, l); rd = o / max(l, .01); rn = (l + .05 * sin(atan(o.y, o.x) * 7.)) * 5.984; } }`).join(' ')} k1 *= 1. - rk; k2 *= 1. - rk; rk *= 1. - smoothstep(70., 170., far);
       normal = normalize(normal - mat3(viewMatrix) * vec3(rd.x, 0., rd.y) * cos(rn) * .3 * rk); diffuseColor.rgb *= 1. + rk * (.07 * sin(rn) + .05);
       float s1 = cos(a) * (.65 + .35 * sin(a)), s2 = cos(b); normal = normalize(normal - mat3(viewMatrix) * vec3(D.x, 0., D.y) * (s1 * .2 * k1 + s2 * .075 * k2));
-      diffuseColor.rgb *= 1. + .055 * sin(a) * k1 + .04 * sin(b) * k2; float gr = fract(sin(dot(floor(p * 34.), vec2(12.99, 78.23))) * 43758.5); diffuseColor.rgb *= 1. + (gr - .5) * .075 * (1. - smoothstep(4., 15., far)); }
+      diffuseColor.rgb *= 1. + .055 * sin(a) * k1 + .04 * sin(b) * k2; float gr = fract(sin(dot(floor(p * 85.), vec2(12.99, 78.23))) * 43758.5); diffuseColor.rgb *= 1. + (gr - .5) * .075 * (1. - smoothstep(2.5, 9., far)); }
     #endif`); }; m.needsUpdate = true; };
 
   // Iron filings on the wind, always about the eye.
@@ -96,8 +96,9 @@ export async function build(w: World): Promise<Built> {
   return {
     update(dt, t, p) { if (!raked) rake(); dm.uniforms.uT.value = t; dust.visible = p.y > -30 && w.near.station < 0.97; door?.update(dt, t); },
     tour: [
-      { name: 'the wreck', at: on(-168, 118, 0.1), look: [-192, 8, 96], via: 'jump' },
-      { name: 'the field of doors', at: on(-126, 172, 0.1), look: [-108, 3, 200], path: [on(-150, 146, 0.1)] },
+      { name: 'the wreck', at: on(-166, 124, 0.1), look: [-190, 10, 98], via: 'jump' },
+      { name: 'aboard the wreck', at: [-191.2, 11.6, 99.8], look: [-181, 13.4, 92.5], path: [[-183.4, 8.8, 119.6], [-189, 12.6, 102.8]] },
+      { name: 'the field of doors', at: on(-126, 172, 0.1), look: [-108, 7, 200], path: [[-189, 12.6, 102.8], [-183.4, 8.8, 119.6], on(-150, 146, 0.1)] },
       { name: 'the stopped clock', at: on(56, -122, 0.1), look: [80, 2, -160], via: 'jump' },
     ],
   };
