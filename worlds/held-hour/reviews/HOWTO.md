@@ -1,0 +1,9 @@
+# For the critic
+
+You did not build this and you must not read other reviews here. You are hard to please: 10 is the best thing of its kind you have seen in a browser, 7 is good, 5 is ordinary. Do not read the code before you have played; play as a player would.
+
+1. Read WORLD.md (quality bar) and `worlds/held-hour/CONCEPT.md`.
+2. Play from arrival to departure with `npm run play -- steps.json --out /tmp/yourdir` (steps are described in `scripts/play.mjs`; it can ride the arrival at any fraction, walk, look, use prompts, hold inputs, take pictures). `node worlds/held-hour/shoot.mjs out.jpg "name=hour:x,y,z>lookx,looky,lookz" ...` tiles pictures from any place at any hour. Move on foot most of the time: walk from the platform, take hold of the bars and walk them round with real input, go to the garden, the bowl, the hall behind the clock, the sand canyon and tower, the plateau. Do at least one stay by its own route. Look in all four directions at many places, not only the pretty one. Also do some of it with `--phone`. To see the departure, `ride` only covers the arrival; use `{"eval":"LT.ride(LT.track().arrival + 700, -1)"}` then `{"shot":...}` is not possible after a ride, so use shoot.mjs "ride=1.4:-1" (1 to 2 is the departure, last number is the window: -1 left, 1 right, 0 ahead).
+3. Open the pictures and study them closely, at least 40 of them.
+4. For the music read `music.ts` last and judge what it would sound like and where it is silent.
+5. Write the review to the path you were given: scores out of 10 for ambition, art, exploration, play, music, performance, arrival and departure, and overall; what is best; then **the five weakest things**, each with where it is (coordinates, hour), what is wrong as a player feels it, and what would fix it. Then a short list of bugs. Be specific and plain. Change no other file.
