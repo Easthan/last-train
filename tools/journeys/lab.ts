@@ -2,6 +2,7 @@
 import { CustomToneMapping, ShaderChunk, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { PLACES } from 'the-places';
 import { Shape } from '../../src/journeys/kit/geo';
+import { dress } from '../../src/journeys/dress';
 import type { Space } from '../../src/journeys/kit/space';
 
 // The same curve as the game's final pass (src/core/post.ts), without its bloom.
@@ -30,6 +31,7 @@ const api = {
     const def = PLACES.find((p) => p.id === id); if (!def) throw new Error('no place ' + id);
     const t0 = performance.now(); let slice = performance.now(), worst = 0;
     sp = (await def.build({ seed, quality, breathe: async () => { worst = Math.max(worst, performance.now() - slice); await new Promise((r) => setTimeout(r)); slice = performance.now(); } }, { enter: (enter as never) ?? def.from[0], exit: (exit as never) ?? def.to[0] })) as Space;
+    dress(sp, { enter: (enter as never) ?? def.from[0], exit: (exit as never) ?? def.to[0] });
     worst = Math.max(worst, performance.now() - slice);
     train = new Group(); for (let i = 0; i < CARS; i++) train.add(new Mesh(cg, cm)); sp.scene.add(train);
     tt = 0;

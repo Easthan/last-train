@@ -94,7 +94,7 @@ const def: PassageDef = {
     // The crane, its hook still holding the next stone.
     { const s = new Shape(), e = tr.at(END - 30); s.box(1.2, 46, 1.2, { p: [0, 20, 0] }, '#5d3b2a').beam(new Vector3(0, 40, 0), new Vector3(0, 56, -52), 0.9, '#5d3b2a').beam(new Vector3(0, 43, 0), new Vector3(0, 30, 20), 0.8, '#5d3b2a').box(3, 3, 3, { p: [0, 28, 21] }, '#7b7168').beam(new Vector3(0, 56, -52), new Vector3(0, 6, -52), 0.16, '#22180f').box(5, 4, 7, { p: [0, 3, -52] }, stone); 
       sp.mesh(s.build(), mat, { p: e.p.clone().addScaledVector(e.right, 5.5).add(new Vector3(0, -3, 0)), q: e.quat }, END, 1600); }
-    puffs(sp, lamps, { add: true, s: END, near: 0.1, drift: 0 });
+    puffs(sp, lamps, { add: true, halo: true, s: END, near: 0.1, drift: 0 });
     await ctx.breathe();
 
     // The needle: a mile of leaning rock the train winds around, hollowed into windows by whoever came before.
@@ -113,7 +113,7 @@ const def: PassageDef = {
         steps.box(9, 1.1, 14, { p, r: [0, -a, 0.0] }, '#f0cf9d'); steps.box(0.5, 5, 0.5, { p: p.clone().add(new Vector3(Math.cos(a) * 4, 2.6, Math.sin(a) * 4)) }, '#6e4a30');
         if (i % 3 === 0) win.push({ p: p.clone().add(new Vector3(Math.cos(a) * 4, 5.6, Math.sin(a) * 4)), size: 3.4, a: 1, color: '#ffc36b' });
       }
-      sp.mesh(steps.build(), mat); puffs(sp, win, { add: true, near: 0.1, drift: 0 });
+      sp.mesh(steps.build(), mat); puffs(sp, win, { add: true, halo: true, near: 0.1, drift: 0 });
     }
     await ctx.breathe();
 

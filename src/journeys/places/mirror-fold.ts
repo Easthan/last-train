@@ -190,7 +190,7 @@ const def: PassageDef = {
       const gg = gs.build(), gm = sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uPale }, head: 'varying vec3 vP; uniform float uPale;', vertex: 'vP = position;', fragment: `float z = abs(fract((vP.z + ${(LEN / 2 - 0.2).toFixed(2)}) / ${((LEN - 0.4) / 7).toFixed(4)}) - 0.5) * 2.0; float d = length(vec2(z * 0.8, (vP.y - 2.45) * 0.9)); col = vec4(1.0, 0.5 + 0.2 * smoothstep(0.8, 0.0, d), 0.2, (0.28 + 0.6 * smoothstep(1.1, 0.0, d)) * (1.0 - uPale));` });
       const n = new Shape(); n.sphere(1.5, { p: [0, 2.4, -LEN / 2], s: [1, 0.95, 1.6] }, (p) => (p.y > 2.6 && p.y < 3.3 ? '#ffe9c0' : body), 16, 12).ball(0.42, { p: [0, 2.2, -LEN / 2 - 2.35] }, () => new Color(5, 4, 2.6), 2).torus(0.5, 0.09, { p: [0, 2.2, -LEN / 2 - 2.2] }, trim, 20);
       const ng = n.build();
-      const m = sky.matte({ side: DoubleSide, transparent: true }, { rim: 0.3, uniforms: { uPale }, head: 'uniform float uPale;', fragment: 'if (vColor.r > 1.3) gl_FragColor.rgb = vColor.rgb * 0.8; gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.97, 0.92), uPale); gl_FragColor.a = 1.0 - 0.8 * smoothstep(0.55, 1.0, uPale);' });
+      const m = sky.matte({ side: DoubleSide, transparent: true }, { rim: 0.3, uniforms: { uPale }, head: 'uniform float uPale;', fragment: 'if (vColor.r > 1.3) gl_FragColor.rgb = vColor.rgb * 0.8; gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.97, 0.92), uPale); gl_FragColor.a = 1.0 - smoothstep(0.45, 0.95, uPale);' });
       for (let i = 0; i < CARS; i++) { const c = new Group(); c.add(new Mesh(cg, m), new Mesh(gg, gm)); if (!i) c.add(new Mesh(ng, m)); twin.add(c); }
       // The passenger. Always at the window across from yours, wherever you walk; and waves first.
       const who = new Shape(), ink = '#2a1838';
@@ -205,21 +205,21 @@ const def: PassageDef = {
       const pose = (g: { position: Vector3; quaternion: Quaternion }, s: number, u: number, time: number) => {
         // s: metres along the line; u: progress, a little later for each carriage behind
         const f = tr.at(clamp(s, 0, L)); if (s > L) f.p.addScaledVector(f.fwd, s - L); if (s < 0) f.p.addScaledVector(f.fwd, s);
-        const own = smooth(0.27, 0.42, u) * (1 - smooth(0.6, 0.7, u)), up = smooth(0.585, 0.665, u), joined = smooth(0.905, 0.955, u);
+        const own = smooth(0.27, 0.42, u) * (1 - smooth(0.6, 0.7, u)), up = smooth(0.585, 0.665, u), joined = smooth(0.915, 0.965, u);
         const x = B * (lerp(own * 16, 7.6, up) * (1 - joined) + own * 5 * Math.sin(u * 60)), dive = Math.sin(Math.PI * clamp(up)) * -9 - own * 6 * (1 - up);
         const y = lerp(2 * PL, 0, up) + dive * (1 - up) + smooth(0.6, 0.68, u) * (1 - joined) * 0.12 * Math.sin(time * 1.7 + s * 0.02) + 5 * bump(0.625, 0.65, 0.665, 0.7, u);
         const a = Math.PI * (1 - smooth(0.1, 0.95, up)) * -B + own * 0.25 * Math.sin(time * 0.5 + s * 0.012);
         g.quaternion.copy(f.quat).multiply(roll.setFromAxisAngle(ax, a)); g.position.copy(f.p).addScaledVector(f.right, x).addScaledVector(f.up, y);
       };
       sp.onTick((_, t) => {
-        const slip = -70 * bump(0.27, 0.42, 0.55, 0.66, t.u); const lead = 40 * smooth(0.3, 0.5, t.u); twin.visible = t.u > 0.05 && t.u < 0.972;
+        const slip = -70 * bump(0.27, 0.42, 0.55, 0.66, t.u); const lead = 40 * smooth(0.3, 0.5, t.u); twin.visible = t.u > 0.05 && t.u < 0.931;
         for (let i = 0; i < CARS; i++) { const c = twin.children[i], s = t.s + slip - (i + 0.5) * 20 + lead; pose(c, s, t.u + 0.012 - i * 0.0055, t.time); if (s < 60) c.visible = false; else c.visible = true; }
         // the passenger stands in the car that is level with the eye
         const back = v.copy(t.eye).sub(t.pos).dot(tr.at(t.s).fwd), sMan = t.s + clamp(back, -100, 0), k = Math.round((sMan - t.s - lead) / -20 - 0.5), car = twin.children[clamp(k, 0, CARS - 1)];
         const inCar = clamp(-(sMan - (t.s - (k + 0.5) * 20 + lead)), -8.6, 8.6); off.set(A * 0.95, 2.02, clamp(inCar - 2.6, -8.6, 8.6)); man.position.copy(off).applyQuaternion(car.quaternion).add(car.position); man.quaternion.copy(car.quaternion);
         man.visible = t.u > 0.3; armM.rotation.x = -0.1 + 0.42 * Math.sin(t.time * 6.5) * smooth(0.64, 0.7, t.u); 
         if (ends.enter === 'space') uRise.value = smooth(0.01, 0.085, t.u);
-        uPale.value = smooth(0.885, 0.935, t.u);
+        uPale.value = smooth(0.89, 0.93, t.u);
         uTwin.value.copy(twin.children[clamp(Math.round((t.u - 0.62) * 180), 0, CARS - 1)].position); uSplash.value = bump(0.605, 0.62, 0.66, 0.73, t.u);
         fold[0] = smooth(0.41, 0.63, t.u); fold[1] = smooth(0.47, 0.74, t.u); fold[2] = smooth(0.76, 0.93, t.u); uWhere.value.z = t.pos.z; uSlip.value = smooth(0.25, 0.45, t.u); uLine.value = smooth(0.34, 0.46, t.u);
       });

@@ -2,7 +2,24 @@
 import type { PassageDef } from './kit/space';
 import type { JourneyPlan, Medium, SpaceCtx, WorldLike } from './types';
 import { CATALOG, Entry } from './catalog';
+import { dress } from './dress';
+import type { Space } from './kit/space';
 import { rng } from './kit/rand';
+
+async function open(def: PassageDef, ctx: SpaceCtx, enter: Medium, exit: Medium) {
+  const sp = await def.build(ctx, { enter, exit });
+  dress(sp as Space, { enter, exit });
+  return sp;
+}
+
+/** A ride through exactly these places, for testing. */
+export function planPlaces(ids: string[], leaves: Medium = 'land', enters: Medium = 'land'): JourneyPlan {
+  const list = ids.map((id) => { const p = CATALOG.find((e) => e.id === id); if (!p) throw new Error('places are: ' + CATALOG.map((e) => e.id).join(' ')); return p; });
+  const seams = [leaves, ...list.slice(1).map((p, i) => list[i].to.find((m) => p.from.includes(m)) ?? p.from[0]), enters];
+  if (!list[0].from.includes(leaves)) seams[0] = list[0].from[0];
+  if (!list[list.length - 1].to.includes(enters)) seams[list.length] = list[list.length - 1].to[0];
+  return { id: ids.join('+'), title: list[0].title, spaces: list.map((p, i) => ({ id: p.id, title: p.title, seconds: p.seconds, create: async (c: SpaceCtx) => open((await p.load()).default, c, seams[i], seams[i + 1]) })) };
+}
 
 const recent: string[] = [];
 
@@ -45,7 +62,7 @@ export function planJourney(from: WorldLike, to: WorldLike, seed: number, seen: 
     id: list.map((p) => p.id).join('+'), title: list[0].title,
     spaces: list.map((p, i) => ({
       id: p.id, title: p.title, seconds: p.seconds,
-      create: async (ctx: SpaceCtx) => { const def: PassageDef = (await p.load()).default; return def.build(ctx, { enter: seams[i], exit: seams[i + 1] }); },
+      create: async (ctx: SpaceCtx) => { const def: PassageDef = (await p.load()).default; return open(def, ctx, seams[i], seams[i + 1]); },
     })),
   };
 }

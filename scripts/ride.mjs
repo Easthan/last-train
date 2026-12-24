@@ -15,10 +15,7 @@ const g = await openGame({ phone, width, height, query: `quality=${phone ? 'low'
 const t0 = Date.now(), log = []; let n = 0;
 await page.evaluate(async ([from, to, view, places]) => {
   const LT = window.__LT, G = LT.game, T = G.travel, V = G.player.position.constructor; await LT.dock(from); await LT.step(0.5, null);
-  if (places) { const PLACES = [], ids = places.split(','); for (const i of ids) PLACES.push((await import(/* @vite-ignore */ `/src/journeys/places/${i}.ts`)).default); const M = ['land', 'sky', 'sea', 'deep', 'space', 'under', 'void'];
-    const defs = ids.map((i) => PLACES.find((p) => p.id === i)); if (defs.some((d) => !d)) throw new Error('places are: ' + PLACES.map((p) => p.id).join(' '));
-    const seam = []; for (let i = 0; i <= defs.length; i++) { const l = i ? defs[i - 1].to : M, r = i < defs.length ? defs[i].from : M; seam.push(l.find((m) => r.includes(m)) ?? r[0]); }
-    T.planner = { planJourney: () => ({ id: 'forced', title: '', spaces: defs.map((d, i) => ({ id: d.id, title: d.title, create: (c) => d.build(c, { enter: seam[i], exit: seam[i + 1] }) })) }) }; }
+  if (places) { const J = await import(/* @vite-ignore */ '/src/journeys/index.ts'), W = (i) => G.worlds.find((w) => w.id === i); const plan = J.planPlaces(places.split(','), W(from)?.departureMedium, W(to)?.arrivalMedium); T.planner = { planJourney: () => plan }; }
   const p = G.player, stand = { L: [-0.75, Math.PI / 2 - 0.45], R: [0.75, -Math.PI / 2 + 0.45], F: [0, 0], B: [0, Math.PI], X: [0, 0] }[view];
   const at = view === 'F' ? 3 : view === 'B' ? 102 : 10.5 + 21 + 3.4;
   window.__aim = () => { if (p.aboard) { p.position.set(stand[0], 0.02, at); p.velocity.set(0, 0, 0); } p.yaw = stand[1]; p.pitch = view === 'X' ? 0 : 0.04; };

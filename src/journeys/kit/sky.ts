@@ -73,6 +73,8 @@ export interface MatExtra {
   fragment?: string;
   /** Declarations for both. */
   head?: string;
+  /** Declarations for the fragment shader alone; may use the noise functions. */
+  headFrag?: string;
   uniforms?: Record<string, IUniform>;
   fogScale?: number;
   /** Fine painted texture so surfaces stay rich up close: strength (try 0.5), size in metres, and stretch along y (below 1 = horizontal bands, above 1 = vertical streaks). */
@@ -214,10 +216,10 @@ export class Sky {
         ${x.fragment ?? ''}
         ${x.fogScale === 0 ? '' : `gl_FragColor.rgb = kApplyFog(gl_FragColor.rgb, vKRay * ${(x.fogScale ?? 1).toFixed(3)}, vKCamY);`}`;
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vKRay; varying vec3 vKPos; varying vec3 vKW; varying float vKCamY; uniform float kU; uniform vec3 kRim; uniform float kRimAmt; ${SKY_GLSL} ${x.fragment || x.grain ? NOISE_GLSL : ''}\n${(x.head ?? '').replace(/attribute[^;]*;/g, '')}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vKRay; varying vec3 vKPos; varying vec3 vKW; varying float vKCamY; uniform float kU; uniform vec3 kRim; uniform float kRimAmt; ${SKY_GLSL} ${x.fragment || x.headFrag || x.grain ? NOISE_GLSL : ''}\n${(x.head ?? '').replace(/attribute[^;]*;/g, '')}\n${x.headFrag ?? ''}`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${F}`);
     };
-    const key = JSON.stringify([m.type, x.rim, x.rimColor, x.glowVertex, x.vertex, x.fragment, x.head, x.fogScale, x.grain, x.grainSize, x.grainY]);
+    const key = JSON.stringify([m.type, x.rim, x.rimColor, x.glowVertex, x.vertex, x.fragment, x.head, x.headFrag, x.fogScale, x.grain, x.grainSize, x.grainY]);
     m.customProgramCacheKey = () => key;
     this.mats.push(m);
     return m;
