@@ -92,7 +92,7 @@ const def: PassageDef = {
         { u: 0.52, sun: mix3(-0.1, 0.95, 0.24), sunLight: 3.4, sunColor: '#ffd9a8' },
         { u: 0.58, sun: mix3(0.72, 0.66, 0.12), sunLight: 3.0, sunColor: '#ffc080', hemi: 0.55, hemiSky: '#8a8ac4', hemiGround: '#6a5a78' }, night,
         { u: 0.84, sun: mix3(1, 0.02, 0.06) },
-        ...(toVoid ? [{ u: 0.9, sun: mix3(1, 0.0, 0.2), sunLight: 2.5, hemi: 1 }, { u: 0.935, top: '#d8cbbd', horizon: '#f5e6d0', bottom: '#cfc4c0', fog: 0.004, stars: 0, disc: 1, hemi: 1.6 } as SkyKey] : [{ u: 0.93, sunLight: 1, hemi: 0.4, hemiSky: '#8ea0d0', hemiGround: '#30344a', disc: 0 }]),
+        ...(toVoid ? [{ u: 0.872, sun: mix3(1, 0.01, 0.1), glow: '#ffe2bd', glowSize: 14, glowAmount: 0 }, { u: 0.905, sunLight: 3, hemi: 1, glowSize: 9, glowAmount: 3 }, { u: 0.932, top: '#cfc6bc', horizon: '#efe2d0', bottom: '#cfc4c0', glowSize: 7, glowAmount: 1.5, fog: 0.004, stars: 0, disc: 0, hemi: 1.6 } as SkyKey] : [{ u: 0.93, sunLight: 1, hemi: 0.4, hemiSky: '#8ea0d0', hemiGround: '#30344a', disc: 0 }]),
         { ...seam(ends.exit, 0.975), sun: mix3(1, 0.02, 0.06) }, { ...seam(ends.exit, 1), sun: mix3(1, 0.02, 0.06) },
       ],
       speed: [[0, 72], [0.12, 70], [0.27, 58], [0.45, 58], [0.51, 44], [0.58, 46], [0.64, 62], [0.85, 70], [1, 76]],
@@ -113,8 +113,8 @@ const def: PassageDef = {
         const e = U.uEye.value.copy(t.eye).sub(C).multiplyScalar(1 / GIANT);
         const a = Math.exp(7.2 * (1 - smooth(-0.03, 0.145, t.u))) - 1, z = Math.exp(7.2 * smooth(0.82, 0.985, t.u)) - 1; e.addScaledVector(inD, a * AWAY).addScaledVector(outD, z * AWAY).addScaledVector(up, -0.17 * smooth(0.62, 0.8, t.u)).addScaledVector(pd, -0.35 * smooth(0.64, 0.8, t.u));
         born.value = smooth(0.1, 0.2, t.u) * (1 - smooth(0.68, 0.8, t.u));
-        U.uNight.value = smooth(0.575, 0.655, t.u); U.uTint.value.x = 1 - 0.25 * U.uNight.value; U.uFlash.value = toVoid ? smooth(0.86, 0.94, t.u) : 0.9 * bump(0.88, 0.915, 0.93, 0.965, t.u);
-        U.uShow.value = smooth(0.005, 0.03, t.u) * (1 - smooth(0.955, 0.975, t.u)); o.visible = U.uShow.value > 0;
+        U.uNight.value = smooth(0.575, 0.655, t.u); U.uTint.value.x = 1 - 0.25 * U.uNight.value; U.uFlash.value = toVoid ? 0 : 0.9 * bump(0.88, 0.915, 0.93, 0.965, t.u);
+        U.uShow.value = smooth(0.005, 0.03, t.u) * (toVoid ? 1 - smooth(0.9, 0.918, t.u) : 1 - smooth(0.955, 0.975, t.u)); o.visible = U.uShow.value > 0;
       });
     }
 
@@ -132,7 +132,7 @@ const def: PassageDef = {
     const iceCol = (p: Vector3, n: Vector3) => col('#b8c8d6', '#fff4e6', noise3(p.x * 2, p.y * 2 + n.y, p.z * 2)).lerp(col('#4f93a8', '#c79c86', noise3(p.z * 3, p.x, 5)), 0.35 * noise3(p.y * 4, p.z * 4, p.x));
     const block = (k: number, det: number) => { const f = new Vector3(r.range(0.8, 1.35), r.range(0.55, 0.9), r.range(0.75, 1.1)), cuts = Array.from({ length: 9 }, () => ({ n: new Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), d: r.range(0.55, 0.86) }));
       const g = warp(new IcosahedronGeometry(1, det), (p) => { for (const c of cuts) { const x = p.dot(c.n); if (x > c.d) p.addScaledVector(c.n, c.d - x); } p.multiplyScalar(1 + 0.08 * fbm(p.x * 2 + k * 9, p.y * 2, p.z * 2, 3)); p.multiply(f); }); const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose(); return new Shape().add(flat, {}, iceCol).build(); };
-    const N = low ? 950 : 1450, mp = tr.at(S_M).p, bp = tr.at(S_B).p;
+    const N = low ? 950 : 1250, mp = tr.at(S_M).p, bp = tr.at(S_B).p;
     for (let k = 0; k < 4; k++) {
       const big = k === 0, list: (Pose & { at: number })[] = [], n = big ? N * 0.1 : N * 0.3;
       for (let i = 0; i < n * 1.5 && list.length < n; i++) {
@@ -174,7 +174,7 @@ const def: PassageDef = {
       for (const k of [-1, 1]) rough.add(warp(new RingGeometry(HOLLOW - 12, R0 + 2, 72, 5), (p) => { p.z = 3 * fbm(p.x * 0.05, p.y * 0.05, k, 3); }), { p: [k * (CUT + 1), 0, 0], r: [0, k * -Math.PI / 2, 0] }, (p) => col('#5a4a66', '#d8c4c8', smooth(HOLLOW, R0, Math.hypot(p.y, p.z)) * 0.8 + 0.3 * noise3(p.x, p.y * 0.1, p.z * 0.1)));
       const face = sky.matte({ side: DoubleSide }, { rim: 0, grain: 0.7, grainSize: 4, head: 'uniform vec3 uLamp;', uniforms: gu, fragment: glowF }); sp.mesh(rough.build(), face, { p: M, q: f.quat }, S_M, 900);
       const cry = new Shape().cyl(0.62, 0.95, 1.5, { p: [0, 0.4, 0] }, (p) => col('#1c0c30', '#c878c8', smooth(-0.3, 1.2, p.y)), 6).cone(0.62, 0.7, { p: [0, 1.5, 0] }, (p) => col('#c878c8', '#ffd6f4', smooth(1.15, 1.8, p.y)), 6).cyl(0.3, 0.45, 1, { p: [0.75, 0.2, 0.2], r: [0, 0, -0.5] }, (p) => col('#1c0c30', '#d88ad0', smooth(-0.3, 0.7, p.y)), 5).cone(0.3, 0.4, { p: [1.08, 0.8, 0.2], r: [0, 0, -0.5] }, '#ffc8f0', 5).build(), cl: Pose[] = [];
-      for (let i = 0; i < (low ? 300 : 560); i++) { const n = new Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(); if (Math.abs(n.x) < 0.24) continue; const z = r.range(5, 12) * (r() < 0.12 ? 2.2 : 1); cl.push({ p: n.clone().multiplyScalar(HOLLOW * 0.97).applyQuaternion(f.quat).add(M), q: new Quaternion().setFromUnitVectors(up, n.clone().negate().add(new Vector3(r.range(-0.4, 0.4), r.range(-0.4, 0.4), r.range(-0.4, 0.4))).normalize().applyQuaternion(f.quat)), s: [z * 0.6, z * 1.3, z * 0.6] }); }
+      for (let i = 0; i < (low ? 300 : 560); i++) { const n = new Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(); if (Math.abs(n.x) < 0.24) continue; const near = n.clone().multiplyScalar(HOLLOW).distanceTo(lamp) < 112, z = near ? r.range(3, 6) : r.range(5, 12) * (r() < 0.12 ? 2.2 : 1); cl.push({ p: n.clone().multiplyScalar(HOLLOW * 0.97).applyQuaternion(f.quat).add(M), q: new Quaternion().setFromUnitVectors(up, n.clone().negate().add(new Vector3(r.range(-0.4, 0.4), r.range(-0.4, 0.4), r.range(-0.4, 0.4))).normalize().applyQuaternion(f.quat)), s: [z * 0.6, z * 1.3, z * 0.6] }); }
       sp.scatter(cry, sky.matte({ flatShading: true }, { rim: 0.6, rimColor: '#ffb0e0', glowVertex: 0.05, head: 'uniform vec3 uL2;', uniforms: { uL2: { value: lamp.clone().applyQuaternion(f.quat).add(M) } }, fragment: 'gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.7, 0.4) * 1.6 * exp(-length(vKW - uL2) * 0.02);' }), cl.map((c) => ({ ...c, at: S_M })), { reach: 900 });
       await ctx.breathe();
       // galleries, stairs and lit rooms cut in the far wall
