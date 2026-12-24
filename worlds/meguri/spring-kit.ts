@@ -1,5 +1,5 @@
 /** Small helpers for the spring face: a bag that gathers everything still into a few meshes, and organic tubes and blossom curtains. */
-import { BufferAttribute, BufferGeometry, Color, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { drawTexture, fbm3, rng, type V3 } from '../../src/core';
 import { ground, outward, xz } from './layout';
 import type { Stage } from './years';
@@ -74,4 +74,11 @@ export class Petals {
   /** Fallen petals lying on the ground. */
   carpet(f: (x: number, z: number) => number, cx: number, cz: number, rad: number, count: number, size = 0.8, clear = 0) { const R = this.R, e = 0.4; for (let i = 0; i < count; i++) { const a = R() * 6.283, d = clear + (rad - clear) * Math.pow(R(), 0.8), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = f(x, z), sx = (f(x + e, z) - f(x - e, z)) / (2 * e), sz = (f(x, z + e) - f(x, z - e)) / (2 * e); if (Math.hypot(sx, sz) > 0.8) continue; const sp = R() * 6.283, u = v3(Math.cos(sp), sx * Math.cos(sp) + sz * Math.sin(sp), Math.sin(sp)), w = v3(-Math.sin(sp), -sx * Math.sin(sp) + sz * Math.cos(sp), Math.cos(sp)), s = size * (0.6 + 0.8 * R()); this.card(v3(x, y + 0.05 + R() * 0.03, z), u, w, s, s, v3(-sx, 1, -sz).normalize(), [1, 0.95, 0.97]); } }
   mesh(s: Stage, m: Matrix4 | null = null) { const g = new BufferGeometry(), F = (a: number[], k: number) => new BufferAttribute(new Float32Array(a), k); g.setAttribute('position', F(this.P, 3)); g.setAttribute('normal', F(this.N, 3)); g.setAttribute('uv', F(this.T, 2)); g.setAttribute('color', F(this.K, 3)); g.setAttribute('hub', F(this.H, 3)); g.setIndex(this.I); const o = new Mesh(g, s.mats.leaf.blossom); if (m) m.decompose(o.position, o.quaternion, o.scale); o.castShadow = o.receiveShadow = true; o.name = 'spring-blossom'; this.P = this.N = this.T = this.K = this.H = this.I = []; return o; }
+}
+
+/** Fold away the woodland trees that stand where something of ours stands this century, and put them back when the years turn. */
+export function clearWoods(s: Stage, inWay: (x: number, z: number) => boolean) {
+  const M = new Matrix4(), Z = new Matrix4().makeScale(0, 0, 0), p = new Vector3(), touched: { m: InstancedMesh; i: number; was: Matrix4 }[] = []; s.ctx.scene.traverse((o) => { const m = o as InstancedMesh; if (!m.isInstancedMesh || m.name !== 'woods') return; m.updateWorldMatrix(true, false); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[15] !== 1 || M.elements[5] === 0) continue; p.setFromMatrixPosition(M); if (Math.abs(p.x + 330) > 360 || !inWay(p.x, p.z)) continue; touched.push({ m, i, was: M.clone() }); m.setMatrixAt(i, Z); m.instanceMatrix.needsUpdate = true; } });
+  const off = [...s.ctx.physics.colliders].filter((c) => c.enabled && c.tag === 'wood' && Math.hypot(c.box.max.x - c.box.min.x, c.box.max.z - c.box.min.z) < 3 && c.box.max.y - c.box.min.y < 9 && c.box.max.y - c.box.min.y > 2 && inWay((c.box.min.x + c.box.max.x) / 2, (c.box.min.z + c.box.max.z) / 2)); for (const c of off) c.enabled = false;
+  s.onFree(() => { for (const { m, i, was } of touched) { m.setMatrixAt(i, was); m.instanceMatrix.needsUpdate = true; } for (const c of off) c.enabled = true; });
 }
