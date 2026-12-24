@@ -11,7 +11,7 @@ void BRONZE;
 
 /** A bell with its headstock. Mouth centre at the origin, crown up. */
 export function bellGeometry(r: number, seed = 1) {
-  const pts = [[0.02, 1.62], [0.3, 1.6], [0.44, 1.5], [0.52, 1.36], [0.55, 1.1], [0.6, 0.8], [0.68, 0.5], [0.8, 0.24], [0.94, 0.08], [1, 0], [0.96, -0.02], [0.9, 0.06], [0.76, 0.24], [0.64, 0.5], [0.55, 0.8], [0.49, 1.1], [0.46, 1.34], [0.36, 1.46], [0.02, 1.5]].map(([x, y]) => new Vector2(x * r, y * r));
+  const pts = [[0.02, 1.62], [0.3, 1.6], [0.44, 1.5], [0.52, 1.36], [0.55, 1.1], [0.6, 0.8], [0.68, 0.5], [0.8, 0.24], [0.94, 0.08], [1, 0], [0.96, -0.02], [0.9, 0.06], [0.76, 0.24], [0.64, 0.5], [0.55, 0.8], [0.49, 1.1], [0.46, 1.34], [0.36, 1.46], [0.02, 1.5]].reverse().map(([x, y]) => new Vector2(x * r, y * r));
   const body = paint(new LatheGeometry(pts, 40), (p, _n, c) => { const v = fbm3(p.x * 2.2 / r, p.y * 2.2 / r, p.z * 2.2 / r, 4, seed); c.set('#8a5a2a').lerp(new (c.constructor as never as { new(s: string): never })('#3f8f7c'), smooth(-0.15, 0.35, v) * 0.75); });
   const parts = [body]; for (const [y, k, t] of [[0.12, 0.93, 0.02], [0.3, 0.78, 0.014], [1.24, 0.545, 0.016], [1.32, 0.535, 0.012]]) parts.push(paint(at(new TorusGeometry(k * r, t * r, 6, 40), 0, y * r, 0, 0, 1, Math.PI / 2), '#c08a3e'));
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; parts.push(paint(at(new SphereGeometry(0.035 * r, 6, 5), Math.sin(a) * 0.63 * r, 0.72 * r, Math.cos(a) * 0.63 * r), '#d9a552')); }
@@ -26,7 +26,7 @@ export function buildBells(ctx: WorldContext, M: Mats) {
   for (const site of BELLS) {
     const g = new Group(); g.position.set(...site.at); const swing = new Group(); g.add(swing); let awake = !!ctx.save.get('bell:' + site.id, false); if (site.id === 'vesper') awake = false;
     if (site.id !== 'vesper') {
-      const r = site.size, m = new Mesh(bellGeometry(r, site.midi), M.bronze); m.castShadow = true; const pivot = r * 1.62; m.position.y = -pivot; swing.position.y = pivot; const stock = new Mesh(merge([paint(at(new BoxGeometry(r * 2.1, r * 0.34, r * 0.42), 0, r * 0.14, 0), '#6b3f2a'), paint(at(new CylinderGeometry(r * 0.1, r * 0.1, r * 2.7, 8), 0, r * 0.1, 0, 0, 1, 0, Math.PI / 2), '#3b3a3c'), paint(at(new CylinderGeometry(r * 0.05, r * 0.06, r * 1.35, 6), 0, -r * 0.75, 0), '#2e2d30'), paint(at(new SphereGeometry(r * 0.17, 10, 8), 0, -r * 1.45, 0), '#4a4346')]), M.bronze); swing.add(m, stock); ctx.solid(g, { tag: 'metal' });
+      const r = site.size, m = new Mesh(bellGeometry(r, site.midi), M.bronze); m.castShadow = true; const pivot = r * 1.62; m.position.y = -pivot; swing.position.y = pivot; const stock = new Mesh(merge([paint(at(new BoxGeometry(r * 2.1, r * 0.34, r * 0.42), 0, r * 0.14, 0), '#6b3f2a'), paint(at(new CylinderGeometry(r * 0.1, r * 0.1, r * 2.7, 8), 0, r * 0.1, 0, 0, 1, 0, Math.PI / 2), '#3b3a3c'), paint(at(new CylinderGeometry(r * 0.05, r * 0.06, r * 1.35, 6), 0, -r * 0.75, 0), '#2e2d30'), paint(at(new SphereGeometry(r * 0.17, 10, 8), 0, -r * 1.45, 0), '#4a4346')]), M.bronze); stock.rotation.y = Math.PI / 2; swing.add(m, stock); ctx.solid(g, { tag: 'metal' });
     }
     ctx.add(g); list.push({ site, awake, r: awake ? site.dome.r : 0, since: 99, group: g, swing });
   }
@@ -37,17 +37,19 @@ export function buildBells(ctx: WorldContext, M: Mats) {
   const ring = (b: Bell, quiet = false) => { b.since = 0; b.awake = true; if (b.site.id !== 'vesper') ctx.save.set('bell:' + b.site.id, true); if (!quiet) { toll(midi(b.site.midi), 0.34, b.site.id === 'vesper' ? 14 : 8); ctx.audio.hit({ filter: 'lowpass', cutoff: 300, dur: 2.6, gain: 0.35, attack: 0.3 }); } on.rung.forEach((f) => f(b)); };
   const still = (b: Bell) => { b.awake = false; b.since = 99; if (b.site.id !== 'vesper') ctx.save.set('bell:' + b.site.id, false); ctx.audio.hit({ filter: 'lowpass', cutoff: 420, dur: 3, gain: 0.3, attack: 0.8 }); on.stilled.forEach((f) => f(b)); };
   for (const b of list) if (b.site.id !== 'vesper') ctx.interact({ at: [b.site.at[0], b.site.at[1] + 0.5, b.site.at[2]], radius: b.site.size + 3.2, label: () => (b.awake ? `Still ${b.site.name}` : `Ring ${b.site.name}`), use: () => (b.awake ? still(b) : ring(b)) });
-  const P = ctx.player, f = new Vector3(), spot = new Vector3(), aim = () => { P.forward(f); return spot.copy(P.position).setY(P.position.y + 1.62).addScaledVector(f, 0.35).add(new Vector3(-f.z, 0, f.x).multiplyScalar(0.55)); };
-  ctx.interact({ at: new Vector3(), label: 'Ring the handbell', radius: 3, use() { hand.left = 13; toll(midi(86), 0.16, 3); ctx.audio.hit({ filter: 'lowpass', cutoff: 500, dur: 0.8, gain: 0.25 }); on.hand.forEach((x) => x()); }, enabled: () => hand.have && hand.left < 9 && !P.aboard && !inAirNoHand() }).at = aim;
+  const P = ctx.player;
+  ctx.action({ label: 'Ring the handbell', use() { if (hand.left > 0) { hand.left = 0; return; } hand.left = 13; toll(midi(86), 0.16, 3); ctx.audio.hit({ filter: 'lowpass', cutoff: 500, dur: 0.8, gain: 0.25 }); on.hand.forEach((x) => x()); }, enabled: () => hand.have && !P.aboard && (hand.left > 0 || !inAirNoHand()) });
   const inAirNoHand = () => { const w = D[7].w; D[7].w = 0; const r = inAir(P.position); D[7].w = w; return r; };
+  let glowT = 0;
   return {
     list, get, ring, still, hand, on, toll, awakeN,
     update(dt: number) {
+      glowT = damp(glowT, get('vesper').awake ? 1 : awakeN() / 5 * 0.8, 0.8, dt); seaU.vtSea.value.z = glowT;
       list.forEach((b, i) => {
         b.since += dt; const R = b.site.dome.r, want = b.awake ? R : 0, big = b.site.id === 'vesper';
         // Air bursts out, then settles; water comes back slowly and then all at once.
         if (b.awake) b.r = big ? Math.min(want, b.r + (8 + b.r * 0.32) * dt) : damp(b.r, want, 0.75, dt); else b.r = Math.max(0, b.r - (big ? 20 + (R - b.r) * 0.3 : 4 + (R - b.r) * 0.6) * dt);
-        const s = slot(b.site.id); D[s].set(...b.site.dome.at, b.r < 0.3 ? 0 : b.r); const lk = b.r / R; if (big) L[s].set(205, 60, -90, lk * 0.35); else L[s].set(b.site.at[0], b.site.at[1] + 1.5, b.site.at[2], lk * (1.1 + 0.5 * Math.exp(-b.since)));
+        const s = slot(b.site.id); D[s].set(...b.site.dome.at, b.r < 0.3 ? 0 : b.r); const lk = b.r / R; if (big) L[s].set(120, 40, -60, lk * 0.16); else L[s].set(b.site.at[0], b.site.at[1] + 1.5, b.site.at[2], lk * (1.1 + 0.5 * Math.exp(-b.since)));
         zones[i].radius = Math.max(0.1, b.r + 0.5); zones[i].strength = b.r > 1 ? 1 : 0; b.swing.rotation.z = Math.sin(b.since * 3.4) * 0.75 * Math.exp(-b.since * 0.22) * (b.since < 30 ? 1 : 0) + (b.awake ? Math.sin(ctx.time * 1.4 + i) * 0.04 : 0);
       });
       if (hand.left > 0) { hand.left -= dt; if (P.aboard) hand.left = 0; } hand.r = damp(hand.r, hand.left > 0 ? 7.5 : 0, hand.left > 0 ? 5 : 4, dt); if (hand.r > 0.3) { hand.at.copy(P.position).y += 1.4; D[7].set(hand.at.x, hand.at.y, hand.at.z, hand.r); L[7].set(hand.at.x + 0.3, hand.at.y + 0.6, hand.at.z, 0.7 * hand.r / 7.5); handZone.at.copy(hand.at); handZone.radius = hand.r + 2; handZone.feather = 1; } else { D[7].set(0, -9999, 0, 0); L[7].w = 0; handZone.radius = 0.1; handZone.at.y = -9999; }

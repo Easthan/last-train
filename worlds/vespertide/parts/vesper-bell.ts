@@ -16,7 +16,7 @@ const crackX = (y: number) => Math.sin(y * 1.9) * 0.55 + Math.sin(y * 0.83 + 1) 
 
 export function bellMaterial(k: Kit) {
   return k.ctx.stream.share(wet(new MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.44 }), { fragment: `
-    vec2 ax = vtP.xz - vec2(220., 0.); float vh = vtP.y + 88., an = atan(ax.x, ax.y), rr = length(ax); vec3 wq = normalize(transpose(mat3(viewMatrix)) * normal); float isIn = step(dot(wq.xz, ax), 0.) * step(rr, 26.) * step(vh, 58.);
+    vec2 ax = vtP.xz - vec2(220., 0.); float vh = vtP.y + 42., an = atan(ax.x, ax.y), rr = length(ax); vec3 wq = normalize(transpose(mat3(viewMatrix)) * normal); float isIn = step(dot(wq.xz, ax), 0.) * step(rr, 26.) * step(vh, 58.);
     float g = sin(vtP.x * 1.9 + sin(vtP.y * 1.3 + vtP.z * 2.3) * 1.7) * sin(vtP.z * 2.1 + sin(vtP.y * 1.1 - vtP.x) * 1.9) + .5 * sin(vtP.y * 7.3 + sin(vtP.x * 5.1) + sin(vtP.z * 4.7) * 2.);
     float run = pow(.5 + .5 * sin(an * 71. + sin(an * 23.) * 3. + sin(vtP.y * .35) * .7), 5.) * smoothstep(-1., .4, sin(an * 9. + vh * .07));
     gl_FragColor.rgb *= .92 + .13 * g; float lum = dot(diffuseColor.rgb, vec3(.35, .5, .15)); vec3 alb = mix(vec3(lum) * vec3(.94, 1.02, 1.0), diffuseColor.rgb, .25 + .75 * vVtDry); float grey = dot(gl_FragColor.rgb, vec3(.35, .5, .15)); gl_FragColor.rgb = mix(vec3(grey) * vec3(1.1, 1.02, .96), gl_FragColor.rgb, .42 + .58 * vVtDry); 
@@ -25,7 +25,7 @@ export function bellMaterial(k: Kit) {
     float near = step(rr, 40.) * (1. - vVtDry); float wv = .75 + .25 * sin(an * 5. + vtTime * .6) * sin(vh * .3 - vtTime * .45);
     gl_FragColor.rgb += (alb + .03) * vec3(.2, 1.0, .9) * near * wv * (1.5 * exp(-max(vh, 0.) * .16) + .22 * exp(-abs(vh - 33.) * .5) + isIn * .16);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.5, .6, .13) * (.9 + .25 * sin(vtTime * .8 + vh * .5)), .85 * smoothstep(.55, .62, lum) * step(rr, 30.) * step(vh, 23.) * (1. - isIn));
-    gl_FragColor.rgb += (diffuseColor.rgb + .04) * vec3(1.0, .6, .3) * isIn * vVtDry * (.85 + .15 * sin(vh * 7.)) * (.4 + .5 * pow(.5 + .5 * sin(an * 9. + 1.), 2.)) * (.7 + .3 * sin(vh * .75 + an)); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(1.25));` }));
+    gl_FragColor.rgb += (diffuseColor.rgb + .04) * vec3(1.0, .6, .3) * isIn * vVtDry * (.85 + .15 * sin(vh * 7.)) * (.4 + .5 * pow(.5 + .5 * sin(an * 9. + 1.), 2.)) * (.7 + .3 * sin(vh * .75 + an)); float far = smoothstep(50., 170., length(vLtRel)) * step(rr, 40.) * (1. - vVtDry); float rimv = pow(1. - abs(dot(normalize(vLtRel), wq)), 2.2); gl_FragColor.rgb += far * (vec3(.16, .52, .46) * (.35 + 1.5 * rimv) + alb * vec3(.35, .8, .7) * .5); gl_FragColor.rgb += vec3(1.7, .78, .2) * smoothstep(.5, .6, lum) * (1. - isIn) * step(rr, 40.) * vtSea.z * (1.0 + .25 * sin(vtTime * 1.1 + vh * .3 + an * 3.)); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(1.7));` }));
 }
 const GOLD = '#dc9c46';
 const field = mix('#7c5a3a', '#4b7f6f', 0.14, 0.85, 13), bronze = mix('#c08442', '#6fae94', 0.16, 0.7, 11), deep = mix('#6d4526', '#2f7769', 0.2, 0.9, 4), gold = mix(GOLD, '#a8743a', 0.5, 0.6, 5);

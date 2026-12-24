@@ -9,7 +9,7 @@ export const FLOOR = -190;
 export const LEDGE = { x0: -34, x1: 44, y: -0.9 }, T1 = { x0: 48, x1: 86, y: -22 }, T2 = { x0: 90, x1: 130, y: -50 }, T3 = { x0: 134, x1: 168, y: -80 };
 export const CITY = { z0: -215, z1: 215 };
 /** Vesper, the sixth bell, hangs here. y is the mouth. */
-export const VESPER = { x: 220, z: 0, mouth: -88, crown: -26, r: 27 };
+export const VESPER = { x: 220, z: 0, mouth: -42, crown: 20, r: 27 };
 /** The Listener sits against the north end, facing +Z (south). */
 export const LISTENER = { x: 215, z: -455, base: FLOOR, height: 205, face: new Vector3(215, -28, -428) };
 
@@ -21,7 +21,7 @@ export const BELLS: BellSite[] = [
   { id: 'crucible', name: 'Crucible', at: [110, -40, -128], size: 2.6, dome: { at: [112, -46, -128], r: 58 }, midi: 69 },
   { id: 'cinder', name: 'Cinder', at: [214, -180, 214], size: 2.4, dome: { at: [214, -186, 214], r: 60 }, midi: 67 },
   { id: 'palm', name: 'Palm', at: [176, -99, -366], size: 2.8, dome: { at: [176, -100, -366], r: 54 }, midi: 74 },
-  { id: 'vesper', name: 'Vesper', at: [VESPER.x, VESPER.mouth, VESPER.z], size: VESPER.r, dome: { at: [205, -70, -90], r: 352 }, midi: 38 },
+  { id: 'vesper', name: 'Vesper', at: [VESPER.x, VESPER.mouth, VESPER.z], size: VESPER.r, dome: { at: [205, -72, -96], r: 376 }, midi: 38 },
 ];
 /** The air round Lanternhead station never closes. */
 export const STATION_DOME = { at: [12, 2, -50] as V3, r: 78 };
@@ -30,8 +30,8 @@ const T = (p: V3, o: Partial<RailNode> = {}): RailNode => ({ p, ...o });
 export const track = {
   platform: 'left' as const,
   arrival: [
-    T([215, 352, 800], { speed: 30, rail: 'water' }), T([215, 352, 730]), T([215, 346, 660], { speed: 36, rail: 'light' }), T([215, 300, 585], { speed: 44 }), T([214, 160, 440], { speed: 52 }), T([214, 10, 290], { speed: 52 }), T([216, -92, 150], { speed: 44 }),
-    T([220, -122, 20], { speed: 40 }), T([228, -96, -130], { speed: 40, roll: 0.05 }), T([232, -58, -260], { speed: 34, roll: -0.2 }), T([204, -38, -345], { speed: 30, roll: -0.35 }), T([134, -24, -374], { speed: 30, roll: -0.35 }), T([60, -11, -330], { speed: 30, roll: -0.25 }), T([12, -2, -250], { speed: 28, roll: -0.08 }),
+    T([215, 352, 800], { speed: 30, rail: 'water' }), T([215, 352, 730]), T([215, 346, 660], { speed: 36, rail: 'light' }), T([215, 300, 585], { speed: 44 }), T([214, 160, 440], { speed: 52 }), T([214, 10, 290], { speed: 52 }), T([216, -66, 150], { speed: 44 }),
+    T([220, -82, 20], { speed: 40 }), T([228, -76, -130], { speed: 40, roll: 0.05 }), T([232, -58, -260], { speed: 34, roll: -0.2 }), T([204, -38, -345], { speed: 30, roll: -0.35 }), T([134, -24, -374], { speed: 30, roll: -0.35 }), T([60, -11, -330], { speed: 30, roll: -0.25 }), T([12, -2, -250], { speed: 28, roll: -0.08 }),
     T([0, 0, -190], { speed: 24, rail: 'rails' }), T([0, 0, -160]), T([0, 0, -131], { speed: 16 }), T([0, 0, -60]), T([0, 0, 0], { speed: 7 }),
   ],
   departure: [

@@ -27,6 +27,8 @@ uniform vec4 vtDome[${SLOTS}]; uniform vec4 vtLamp[${SLOTS}]; uniform vec4 vtSea
 float vtShell(vec3 p){ float m = 1e5; for (int i = 0; i < ${SLOTS}; i++) if (vtDome[i].w > 0.2) m = min(m, distance(p, vtDome[i].xyz) - vtDome[i].w); return m; }
 float vtDry(vec3 p){ return max(1.0 - smoothstep(-0.25, 0.25, vtShell(p)), step(vtSea.w, p.y)); }
 float vtCaustic(vec2 p){ float t = vtTime * 0.7; p *= 1.6; vec2 q = p + 0.75 * vec2(sin(p.y * 1.15 + t), cos(p.x * 1.05 - t * 0.8)); q += 0.4 * vec2(sin(q.y * 2.3 - t * 1.2 + 1.7), cos(q.x * 2.1 + t)); float a = abs(sin(q.x) + sin(q.y * 1.13)), b = abs(sin(q.x * 0.71 + q.y * 0.83 + t * 0.4) + cos(q.y * 0.67 - q.x * 0.52)); return clamp(pow(max(1.0 - a * 0.8, 0.0), 3.0) + 0.7 * pow(max(1.0 - b * 0.8, 0.0), 4.0), 0.0, 1.5); }
+float vtH(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vtN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(vtH(i), vtH(i + vec3(1,0,0)), f.x), mix(vtH(i + vec3(0,1,0)), vtH(i + vec3(1,1,0)), f.x), f.y), mix(mix(vtH(i + vec3(0,0,1)), vtH(i + vec3(1,0,1)), f.x), mix(vtH(i + vec3(0,1,1)), vtH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 /** Metres of water between the eye and a point d metres along dir. */
 float vtWaterLen(vec3 eye, vec3 dir, float d){
   float a = 0.0, b = d; float over = eye.y - vtSea.w;
@@ -45,12 +47,12 @@ const FOG = /* glsl */ `
   #ifdef VT_LIT
     vec3 wn = normalize(transpose(mat3(viewMatrix)) * normal);
     float shallow = smoothstep(-170.0, 150.0, W.y);
-    float ca = vtSea.y * vtCaustic(W.xz * 0.16 + W.y * 0.03) * (0.25 + 0.75 * max(wn.y, 0.0)) * (0.12 + shallow);
-    vec3 wetC = gl_FragColor.rgb * vec3(0.5, 0.92, 1.0) * (1.0 + 1.7 * ca) + diffuseColor.rgb * vec3(0.05, 0.16, 0.2) * ca;
+    float ca = vtSea.y * vtCaustic(W.xz * 0.13 + W.y * 0.03) * (0.35 + 0.95 * smoothstep(0.3, 0.75, vtN(vec3(W.xz * 0.018, vtTime * 0.05)))) * exp(-d * 0.004) * (0.25 + 0.75 * max(wn.y, 0.0)) * (0.12 + shallow);
+    vec3 wetC = gl_FragColor.rgb * vec3(0.5, 0.92, 1.0) * (0.88 + 1.15 * ca) + diffuseColor.rgb * vec3(0.04, 0.12, 0.14) * ca;
     vec3 dryC = gl_FragColor.rgb;
     for (int i = 0; i < ${SLOTS}; i++) { vec4 L = vtLamp[i]; if (L.w < 0.01) continue; vec3 l = L.xyz - W; float r2 = dot(l, l), R = max(vtDome[i].w, 4.0); float at = L.w / (1.0 + r2 / (R * R * 0.07)) * smoothstep(R * 1.6, R * 0.6, sqrt(r2)); dryC += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * at * (0.35 + 0.65 * max(dot(wn, l) / sqrt(max(r2, 1e-3)), 0.0)); }
     gl_FragColor.rgb = mix(wetC, dryC, dry);
-    gl_FragColor.rgb += vec3(0.55, 0.95, 0.9) * exp(-abs(shell) * 2.2) * 0.9 * (0.5 + 0.5 * sin(shell * 9.0 + vtTime * 3.0 + W.x + W.z)) * step(W.y, vtSea.w);
+    gl_FragColor.rgb += vec3(0.55, 0.95, 0.9) * exp(-abs(shell) * 3.0) * 0.55 * (0.6 + 0.4 * sin(dot(W, vec3(1.3, 0.9, 1.1)) + vtTime * 3.0)) * step(W.y, vtSea.w);
   #endif
   float len = vtWaterLen(cameraPosition, dir, d);
   #ifdef VT_LIGHT
@@ -95,7 +97,7 @@ export function wet<M extends Material>(m: M, o: WetOpts = {}): M {
       vec3 vtBase = vtM[3].xyz; vec3 vtW = (vtM * vec4(transformed, 1.0)).xyz; float vtD = vtDry(vtW); vVtDry = vtD;
       { ${o.vertex ?? ''} } vtP = (vtM * vec4(transformed, 1.0)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SEA_GLSL}\nvarying float vVtDry; varying vec3 vtP;`)
-      .replace('#include <fog_fragment>', `${o.dryOnly ? 'gl_FragColor.rgb *= mix(0.05, 0.86 + 0.14 * sin(vtTime * 9.0 + vtP.x * 3.0 + sin(vtTime * 5.3 + vtP.z)), vVtDry);' : ''} { ${o.fragment ?? ''} } ${FOG}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.1));`).replace('#include <fog_fragment>', `${o.dryOnly ? 'gl_FragColor.rgb *= mix(0.05, 0.86 + 0.14 * sin(vtTime * 9.0 + vtP.x * 3.0 + sin(vtTime * 5.3 + vtP.z)), vVtDry);' : ''} { ${o.fragment ?? ''} } ${FOG}`);
   };
   const key = `vt|${o.vertex ?? ''}|${o.fragment ?? ''}|${!!o.dryOnly}`; m.customProgramCacheKey = () => key; return m;
 }
@@ -125,7 +127,7 @@ export type Mats = ReturnType<typeof seaMaterials>;
 
 /** The skin of the sea round each sphere of air: silver from outside, a standing wall of water from inside. */
 export function buildShells(ctx: WorldContext): Mesh {
-  const src = new IcosahedronGeometry(1, ctx.quality === 'high' ? 22 : 14), g = new InstancedBufferGeometry(); g.setAttribute('position', src.getAttribute('position')); g.index = src.index; const ids = new Float32Array(SLOTS); for (let i = 0; i < SLOTS; i++) ids[i] = i; g.setAttribute('slot', new InstancedBufferAttribute(ids, 1)); g.instanceCount = SLOTS;
+  const src = new IcosahedronGeometry(1, ctx.quality === 'high' ? 15 : 8), g = new InstancedBufferGeometry(); g.setAttribute('position', src.getAttribute('position')); g.index = src.index; const ids = new Float32Array(SLOTS); for (let i = 0; i < SLOTS; i++) ids[i] = i; g.setAttribute('slot', new InstancedBufferAttribute(ids, 1)); g.instanceCount = SLOTS;
   const m = new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide, uniforms: { ...styleUniforms, ...seaU },
     vertexShader: `${SEA_GLSL} attribute float slot; varying vec3 vN; varying vec3 vW; varying float vSlot; varying float vR; void main(){ vec4 D = vtDome[int(slot + 0.5)]; vec3 n = normalize(position); vN = n; vSlot = slot; vR = D.w; float r = D.w + (D.w > 0.2 ? sin(n.x * 9. + vtTime * 1.3) * sin(n.z * 8. - vtTime) * min(0.25, D.w * 0.012) : 0.); vW = D.xyz + n * r; gl_Position = D.w > 0.2 ? projectionMatrix * viewMatrix * vec4(vW, 1.) : vec4(2., 2., 2., 1.); }`,
@@ -138,7 +140,7 @@ export function buildShells(ctx: WorldContext): Mesh {
       float s = clamp(vR / 60., 0.12, 3.); vec2 q = vec2(atan(n.z, n.x) * max(length(n.xz), .15) * vR, vW.y); float w = n2(q * .22 / sqrt(s) + vec2(0., vtTime * .7)) * .6 + n2(q * vec2(.9, .3) / sqrt(s) + vec2(vtTime * .15, vtTime * 1.9)) * .4;
       vec3 nr = normalize(nf + (vec3(n2(q * .5 + 7.), w, n2(q * .5 - 3.)) - .5) * .5); float fr = pow(1. - abs(dot(dir, nr)), 2.6);
       float ca = vtCaustic(q * .13 / sqrt(s)); vec3 sky = ltSkyColor(reflect(dir, nr)); vec3 c; float a;
-      if (inside) { c = ltSkyColor(dir) * (.55 + .5 * w) + vec3(.35, .8, .8) * ca * .3 * (.4 + .6 * smoothstep(-150., 120., vW.y)); a = .2 + .42 * fr + .3 * ca + .16 * smoothstep(.62, .9, w); }
+      if (inside) { float fall = n2(q * vec2(.55, .05) + vec2(vtTime * .05, vtTime * .55)) * n2(q * vec2(1.7, .12) + vec2(0., vtTime * 1.1)); float patchy = smoothstep(.35, .8, n2(q * .035 + vtTime * .04)); ca *= patchy; c = ltSkyColor(dir) * (.5 + .4 * w) + vec3(.35, .8, .8) * (ca * .3 + fall * .55) * (.35 + .65 * smoothstep(-150., 120., vW.y)); a = .14 + .4 * fr + .24 * ca + .3 * smoothstep(.2, .55, fall); }
       else { c = sky * (1.25 + .8 * w) + vec3(.7, 1., .95) * pow(fr, 1.6) * .55 + vec3(1., .62, .28) * .16 * (1. - fr); a = .16 + .74 * fr + .14 * smoothstep(.6, .85, w); }
       float len = vtWaterLen(cameraPosition, dir, d); float f = 1. - exp(-len * vtSea.x * .9); c = mix(c, ltSkyColor(dir), f); a *= smoothstep(.15, 2., d); if (vR > 200.) a *= .85;
       gl_FragColor = vec4(c, clamp(a, 0., .95)); }`,
@@ -167,7 +169,7 @@ export function buildSurface(ctx: WorldContext) {
     fragmentShader: `${SKY_GLSL}\n${SEA_GLSL} varying vec3 vW; varying vec3 vN2; varying float vH; float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
     void main(){ vec3 rel = vW - cameraPosition; float d = length(rel); vec3 dir = rel / d; float near = 1. - smoothstep(60., 700., d); vec2 r = vec2(n2(vW.xz * .55 + vtTime * .7) - n2(vW.xz * .55 + vec2(1.3, 0.) + vtTime * .7), n2(vW.xz * .5 - vtTime * .6) - n2(vW.xz * .5 + vec2(0., 1.3) - vtTime * .6)); vec3 n = normalize(vN2 + vec3(r.x, 0., r.y) * .55 * near); vec3 c;
       if (cameraPosition.y > vtSea.w - 1. && dot(dir, n) < 0.) { vec3 rf = reflect(dir, n); rf.y = abs(rf.y); float fr = .04 + .96 * pow(1. - max(dot(-dir, n), 0.), 5.); vec3 deep = vec3(.012, .06, .085) + vec3(.02, .16, .15) * smoothstep(-2., 4., vH); float gl = pow(max(dot(rf, ltSunDir), 0.), 160.); c = mix(deep, ltSkyColor(rf), fr) + ltSunColor * gl * 2.2; float foam = smoothstep(.62, .8, n2(vW.xz * .35 + vtTime * .15) * .6 + n2(vW.xz * 1.3) * .4) * smoothstep(1.6, 4.2, vH); c = mix(c, vec3(.75, .8, .78), foam * .7); float f = 1. - exp(-ltFog.x * d); c = mix(c, ltSkyColor(normalize(vec3(dir.x, max(dir.y, 0.01), dir.z))), f); }
-      else { float up = max(dir.y, 0.); float win = smoothstep(.52, .74, up + (r.x + r.y) * .5); float ca = vtCaustic(vW.xz * .05); c = mix(ltSkyColor(dir) * .8, vec3(1.0, .93, .74) * 1.7, win * .8) + vec3(.6, .9, .8) * ca * .7; float len = vtWaterLen(cameraPosition, dir, d); c = mix(c, ltSkyColor(dir), 1. - exp(-len * vtSea.x * 1.1)); }
+      else { float up = max(dir.y, 0.); float soft = 1. - smoothstep(120., 420., d); float big = n2(vW.xz * .045 + vtTime * .12) * .6 + n2(vW.xz * .11 - vtTime * .17) * .4; float win = smoothstep(.5, .8, up + (r.x + r.y) * .4 * soft + (big - .5) * .5); float ca = vtCaustic(vW.xz * .035) * (.35 + .65 * soft); c = mix(ltSkyColor(dir) * .8, vec3(1.0, .93, .74) * 1.7, win * .8) + vec3(.6, .9, .8) * ca * .7; float len = vtWaterLen(cameraPosition, dir, d); c = mix(c, ltSkyColor(dir), 1. - exp(-len * vtSea.x * 1.1)); }
       gl_FragColor = vec4(c, 1.); }`,
   });
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'surface'; mesh.onBeforeRender = (_r, _s, cam) => { const c = m.uniforms.uC.value as Vector3, p = new Vector3().setFromMatrixPosition(cam.matrixWorld); c.set(Math.round(p.x / 8) * 8, 0, Math.round(p.z / 8) * 8); m.uniformsNeedUpdate = true; }; ctx.add(mesh); return mesh;

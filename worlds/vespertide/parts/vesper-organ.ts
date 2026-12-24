@@ -9,7 +9,7 @@ import { Bag, column, mix, V, type P3, type Tone } from './vesper-lib';
 const TR: Vector3[] = []; for (const r of [inRail, outRail]) for (let s = 0; s < r.length; s += 6) { const p = r.point(s); if (p.x > 235 && p.y < 160) TR.push(p.clone()); }
 /** Nothing may stand higher than this: the train passes. */
 const roof = (x: number, z: number) => { let m = 1e4; for (const p of TR) { const d = Math.hypot(p.x - x, p.z - z); if (d < 60) m = Math.min(m, p.y - 9 + Math.max(0, d - 15) * 1.9); } return m; };
-export const GAL = { y: -30, x0: 273, wall: 283.2, back: 296, half: 40 };
+export const GAL = { y: 16, x0: 273, wall: 283.2, back: 296, half: 40 };
 /** Ranks: [z, half width, height the tallest pipe stands over the wall behind it]. */
 const RANKS: [number, number, number][] = [[-196, 34, 74], [-128, 36, 104], [-62, 24, 52], [66, 26, 62], [122, 38, 96], [186, 34, 60]];
 const basalt = (seed: number): Tone => { const a = new Color('#5f565c'), b = new Color('#8d7c6e'), l = new Color('#c9a86a'), w = new Color('#d6cbb0'); return (p, n, c) => { const v = noise2(p.x * 0.11 + p.z * 0.23, p.y * 0.05, seed); c.copy(a).lerp(b, clamp(0.5 + v * 0.9)); if (n.y > 0.5) c.lerp(w, 0.6); const li = fbm2(p.z * 0.06 + p.x * 0.05, p.y * 0.045, 3, 77); c.lerp(l, clamp((li - 0.12) * 2.4) * 0.42); c.multiplyScalar(0.86 + 0.2 * noise2(p.y * 0.9, p.x + p.z, 5)); }; };
