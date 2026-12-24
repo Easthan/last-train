@@ -1,7 +1,7 @@
 // The Geode: a stone the size of a city, dark since the world was made, until a lit train comes in and it remembers its colours.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Sphere, Vector3, Quaternion } from 'three';
 import { bump, clamp, col, fbm, lerp, mat4, motes, noise2, noise3, PassageDef, Pose, rng, Score, seam, Shape, sheet, smooth, Space, Track } from '../kit';
-import { halos } from './_lay';
+import { endFade, halos } from './_lay';
 
 type G = Pose & { v: number; k: number; z: number };
 const TAU = Math.PI * 2, VOICE = 170; // metres between one colour's wave and the next
@@ -49,7 +49,7 @@ const def: PassageDef = {
       gate: { kind: 'tunnel', radius: 9, color: ends.exit === 'void' ? '#f3efe8' : '#0b0908' },
       weather: [{ u: 0 }, { u: 0.4, frost: 0.15 }, { u: 0.85, frost: 0.1 }, { u: 1 }],
     });
-    const sky = sp.sky;
+    const sky = sp.sky; await ctx.breathe();
 
     // One light for everything: the lamps of the train, and four waves of colour that leave it when it enters.
     const uT = { value: new Vector3() }, uWave = { value: -200 }, uE = { value: door }, uGlow = { value: 0 }, uExit = { value: 0 }, uV = { value: chord.map((c) => new Color(c)) }, uH = { value: H };
@@ -89,11 +89,11 @@ const def: PassageDef = {
     { const g = sheet(low ? 80 : 120, low ? 44 : 64, (u, v, o) => { const a = u * TAU, b = (v - 0.5) * Math.PI; wallAt(new Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), o); });
       const s = new Shape().add(g, {}, (p) => col('#1b1430', '#4a3a68', noise3(p.x * 0.012, p.y * 0.03, p.z * 0.012)));
       sp.mesh(s.build(), sky.matte({ side: 2, flatShading: true }, { rim: 0.2, grain: 0.7, grainSize: 14, head: `${head} uniform vec3 uA, uB, uCc, uD;`, uniforms: { ...uniforms, ...holes }, fragment: `{ vec3 vW = vKW;
-          vec3 a = vW - uA, b = uB - uA; if (length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) < 13.0) discard; a = vW - uCc; b = uD - uCc; if (length((a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) * vec3(1.0, 0.45, 1.0)) < 12.0 && vW.y > uCc.y - 7.7) discard;
+          vec3 a = vW - uA, b = uB - uA; if (length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) < 17.0) discard; a = vW - uCc; b = uD - uCc; if (length((a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) * vec3(1.0, 0.5, 1.0)) < 16.0 && vW.y > uCc.y - 7.7) discard;
           float z = kn(vW * 0.004 + 3.0) * 3.99; float voice = floor(z); ${WAVE} int k = int(voice); vec3 c = k == 0 ? uV[0] : k == 1 ? uV[1] : k == 2 ? uV[2] : uV[3];
           vec3 q = vW * 0.022; float w1 = kn(q + vec3(0.0, kTime * 0.12, 0.0)), ca = pow(1.0 - abs(kn(q * 1.7 + w1 * 2.0 + kTime * 0.07) * 2.0 - 1.0), 7.0);
           vec3 prism = 0.5 + 0.5 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + ca * 0.55 + w1 * 2.0));
-          float hd = distance(vW, uH); gl_FragColor.rgb += c * c * on * 0.05 + mix(c, prism, 0.45) * ca * (on * 0.05 + uGlow * 0.3 * smoothstep(0.35, 0.75, kn(vW * 0.006))) + c * front * 0.45 + vec3(1.0, 0.8, 0.55) * exp(-distance(vW, uT) / 60.0) * (0.1 + gl_FragColor.rgb); }` })); }
+          float hd = distance(vW, uH); gl_FragColor.rgb += c * c * on * 0.05 + mix(c, prism, 0.45) * ca * (on * 0.05 + uGlow * 0.3 * smoothstep(0.35, 0.75, kn(vW * 0.006))) + c * front * 0.45 + vec3(1.0, 0.8, 0.55) * exp(-distance(vW, uT) / 60.0) * (0.02 + gl_FragColor.rgb * 0.7); }` })); }
     await ctx.breathe();
     const Y = new Vector3(0, 1, 0), clear = (p: Vector3, d: Vector3, len: number) => { let m = 1e9; for (let i = 0; i <= 10; i++) m = Math.min(m, tr.dist(p.clone().addScaledVector(d, (len * i) / 10))); return m; };
     const grow = (g: BufferGeometry, n: number, size: [number, number], thick: [number, number], want: (m: number, w: number) => boolean, tilt: number, tries = 1) => {
@@ -107,7 +107,7 @@ const def: PassageDef = {
       return plant(g, list);
     };
     // Towers that lean right into the train's way; then druses, each a fan of blades around a giant.
-    grow(crystal(6, 0.8, 0.3), low ? 14 : 22, [260, 540], [0.05, 0.09], (m, w) => m > w * 1.1 + 9 && m < w + 46, 0.35, 60); await ctx.breathe();
+    for (let i = 0; i < 4; i++) { grow(crystal(6, 0.8, 0.3), low ? 4 : 6, [260, 540], [0.05, 0.09], (m, w) => m > w * 1.1 + 9 && m < w + 46, 0.35, 60); await ctx.breathe(); }
     const seeds = low ? 84 : 104, per = low ? 19 : 26, big: G[] = [], small: G[] = [];
     for (let i = 0; i < seeds; i++) {
       const y = 1 - (2 * (i + 0.5)) / seeds, a = i * 2.39996 + r() * 0.5, c = Math.sqrt(1 - y * y), d0 = new Vector3(Math.cos(a) * c, y, Math.sin(a) * c), size = r.range(0.55, 1.5), v0 = Math.floor(noise3(d0.x * 1.3 + 3, d0.y * 1.3 + ctx.seed, d0.z * 1.3) * 4.6) % 4;
@@ -117,16 +117,16 @@ const def: PassageDef = {
         if (clear(p, dir, len) < w * 1.1 + 13) continue;
         (k < 6 ? big : small).push({ p: p.addScaledVector(dir, -len * 0.05), q: new Quaternion().setFromUnitVectors(Y, dir), s: [w, len, w], v: (v0 + (r() < 0.14 ? 1 : 0)) % 4, k: r(), z: len / 400 });
       }
-      if (i % 8 === 7) await ctx.breathe();
+      if (i % 5 === 4) await ctx.breathe();
     }
     plant(crystal(6, 0.76, 0.35), big); plant(crystal(5, 0.68, 0.4), small);
     await ctx.breathe();
 
     // Tunnels: banded agate, tall and split like a crack on the way out.
     for (const [s0, s1, crack] of [[0, sIn + 14, 0], [sOut - 14, L, 1]]) {
-      const n = Math.round((s1 - s0) / 5), g = sheet(28, n, (u, v, o) => { const s = lerp(s0, s1, v), a = u * TAU, f = tr.at(s), k = crack ? smooth(s0 + 120, s0, s) : 0, m = crack ? smooth(s0 + 60, s0, s) : smooth(s1 - 50, s1, s), R = 8.6 + m * 5 + 2.2 * noise3(Math.cos(a) * 2, Math.sin(a) * 2, s * 0.07); o.copy(f.p).addScaledVector(f.right, Math.cos(a) * R * (1 + k * 0.05)).add(new Vector3(0, Math.max(-1.6, Math.sin(a) * R * (1 + k * 1.9) + 3.4), 0)); });
+      const n = Math.round((s1 - s0) / 5), g = sheet(28, n, (u, v, o) => { const s = lerp(s0, s1, v), a = u * TAU, f = tr.at(s), k = crack ? smooth(s0 + 120, s0, s) : 0, m = crack ? smooth(s0 + 60, s0, s) : smooth(s1 - 50, s1, s), R = 8.6 + m * (crack ? 13 : 5) + 2.2 * noise3(Math.cos(a) * 2, Math.sin(a) * 2, s * 0.07); o.copy(f.p).addScaledVector(f.right, Math.cos(a) * R * (1 + k * 0.05)).add(new Vector3(0, Math.max(-1.6, Math.sin(a) * R * (1 + k * 1.9) + 3.4), 0)); });
       sp.mesh(new Shape().add(g, {}, '#ffffff').build(), sky.matte({ side: 2, flatShading: true }, { rim: 0.1, grain: 0.5, grainSize: 3, head, uniforms, fragment: `{ vec3 vW = vKW; float b = (vW.x + vW.z * 0.6 + vW.y * 0.35) * 0.34 + kn(vW * 0.05) * 5.0 + kn(vW * 0.21) * 0.8; float bi = fract(b), id = floor(b); float hh = kh(vec3(id, 2.0, 5.0)); int k = int(hh * 3.99); vec3 c = k == 0 ? uV[0] : k == 1 ? uV[1] : k == 2 ? uV[2] : uV[3]; c = mix(c, uV[1], 0.55); float line = smoothstep(0.1 + fwidth(b), 0.0, abs(bi - 0.5)) * (0.35 + 0.65 * kh(vec3(id, 9.0, 1.0))); hh = hh * 0.7 + 0.3 * abs(fract(b * 4.0) - 0.5);
-        float dT = distance(vW, uT); float lamp = exp(-dT / 26.0); vec3 stone = mix(vec3(0.05, 0.035, 0.07), c * 0.4, 0.55 * hh * hh); gl_FragColor.rgb = gl_FragColor.rgb * stone * 0.8 + (stone * 1.1 + line * mix(c, vec3(1.0), 0.35) * 0.9) * lamp * vec3(1.0, 0.86, 0.68) + line * c * 0.5 * smoothstep(0.0, 200.0, uWave - 260.0) * exp(-distance(vW, ${crack ? 'uH' : 'uE'}) / ${crack ? '700.0' : '120.0'}); }` }), {}, [s0, s1], 160); }
+        float dT = distance(vW, uT); float lamp = exp(-dT / 26.0); vec3 stone = mix(vec3(0.05, 0.035, 0.07), c * 0.4, 0.55 * hh * hh); gl_FragColor.rgb = gl_FragColor.rgb * stone * 0.8 + (stone * 1.1 + line * mix(c, vec3(1.0), 0.35) * 0.9) * lamp * vec3(1.0, 0.86, 0.68) + line * c * 0.5 * smoothstep(0.0, 200.0, uWave - 260.0) * exp(-distance(vW, ${crack ? 'uH' : 'uE'}) / ${crack ? '700.0' : '120.0'}); } ${endFade(tr)}` }), {}, [s0, s1], 160); }
 
     // The heart: hollow, lit from inside, and not empty. Somebody came this way before.
     { const g = new Shape(), old = new Shape(); const c1 = crystal(6, 0.72, 0.12), up: Pose = { s: [46, 150, 46] };
