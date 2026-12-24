@@ -71,7 +71,7 @@ export async function build(w: World): Promise<Built> {
   // The old pillar box and its ticket.
   const ticket = new Mesh(merge([at(rbox(0.34, 0.014, 0.3, 0.004, PAL.signal), 0, 0, 0), at(rbox(0.06, 0.018, 0.22, 0.002, PAL.cream), 0.1, 0, 0)]), painted()); ctx.add(ticket); let hello = 0;
   const say = (m: One, up = 0) => { const s = ctx.audio.spot(new Vector3(m.x, m.y + 1, m.z), { ref: 3, max: 34, gain: 0.8, reverb: 0.25 }), b = m.d.voice + [0, 3, 7, 10, 5][m.voice], T = ctx.audio.now; if (m.k === 'kettle') { ctx.audio.note(midi(b + 12), { at: T, dur: 0.35, gain: 0.05, type: 'sine', glide: midi(b + 17 + up), attack: 0.08, to: s }); ctx.audio.hit({ at: T, dur: 0.4, cutoff: 5200, gain: 0.03, to: s }); } else { ctx.audio.fm(midi(b), { at: T, dur: 0.5, gain: 0.06, ratio: 2.01, index: 1.2, to: s }); ctx.audio.fm(midi(b + 5 + up), { at: T + 0.2, dur: 0.8, gain: 0.05, ratio: 2.01, index: 0.8, to: s }); } };
-  ctx.interact({ at: [OLD[0], OLD[1] + 0.9, OLD[2] - 0.6], radius: 2.8, label: () => (hello ? 'Sit with it a while' : 'Say hello'), use() {
+  ctx.interact({ at: [OLD[0], OLD[1] + 0.9, OLD[2] - 0.6], radius: 2.8, label: () => (hello ? 'Keep it company' : 'Say hello'), use() {
     old.at = 2; old.t = 0; old.g = 0; say(old, 2); hello++; ctx.hud.note(hello === 1 ? 'It holds out a ticket. The date has worn away, but the train is yours.' : hello === 2 ? 'It has kept your seat.' : 'It is no trouble, waiting. It says so with its hat.'); if (hello === 1) ctx.secret('ticket', 'Its train was yours');
   } });
 

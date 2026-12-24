@@ -85,7 +85,7 @@ function pillar() {
   const foot = (x: number, ph: number): Part => [[at(rbox(0.26, 0.14, 0.42, 0.05, PAL.dark), x, 0.08, 0.06), at(drum(0.08, 0.2, PAL.steel, 8), x, 0.2, 0)], { p: [x, 0.36, 0], swing: 0.45, phase: ph, lift: 0.05 }];
   return assemble([[[worn(at(lathe([[0.02, 0.28], [0.42, 0.28], [0.44, 0.38], [0.38, 0.42], [0.37, 1.5], [0.4, 1.55], [0.37, 1.6]], 16, '#6fa3a8'), 0, 0, 0), 4), at(rbox(0.4, 0.09, 0.08, 0.02, '#2a2440'), 0, 1.3, 0.37), at(rbox(0.46, 0.04, 0.12, 0.015, PAL.cream), 0, 1.38, 0.4), at(rbox(0.32, 0.4, 0.05, 0.02, PAL.cream), 0, 0.85, 0.37), ring(0.05, 0.015, PAL.dark, 0.1, 0.8, 0.41, 8), at(rbox(0.24, 0.02, 0.16, 0.004, PAL.white), 0.03, 1.29, 0.45, 0.15)]],
     [[ball(0.05, WARM, -0.13, 1.48, 0.37, [1, 1, 0.6], 7), ball(0.05, WARM, 0.13, 1.48, 0.37, [1, 1, 0.6], 7)], { lit: 2 }],
-    [[worn(at(lathe([[0.01, 0.02], [0.47, 0], [0.48, 0.06], [0.36, 0.16], [0.12, 0.22], [0.09, 0.3], [0.01, 0.33]], 16, PAL.rose), 0, 1.6, 0), 2), ring(0.47, 0.02, PAL.cream, 0, 0, 0, 16).rotateX(Math.PI / 2).translate(0, 1.62, 0)], { p: [0, 1.62, -0.42], gesture: -0.95 }], foot(-0.2, 0), foot(0.2, Math.PI)]);
+    [[worn(at(lathe([[0.01, 0.02], [0.47, 0], [0.48, 0.06], [0.36, 0.16], [0.12, 0.22], [0.09, 0.3], [0.01, 0.33]], 16, PAL.rose), 0, 1.6, 0), 2), at(lathe([[0.01, -0.012], [0.36, -0.012], [0.365, 0.01]], 14, PAL.cream), 0, 1.6, 0), ring(0.47, 0.02, PAL.cream, 0, 0, 0, 16).rotateX(Math.PI / 2).translate(0, 1.62, 0)], { p: [0, 1.62, -0.42], gesture: -0.95 }], foot(-0.2, 0), foot(0.2, Math.PI)]);
 }
 /** A claw-footed bath, upside down, with a tap for a head: the oldest and slowest of them. */
 function tortoise() {
