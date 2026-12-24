@@ -143,7 +143,7 @@ export function burst(sp: Space, o: { p: Vector3; count: number; up: [number, nu
   m.vertexShader = `attribute vec4 aV; attribute float aD; uniform float uT; uniform vec3 uO; varying float vA, vR; varying vec3 vKRay; void main(){ float t = uT - aD; float drag = 1.0 / (1.0 + max(t, 0.0) * 0.12); vec3 w = uO + position + vec3(aV.x, aV.y, aV.z) * t * drag - vec3(0.0, ${((o.g ?? 9.8) / 2).toFixed(2)} * t * t, 0.0);
     vA = step(0.0, t) * smoothstep(-1.0, 1.0, w.y - ${(o.floor ?? o.p.y).toFixed(1)}) * smoothstep(${(o.last ?? 6).toFixed(1)}, ${((o.last ?? 6) * 0.45).toFixed(1)}, t); vR = aV.w; vKRay = w - cameraPosition; vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; vA *= smoothstep(1.5, 9.0, -mv.z);
     gl_PointSize = clamp(${(o.size ?? 1).toFixed(2)} * (0.3 + aV.w * aV.w * 1.6 + t * 0.12) * projectionMatrix[1][1] * 300.0 / max(0.5, -mv.z), 1.0, 90.0); }`;
-  m.fragmentShader = `varying float vA, vR; varying vec3 vKRay; uniform vec3 uC; ${/* sky */''}void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, d) * vA * mix(0.9, 0.35, vR); if (a < 0.01) discard; gl_FragColor = vec4(uC, a);
+  m.fragmentShader = `varying float vA, vR; varying vec3 vKRay; uniform vec3 uC; ${/* sky */''}void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, d) * vA * mix(0.75, 0.22, vR); if (a < 0.01) discard; gl_FragColor = vec4(uC, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -181,4 +181,4 @@ export function shoals(sp: Space, o: { geo: BufferGeometry; schools: { p: Vector
 }
 /** GLSL: a net of light on things below a sunlit surface. Use as a matte `fragment`. */
 export const caustic = (y: number, k = 1, reach = 90) => `{ vec3 q = vKW; float dn = max(0.0, ${y.toFixed(1)} - q.y); float c1 = kn(vec3(q.xz * 0.16 + q.y * 0.05, kTime * 0.35)), c2 = kn(vec3(q.zx * 0.23 - q.y * 0.04 + 9.0, kTime * 0.45)); float c = pow(1.0 - abs(c1 - c2) * 1.3, 9.0);
-  gl_FragColor.rgb += kSunColor * vec3(0.55, 1.0, 0.85) * c * ${k.toFixed(2)} * exp(-dn / ${reach.toFixed(1)}) * smoothstep(-0.2, 0.7, dot(normalize(cross(dFdx(vKW), dFdy(vKW))) * sign(dot(cross(dFdx(vKW), dFdy(vKW)), -vKRay)), vec3(0.0, 1.0, 0.0)) + 0.35); }`;
+  gl_FragColor.rgb += kSunColor * vec3(0.55, 1.0, 0.85) * c * ${k.toFixed(2)} * exp(-dn / ${reach.toFixed(1)}) * step(q.y, ${y.toFixed(1)}) * smoothstep(-0.2, 0.7, dot(normalize(cross(dFdx(vKW), dFdy(vKW))) * sign(dot(cross(dFdx(vKW), dFdy(vKW)), -vKRay)), vec3(0.0, 1.0, 0.0)) + 0.35); }`;

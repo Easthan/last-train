@@ -1,6 +1,6 @@
 // The Breach: up from the blue dark in a slow spiral with a pod of singers, through the roof of the sea, and into the aurora beside them.
 import { AdditiveBlending, BufferAttribute, IcosahedronGeometry, Mesh, Vector3 } from 'three';
-import { bump, clamp, cloudGeo, cloudMat, col, fbm, lerp, motes, noise2, noise3, PassageDef, Pose, Puff, puffs, ridge, rng, Score, seam, Shape, sheet, smooth, Space, Track, tube, warp } from '../kit';
+import { bump, clamp, col, fbm, lerp, motes, noise2, noise3, PassageDef, Pose, Puff, puffs, ridge, rng, Score, seam, Shape, sheet, smooth, Space, Track, tube, warp } from '../kit';
 import { burst, caustic, shafts, shoals, water } from './parts/deepwater';
 
 /** A path given as points at moments of the ride, smooth through all of them. */
@@ -27,7 +27,7 @@ const def: PassageDef = {
     const sp = new Space(ctx, tr, {
       keys: [
         { u: 0, top: '#081434', horizon: '#1f4d70', bottom: '#0a1c30', glow: '#a8c8f0', glowSize: 14, glowAmount: 0.35, sun: moon, sunColor: '#d6e6ff', sunLight: 1.7, disc: 1, hemi: 0.85, hemiSky: '#8fd8d0', hemiGround: '#44689a', fog: 0.0007, mist: 0.004, mistY: Y, mistFall: 9, stars: 1, aurora: 1.5, clouds: 0 },
-        { u: u(top + 170) }, { u: u(L - 170), top: '#1a2c5a', horizon: '#6f93ae', bottom: '#5a7890', fog: 0.0035, stars: 0.6, aurora: 0.8, mist: 0 }, seam(ends.exit, 0.975), seam(ends.exit, 1),
+        { u: u(top + 170) }, { u: u(L - 230), top: '#1a2c5a', horizon: '#6f93ae', bottom: '#5a7890', fog: 0.0042, stars: 0.6, aurora: 0.8, mist: 0 }, seam(ends.exit, 0.975), seam(ends.exit, 1),
       ],
       speed: [[0, 42], [u(h0), 40], [u(h1), 44], [u(S0), 44], [u(S0 + 130), 27], [u(top), 17], [u(top + 170), 18], [u(top + 330), 36], [1, 42]],
       rails: [[0, 'none']], gate: { kind: 'cloud', radius: 9, color: '#dfe4e8' },
@@ -46,6 +46,7 @@ const def: PassageDef = {
     // The middle of the spiral.
     const C = V(); { let n = 0; for (let s = h0 + 180; s < h1 - 180; s += 20) { C.add(tr.at(s).p); n++; } C.multiplyScalar(1 / n); }
 
+    await ctx.breathe();
     // The singers. A head like a ship's bow, four wings, sails of light along the spine.
     const LEN = 27; // half length
     const beast = (() => {
@@ -85,14 +86,14 @@ const def: PassageDef = {
     const I = -1, O = 1, pod: { z: number; ds: number; x: number; y: number; go: number; len: number; lx: number; h: number; ahead: number }[] = [
       { z: 0.95, ds: -45, x: O * 40, y: 12, go: 12, len: 175, lx: -34, h: 72, ahead: 34 },
       { z: 1.05, ds: 25, x: I * 42, y: 6, go: 50, len: 190, lx: 40, h: 92, ahead: 22 },
-      { z: 1.15, ds: -75, x: I * 58, y: -14, go: 120, len: 175, lx: -66, h: 88, ahead: 12 },
-      { z: 1.75, ds: 60, x: O * 62, y: -4, go: 185, len: 200, lx: 56, h: 112, ahead: 14 }, // the oldest, last of the grown ones
+      { z: 1.15, ds: -75, x: O * 58, y: -14, go: 120, len: 175, lx: -66, h: 88, ahead: 12 },
+      { z: 1.75, ds: 60, x: I * 66, y: -4, go: 185, len: 200, lx: 56, h: 112, ahead: 14 }, // the oldest, last of the grown ones
       { z: 0.9, ds: 110, x: O * 48, y: 20, go: 262, len: 160, lx: -52, h: 84, ahead: 22 },
-      { z: 0.42, ds: 5, x: O * 25, y: 7, go: 330, len: 130, lx: 21, h: 82, ahead: 8 }, // the calf, late, and so pleased
+      { z: 0.42, ds: 5, x: I * 26, y: 7, go: 330, len: 130, lx: 21, h: 82, ahead: 8 }, // the calf, late, and so pleased
     ];
     const secs = (s: number) => { let t = 0; const P = [[S0 - 60, 44], [S0, 44], [S0 + 130, 27], [top, 17], [top + 170, 18], [top + 330, 36], [L, 42]]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; if (s <= a[0]) break; const e = Math.min(s, b[0]), v = lerp(a[1], b[1], (e - a[0]) / (b[0] - a[0])); t += (e - a[0]) / ((a[1] + v) / 2); } return t; };
-    const tS = secs(S0), waterC = '#e4f6ff', K = -hand;
-    for (let i = 0; i < pod.length; i++) { const b = pod[i]; if (i % 2 === 0) await ctx.breathe();
+    const tS = secs(S0), waterC = '#8fb8cc', K = -hand;
+    for (let i = 0; i < pod.length; i++) { const b = pod[i]; await ctx.breathe();
       const w = new Way(), s1 = S0 + b.go, s2 = s1 + b.len, hop = (q: number) => { const k = (q - s1) / b.len; return at(S0 + 40, 0, 0).setY(Y).addScaledVector(rd, b.lx * hand * (1 + 0.12 * k)).addScaledVector(fd, b.go + b.ahead + k * (b.len * 0.72)).add(V(0, 4 * b.h * k * (1 - k) - 3, 0)); };
       for (let s = 0; s < h1 - 60; s += 50) { const q = s + b.ds * (1 + 0.35 * Math.sin(s * 0.006 + i)), rise = smooth(0, h0 + 260, s), p = at(Math.min(q, h1 + 60), K * b.x * lerp(1.9, 1, rise) * (1 + 0.14 * Math.sin(s * 0.009 + i * 2)), b.y + (1 - rise) * -46 + 7 * Math.sin(s * 0.008 + i * 1.7)); p.y = Math.min(p.y, Y - 12 * b.z - 4); w.add(s, p); }
       const l0 = hop(s1), dv = hop(s1 + 8).sub(l0).normalize(); w.add(s1 - 75, l0.clone().addScaledVector(dv, -72)); w.add(s1 - 35, l0.clone().addScaledVector(dv, -34));
@@ -102,23 +103,23 @@ const def: PassageDef = {
       sp.onTick((_, t) => { w.at(t.s, p); w.at(t.s + 5, n); w.at(t.s - 5, pr); m.position.copy(p); up.copy(pr).add(n).multiplyScalar(0.5).sub(p); const air = smooth(s1, s1 + b.len * 0.5, t.s) * (1 - smooth(s2, s2 + 40, t.s)); m.up.set(0, 1, 0).addScaledVector(rd, Math.sin(air * Math.PI * 0.5) * hand * (b.lx > 0 ? -0.8 : 0.8) * (i % 2 ? 1 : 0.6)); m.lookAt(p.clone().multiplyScalar(2).sub(n)); });
       // water torn up, water pouring off, water thrown aside
       const t1 = secs(s1) - 0.15, t2 = secs(s2) - 0.2, dur = t2 - t1, q = low ? 0.5 : 1;
-      burst(sp, { p: hop(s1).setY(Y), count: 700 * q * Math.min(1.4, b.z) | 0, up: [6, 27 * Math.sqrt(b.z)], out: [2, 9 * b.z], ring: 7 * b.z, size: 1.5 * b.z + 0.5, color: waterC, lean: fd.clone().multiplyScalar(6), last: 6, seed: i, clock: (t) => secs(t.s) - t1 });
-      burst(sp, { p: hop(s2).setY(Y), count: 900 * q * Math.min(1.4, b.z) | 0, up: [5, 24 * Math.sqrt(b.z)], out: [6, 17 * b.z], ring: 9 * b.z, size: 1.8 * b.z + 0.5, color: waterC, last: 5.5, seed: i + 20, clock: (t) => secs(t.s) - t2 });
-      const g1 = V(), g2 = V(); burst(sp, { p: hop(s1), floor: Y, count: 1100 * q * Math.min(1.4, b.z) | 0, up: [0, 0], out: [0, 0], size: 0.95 * b.z + 0.3, color: waterC, last: 3.4, seed: i + 40, clock: (t) => secs(t.s) - t1, emit: (rr, pp, vv) => { const k = rr() ** 1.8 * 0.8, sx = s1 + k * b.len; w.at(sx, g1); w.at(sx + 4, g2); const tan = g2.clone().sub(g1).normalize(), z = (rr() - 0.45) * 2 * LEN * b.z * 0.9, a = rr() * 6.28; pp.copy(g1).addScaledVector(tan, z).add(V(Math.cos(a) * 5 * b.z, Math.sin(a) * 3.5 * b.z - 2, Math.sin(a * 1.7) * 5 * b.z)); if (rr() < 0.4) { const sd = rr() < 0.5 ? -1 : 1; pp.addScaledVector(rd, sd * rr() * 20 * b.z); } vv.copy(tan).multiplyScalar(11).add(V((rr() - 0.5) * 4, (rr() - 0.5) * 3, (rr() - 0.5) * 4)); return k * dur; } });
+      burst(sp, { p: hop(s1).setY(Y), count: 1300 * q * Math.min(1.4, b.z) | 0, up: [6, 27 * Math.sqrt(b.z)], out: [2, 9 * b.z], ring: 7 * b.z, size: 0.9 * b.z + 0.45, color: waterC, lean: fd.clone().multiplyScalar(6), last: 6, seed: i, clock: (t) => secs(t.s) - t1 });
+      burst(sp, { p: hop(s2).setY(Y), count: 1500 * q * Math.min(1.4, b.z) | 0, up: [5, 24 * Math.sqrt(b.z)], out: [6, 17 * b.z], ring: 9 * b.z, size: 1.0 * b.z + 0.5, color: waterC, last: 5.5, seed: i + 20, clock: (t) => secs(t.s) - t2 });
+      const g1 = V(), g2 = V(); burst(sp, { p: hop(s1), floor: Y, count: 1100 * q * Math.min(1.4, b.z) | 0, up: [0, 0], out: [0, 0], size: 0.6 * b.z + 0.25, color: waterC, last: 3.4, seed: i + 40, clock: (t) => secs(t.s) - t1, emit: (rr, pp, vv) => { const k = rr() ** 1.8 * 0.8, sx = s1 + k * b.len; w.at(sx, g1); w.at(sx + 4, g2); const tan = g2.clone().sub(g1).normalize(), z = (rr() - 0.45) * 2 * LEN * b.z * 0.9, a = rr() * 6.28; pp.copy(g1).addScaledVector(tan, z).add(V(Math.cos(a) * 5 * b.z, Math.sin(a) * 3.5 * b.z - 2, Math.sin(a * 1.7) * 5 * b.z)); if (rr() < 0.4) { const sd = rr() < 0.5 ? -1 : 1; pp.addScaledVector(rd, sd * rr() * 20 * b.z); } vv.copy(tan).multiplyScalar(11).add(V((rr() - 0.5) * 4, (rr() - 0.5) * 3, (rr() - 0.5) * 4)); return k * dur; } });
     }
     await ctx.breathe();
 
     // Our own breach: a tower of water with a train inside it.
     {
       const o = V().copy(tr.at(S0).p).setY(Y), q = low ? 0.55 : 1, lean = fd.clone().multiplyScalar(17), clock = (t: { s: number }) => secs(t.s) - tS;
-      burst(sp, { p: o, count: 3200 * q | 0, up: [8, 40], out: [2, 9], ring: 5, size: 1.5, color: '#dff4ff', lean, last: 7.5, spread: 2.2, seed: 77, clock });
-      burst(sp, { p: o, count: 500 * q | 0, up: [6, 26], out: [5, 16], ring: 9, size: 3.2, color: '#a8d0e0', lean, last: 5, spread: 1.5, seed: 78, clock });
+      burst(sp, { p: o, count: 3200 * q | 0, up: [8, 40], out: [2, 9], ring: 5, size: 1.5, color: '#9cc4d6', lean, last: 7.5, spread: 2.2, seed: 77, clock });
+      burst(sp, { p: o, count: 500 * q | 0, up: [6, 26], out: [5, 16], ring: 9, size: 3.2, color: '#6f9fb4', lean, last: 5, spread: 1.5, seed: 78, clock });
       // a crown that opens where the nose came through
       const cg = sheet(72, 16, (a, v, p) => p.set(Math.cos(a * 6.2832), v, Math.sin(a * 6.2832))), T = { value: 0 }, cm = sky.shader({ side: 2, transparent: true, depthWrite: false, uniforms: { uT: T }, head: 'uniform float uT; varying vec2 vC;', vertex: `float a = atan(position.z, position.x), v = position.y; float n = kn(vec3(a * 3.0 + 20.0, 1.0, 2.0)) + 0.5 * kn(vec3(a * 11.0 + 50.0, 4.0, 1.0)); float H = max(0.0, 27.0 * uT - 7.5 * uT * uT) * (0.45 + 0.75 * n), rr = 5.0 + uT * 6.5 + v * v * (4.0 + uT * 4.0); vC = vec2(a, v); wp = (modelMatrix * vec4(cos(a) * rr, v * H - 0.6, sin(a) * rr, 1.0)).xyz + vec3(${(fd.x * 5).toFixed(2)}, 0.0, ${(fd.z * 5).toFixed(2)}) * uT * v;`,
         fragment: `float n = kn(vec3(vC.x * 14.0 + 60.0, vC.y * 1.6 - uT * 1.4, 1.0)) * 0.6 + kn(vec3(vC.x * 46.0 + 190.0, vC.y * 3.5 - uT * 3.0, 2.0)) * 0.4; float a = smoothstep(vC.y * 0.75, vC.y * 0.75 + 0.3, n + 0.12) * smoothstep(3.4, 1.8, uT) * smoothstep(3.0, 20.0, length(vKRay)); col = vec4(mix(vec3(0.25, 0.62, 0.66), vec3(0.85, 0.97, 1.0), n + vC.y * 0.4) * (0.35 + 0.65 * kSunColor), a * 0.85);` });
       const crown = sp.mesh(cg, cm, { p: o }); crown.renderOrder = 9; crown.frustumCulled = false; sp.onTick((_, t) => { T.value = clock(t); crown.visible = T.value > 0 && T.value < 3.4; });
       // what still pours from the sills
-      const cu: number[] = []; void cu; const pour = burst(sp, { p: tr.at(S0).p, floor: Y, count: 2400 * q | 0, up: [0, 0], out: [0, 0], size: 0.42, color: '#e8f8ff', last: 2.6, seed: 79, clock, emit: (rr, p, v) => { const T0 = rr() ** 1.5 * 5.2; let s = S0; while (secs(s) - tS < T0 && s < L) s += 3; const f = tr.at(s - rr() * 100), k = rr() < 0.5 ? -1 : 1; p.copy(f.p).addScaledVector(f.right, k * (1.9 + rr() * 0.4)).add(V(0, rr() < 0.5 ? 0.4 : 4, 0)); v.copy(f.fwd).multiplyScalar(14).addScaledVector(f.right, k * (1 + rr() * 2.5)); return p.y < Y ? 99 : T0; } }); void pour;
+      const cu: number[] = []; void cu; const pour = burst(sp, { p: tr.at(S0).p, floor: Y, count: 2400 * q | 0, up: [0, 0], out: [0, 0], size: 0.42, color: '#a8ccdc', last: 2.6, seed: 79, clock, emit: (rr, p, v) => { const T0 = rr() ** 1.5 * 5.2; let s = S0; while (secs(s) - tS < T0 && s < L) s += 3; const f = tr.at(s - rr() * 100), k = rr() < 0.5 ? -1 : 1; p.copy(f.p).addScaledVector(f.right, k * (1.9 + rr() * 0.4)).add(V(0, rr() < 0.5 ? 0.4 : 4, 0)); v.copy(f.fwd).multiplyScalar(14).addScaledVector(f.right, k * (1 + rr() * 2.5)); return p.y < Y ? 99 : T0; } }); void pour;
     }
     await ctx.breathe();
 
@@ -141,10 +142,10 @@ const def: PassageDef = {
     await ctx.breathe();
 
     // The way out: a bank of moonlit cloud.
-    const cm = cloudMat(sp, { lit: '#c8dcf0', shade: '#3f5f88', glow: 0.5 }), list: Pose[] = [], veil: Puff[] = [];
-    for (let i = 0; i < 34; i++) { const s = r.range(top + 260, L), k = r.sign(), z = r.range(26, 70), p = at(s, k * r.range(70, 330), r.range(-55, 20)); if (tr.dist(p) > z * 1.7 + 12) list.push({ p, s: [z * 1.3, z * 0.75, z], r: [0, r() * 6, 0] }); }
-    if (list.length) sp.scatter(cloudGeo(ctx.seed, low ? 6 : 9), cm, list).forEach((o) => sp.onTick((_, t) => { o.visible = t.s > S0 - 40; }));
-    for (let s = L - 330; s < L; s += 15) { const k = smooth(L - 340, L - 120, s); for (let j = 0; j < 2; j++) veil.push({ p: tr.off(s, r.sign() * r.range(15, 42), r.range(-16, 15)), size: r.range(15, 30), a: 0.2 + 0.4 * k }); }
+    const veil: Puff[] = [], bank: Puff[] = [];
+    for (let i = 0; i < (low ? 26 : 44); i++) { const s = r.range(top + 330, L), k = r.sign(), z = r.range(38, 80), p = at(s, k * r.range(z + 25, 300), r.range(-70, -8)); if (tr.dist(p) > z + 14) bank.push({ p, size: z, a: r.range(0.35, 0.7), stretch: 1.5 }); }
+    puffs(sp, bank, { s: [S0, L], reach: 0, color: '#b8cee4', shade: '#4f6f9c', near: 0.5 });
+    for (let s = L - 420; s < L; s += 14) { const k = smooth(L - 430, L - 160, s); for (let j = 0; j < 2; j++) veil.push({ p: tr.off(s, r.sign() * r.range(15, 42), r.range(-16, 15)), size: r.range(15, 30), a: 0.2 + 0.4 * k }); }
     puffs(sp, veil, { s: [S0, L], reach: 0, color: '#cfe0f0', shade: '#5f7fa8' });
     void AdditiveBlending; void Mesh;
     motes(sp, { count: 460, size: 0.07, color: '#a8f0ff', color2: '#c8b8ff', box: 64, drift: [0.1, 0.8, 0.1], twinkle: 0.4, opacity: (x) => 0.8 * bump(0.03, 0.1, u(S0) - 0.01, u(S0), x) });

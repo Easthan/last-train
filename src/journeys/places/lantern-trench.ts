@@ -72,7 +72,7 @@ const def: PassageDef = {
 
     // A chain of lights three hundred metres long that drifts overhead: one animal, or a thousand holding hands.
     {
-      const P = (t: number) => { const q = lerp(210, 640, t), a = t * 19; return at(q, Math.cos(a) * 20 * (0.7 + 0.3 * Math.sin(t * 5)) + 6 * Math.sin(t * 7), 22 + Math.sin(a) * 9); };
+      const P = (t: number) => { const q = lerp(210, 640, t), a = t * 19; return at(q, Math.cos(a) * 20 * (0.7 + 0.3 * Math.sin(t * 5)) + 6 * Math.sin(t * 7), 31 + Math.sin(a) * 9); };
       const s = new Shape(), b = sheet(8, 5, (a, v, o) => { const w = Math.sin(0.3 + v * 1.7); o.set(Math.cos(a * 6.283) * w, 0.7 - v * 1.5, Math.sin(a * 6.283) * w); }), N = low ? 110 : 190;
       const pts = Array.from({ length: 80 }, (_, i) => P(i / 79)); s.add(tube(pts, () => 0.28, { seg: 260, ring: 4 }), {}, '#2a6ad0');
       for (let i = 0; i < N; i++) { const t = i / N, p = P(t), k = 1 + 0.8 * Math.sin(t * 40) ** 2; s.add(b, { p, r: [i, i * 0.7, 0], s: k }, i % 9 === 0 ? '#ff7ac0' : col('#2ad0ff', '#7a5cff', t)); for (let j = 0; j < 2; j++) s.add(sheet(1, 6, (x, v, o) => o.set(p.x + (x - 0.5) * 0.18 + Math.sin(v * 5 + i) * 0.7, p.y - v * (4 + (i % 5) * 1.6), p.z + (j - 0.5) * 1.2 + Math.cos(v * 4 + i) * 0.6)), {}, col('#1a6aff', '#c04aff', t)); }
