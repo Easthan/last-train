@@ -85,10 +85,12 @@ const def: PassageDef = {
         return c.multiplyScalar(0.7 + 0.4 * smooth(0, 0.35, p.y) + 0.16 * Math.sin(h * 60));
       }).build();
     });
+    await ctx.breathe();
     // Half hoops. Only with their reflections are they whole.
     const hoop = (() => { const s = new Shape(); s.add(new TorusGeometry(1, 0.035, 8, low ? 30 : 48, Math.PI), {}, (p) => col('#fff3e2', '#ef6f5a', (Math.floor((Math.atan2(p.y, p.x) / Math.PI) * 14 + 0.001) % 2) ? 0.95 : 0)); for (const x of [-1, 1]) s.box(0.16, 0.03, 0.16, { p: [x, 0.015, 0] }, '#f6d9c4'); return s.build(); })();
     const tree = (() => { const s = new Shape(); s.cyl(0.035, 0.06, 0.5, { p: [0, 0.25, 0] }, '#5a3550', 5); s.ball(0.32, { p: [0, 0.72, 0], s: [1, 1.15, 1] }, (p) => col('#a83a5e', '#ff9d86', smooth(0.45, 1, p.y)), 1).ball(0.2, { p: [0.22, 0.5, 0.05] }, (p) => col('#a83a5e', '#ff9d86', smooth(0.45, 1, p.y)), 1); return s.build(); })();
     const cyp = (() => new Shape().lathe([[0.001, 0], [0.09, 0.03], [0.13, 0.25], [0.1, 0.6], [0.001, 1]], {}, (p) => col('#1f4a5e', '#5fae9b', p.y), 7).build())();
+    await ctx.breathe();
     // A town of tall houses, lamps already lit in every window.
     const lampC = new Color(3.2, 1.75, 0.7), towns = [0, 1].map((v) => {
       const s = new Shape(), q = rng(90 + v);
@@ -107,12 +109,12 @@ const def: PassageDef = {
     // Where everything stands. `far` is metres from the line; the same place on the paper lands overhead once folded.
     const P: Put[][] = [[], [], []], hoops: Put[] = [], trees: Put[] = [], cyps: Put[] = [], tw: Put[][] = [[], []];
     const spot = (s: number, d: number) => { const p = tr.offFlat(clamp(s, 1, L - 1), d, 0); if (s > L) p.z -= s - L; p.y = PL - 0.3; return p; };
-    const N = low ? 46 : 78;
+    const N = low ? 44 : 72;
     for (let i = 0; i < N; i++) {
       const s = lerp(170, L + 500, (i + r() * 0.8) / N), side = i % 2 ? 1 : -1, big = i % 5 === 0;
       let d = big ? r.range(230, 420) : r.range(75, 560); const inFold = s > 760;
       if (inFold && side === A) { const z = [r.range(D1 + 60, D1 + H1 - 50), r.range(D1 + H1 + 95, 900), r.range(D1 + H1 + 95, 640)][i % 3]; d = z; }
-      const p = spot(s, side * d); if (tr.dist(p) < 55) continue;
+      const p = spot(s, side * d); if (tr.dist(p) < 55 || (s > L - 220 && Math.abs(d) < 170)) continue;
       const over = inFold && side === A, h = over ? r.range(42, d < D1 + H1 ? 62 : 104) : big ? r.range(150, 230) : r.range(45, 120) * (0.6 + d / 500);
       const fat = r.range(0.8, 1.25); P[i % 3].push({ p, r: r() * 6.28, s: [h * fat, h, h * fat], at: s }); p.y -= 2.5;
     }
@@ -124,10 +126,10 @@ const def: PassageDef = {
     place(hoop, hoops, 700, 700);
     for (let i = 0; i < (low ? 160 : 300); i++) {
       const c = i % 25, s = lerp(150, L + 300, (Math.floor(i / 25) * 25 + 12) / 300 * (low ? 1.875 : 1)) + (c - 12) * r() * 9, k = Math.floor(i / 25) % 2 ? 1 : -1;
-      const d = k * (Math.floor(i / 25) % 3 === 0 ? r.range(16, 60) : r.range(24, 120) + 0); const p = spot(s, d); if (tr.dist(p) < 15) continue;
+      const d = k * (Math.floor(i / 25) % 3 === 0 ? r.range(16, 60) : r.range(24, 120) + 0); const p = spot(s, d); if (tr.dist(p) < 15 || (s > L - 190 && Math.abs(d) < 140)) continue;
       (i % 3 ? trees : cyps).push({ p, r: r() * 6, s: i % 3 ? r.range(5, 12) : r.range(12, 24), at: s });
     }
-    for (let i = 0; i < (low ? 100 : 200); i++) { const g = Math.floor(i / 10), s = 900 + g * (low ? 190 : 92) + r.range(-26, 26), c = [D1 + 60, D1 + H1 + 90, D1 + 120, 85][g % 4]; (i % 4 ? trees : cyps).push({ p: spot(s, A * (c + r.range(-34, 34))), r: r() * 6, s: i % 4 ? r.range(8, 17) : r.range(18, 34), at: s }); }
+    for (let i = 0; i < (low ? 100 : 200); i++) { const g = Math.floor(i / 10), s = 900 + g * (low ? 190 : 92) + r.range(-26, 26), c = [D1 + 60, D1 + H1 + 90, D1 + 120, 85][g % 4]; if (s > L - 190 && c < D1) continue; (i % 4 ? trees : cyps).push({ p: spot(s, A * (c + r.range(-34, 34))), r: r() * 6, s: i % 4 ? r.range(8, 17) : r.range(18, 34), at: s }); }
     place(tree, trees, 400, 620); place(cyp, cyps, 1100, 700);
     [[390, -95 * A], [700, 100 * A], [1250, A * 560], [1420, A * 470], [1560, A * 640], [1720, A * 540], [1880, A * 480], [2060, A * 590], [1650, A * 285], [1980, -A * 120], [2250, A * 520]].forEach(([s, d], i) => tw[i % 2].push({ p: spot(s, d), r: r() * 6, s: i > 1 && Math.abs(d) > 400 ? 1.15 : 0.9, at: s }));
     towns.forEach((g, i) => place(g, tw[i], 1100));
@@ -168,6 +170,7 @@ const def: PassageDef = {
       const o = sp.add(new Mesh(g, m)); o.frustumCulled = false; o.renderOrder = 5;
     }
 
+    await ctx.breathe();
     // The other train.
     const twin = new Group(), CARS = low ? 6 : 8, uPale = { value: 0 };
     {
