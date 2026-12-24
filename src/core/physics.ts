@@ -8,7 +8,7 @@ const bvhOf = (g: BufferGeometry) => { let b = bvhs.get(g); if (!b) { b = new Me
 export interface Collider {
   bvh: MeshBVH; matrix: Matrix4; inverse: Matrix4; box: Box3; enabled: boolean;
   /** Set for moving colliders: follows this object, and carries whoever stands on it. */
-  object?: Object3D; delta?: Matrix4;
+  object?: Object3D; delta?: Matrix4; /** Which copy, when the moving object is an InstancedMesh. */ instance?: number;
   /** Your own label, e.g. 'wood'. Handed back in hits, used for footstep sound. */
   tag?: string;
   /** Upward kick in m/s for whoever lands on it. */
@@ -42,7 +42,7 @@ export class Physics {
       const mesh = o as Mesh; if (!mesh.isMesh || mesh.userData.noCollide) return;
       const bvh = bvhOf(mesh.geometry);
       const inst = mesh as InstancedMesh;
-      if (inst.isInstancedMesh) for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, _m); made.push(this.put(bvh, new Matrix4().multiplyMatrices(mesh.matrixWorld, _m), opts)); }
+      if (inst.isInstancedMesh) for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, _m); const c = this.put(bvh, new Matrix4().multiplyMatrices(mesh.matrixWorld, _m), opts, opts.moving ? mesh : undefined); if (opts.moving) c.instance = i; made.push(c); }
       else made.push(this.put(bvh, mesh.matrixWorld.clone(), opts, opts.moving ? mesh : undefined));
     });
     const off = (() => made.forEach((c) => this.remove(c))) as (() => void) & { colliders: Collider[] };
@@ -72,8 +72,9 @@ export class Physics {
   step() {
     for (const c of this.loose) if (c.object) {
       c.object.updateWorldMatrix(true, false);
-      c.delta!.copy(c.inverse).premultiply(c.object.matrixWorld);
-      c.matrix.copy(c.object.matrixWorld); c.inverse.copy(c.matrix).invert(); c.bvh.getBoundingBox(c.box).applyMatrix4(c.matrix);
+      const now = c.instance === undefined ? c.object.matrixWorld : ((c.object as InstancedMesh).getMatrixAt(c.instance, _m), _m.premultiply(c.object.matrixWorld));
+      c.delta!.copy(c.inverse).premultiply(now);
+      c.matrix.copy(now); c.inverse.copy(c.matrix).invert(); c.bvh.getBoundingBox(c.box).applyMatrix4(c.matrix);
     }
   }
   private near(box: Box3, fn: (c: Collider) => void) {
@@ -84,7 +85,12 @@ export class Physics {
     if ((x1 - x0) * (z1 - z0) > 4096) { for (const c of this.cells.keys()) if (c.enabled && c.box.intersectsBox(box)) fn(c); return; }
     for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const s = this.grid.get(key(x, z)); if (s) for (const c of s) if (!seen.has(c)) { seen.add(c); if (c.enabled && c.box.intersectsBox(box)) fn(c); } }
   }
-  /** Nearest surface along a ray. */
+  /** Distance along a ray to terrain given with addHeight, or null. raycast() itself only sees solid meshes. */
+  raycastTerrain(origin: Vector3, dir: Vector3, max: number): number | null {
+    const under = (t: number) => { const h = this.height(origin.x + dir.x * t, origin.z + dir.z * t); return h !== null && origin.y + dir.y * t < h; }; if (under(0)) return 0;
+    for (let a = 0, st = 0.5; a < max; a += st, st = Math.min(8, st * 1.12)) if (under(Math.min(max, a + st))) { let lo = a, hi = Math.min(max, a + st); for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (under(m)) hi = m; else lo = m; } return hi; } return null;
+  }
+  /** Nearest solid mesh along a ray. */
   raycast(origin: Vector3, dir: Vector3, max: number): { distance: number; normal: Vector3; collider: Collider | null } | null {
     let best = max, normal: Vector3 | null = null, hit: Collider | null = null;
     _b.setFromPoints([origin, _v.copy(dir).multiplyScalar(max).add(origin)]).expandByScalar(0.01);
@@ -107,10 +113,10 @@ export class Physics {
     let res: GroundHit | null = h && { y: 0, point: o.clone().addScaledVector(up, -h.distance), normal: h.normal, collider: h.collider };
     if (up.y > 0.99) {
       const y = this.height(foot.x, foot.z);
-      if (y !== null && y <= o.y + 40 && y >= foot.y - below && (!res || y > res.point.y)) {
+      // Ground far overhead is a hill we are inside (cave, sea bed, tunnel): leave the player be.
+      if (y !== null && y <= foot.y + (res ? 0.5 : 1.5) && y >= foot.y - below && (!res || y > res.point.y)) {
         const e = 0.4, gx = (this.height(foot.x + e, foot.z) ?? y) - (this.height(foot.x - e, foot.z) ?? y), gz = (this.height(foot.x, foot.z + e) ?? y) - (this.height(foot.x, foot.z - e) ?? y);
-        // Under a hill counts as standing on it, unless something solid is between (a cave floor).
-        if (!(res && y > foot.y + above)) res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
+        res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
       }
     }
     if (res) res.y = res.point.y;

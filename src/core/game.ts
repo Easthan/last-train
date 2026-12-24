@@ -1,5 +1,5 @@
 /** The loop, and everything that outlives a world. */
-import { Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Quaternion, Scene, Vector3, WebGLRenderer, WebGLRenderTarget, LinearSRGBColorSpace, type Mesh, type Object3D, type Texture } from 'three';
+import { BoxGeometry, Matrix4, NoToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Quaternion, Scene, Vector3, WebGLRenderer, WebGLRenderTarget, LinearSRGBColorSpace, type Mesh, type Object3D, type Texture } from 'three';
 import './style';
 import { AudioEngine } from './audio';
 import { Env } from './env';
@@ -104,12 +104,15 @@ export class Game {
   /** The train has stopped here: let the player walk out. m is dockMatrix() at the stop. */
   attachDock(space: Space, m: Matrix4) {
     this.dock = m.clone(); this.dockInv.copy(m).invert(); space.physics.mount(this.train.physics, m); const p = this.player;
-    if (p.aboard) { this.reframe(m); p.aboard = false; } p.physics = space.physics;
+    if (p.aboard) { this.reframe(m); p.aboard = false; } p.physics = space.physics; if (space instanceof WorldSpace) space.enterBody();
+    this.skirt?.(); const c = space.physics.addGeometry(this.under, m, { tag: 'train' }); this.skirt = () => space.physics.remove(c);
   }
+  /** Keeps people from walking underneath the carriages. */
+  private under = new BoxGeometry(2.7, 1.05, TRAIN_LENGTH).translate(0, -0.72, TRAIN_LENGTH / 2); private skirt: (() => void) | null = null;
   /** Is the player's body inside the carriages at the platform? */
   get insideDocked() { if (!this.dock) return false; const l = this.player.position.clone().applyMatrix4(this.dockInv); return Math.abs(l.x) < 1.5 && l.y > -0.4 && l.y < 2.6 && l.z > 0 && l.z < TRAIN_LENGTH; }
   /** The doors are shut: from now on the player lives in straight train space. */
-  detachDock(space: Space) { if (!this.dock) return; space.physics.unmount(this.train.physics); this.reframe(this.dockInv); this.dock = null; this.boardTrain(); }
+  detachDock(space: Space) { if (!this.dock) return; space.physics.unmount(this.train.physics); this.skirt?.(); this.skirt = null; this.reframe(this.dockInv); this.dock = null; this.boardTrain(); }
   /** Put the player in train space without a platform (new game). */
   boardTrain(at?: Vector3) { const p = this.player; p.reset(); p.aboard = true; p.physics = this.train.physics; if (at) { p.teleport(at); p.yaw = 0; p.pitch = 0; } }
   private reframe(m: Matrix4) { const p = this.player, f = new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), p.yaw).transformDirection(m); p.position.applyMatrix4(m); p.velocity.transformDirection(m).multiplyScalar(0); p.yaw = Math.atan2(-f.x, -f.z); p.safe.copy(p.position); }
@@ -118,8 +121,8 @@ export class Game {
   update(dt: number) {
     this.time += dt; this.save.data.seconds += dt; this.input.poll(dt);
     if (this.input.pressed.map) this.hud.toggleMap(); if (this.input.pressed.back) this.hud.back();
-    this.travel.update(dt); const p = this.player; if (p.physics) p.update(dt, this.input); this.inTrain = p.aboard || this.insideDocked;
-    this.placeCamera(dt); this.findNear(); if (this.input.pressed.use) this.near?.use(); this.hud.update(dt);
+    this.travel.update(dt); const p = this.player; if (p.physics) { const n = Math.max(1, Math.ceil(dt * 61)); for (let i = 0; i < n; i++) { p.update(dt / n, this.input, i === 0, dt); this.input.look.x = this.input.look.y = 0; this.input.pressed.jump = false; } } this.inTrain = p.aboard || this.insideDocked;
+    this.placeCamera(dt); this.findNear(); if (this.input.pressed.use) this.near?.use(); if (this.input.pressed.alt && !p.aboard) this.travel.space.currentAction?.use(); this.hud.update(dt);
     this.roofT -= dt; if (this.roofT < 0) { this.roofT = 0.3; Env.sheltered = this.inTrain || (!p.aboard && !!p.physics?.raycast(p.position.clone().addScaledVector(p.up, 1.8), p.up, 14)); }
   }
   private eyeP = new Vector3(); private eyeQ = new Quaternion();
@@ -146,7 +149,7 @@ export class Game {
   start() {
     let last = performance.now(); const loop = (now: number) => {
       requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; this.slice = performance.now(); if (this.paused) { this.render(); return; }
-      this.update(Math.min(0.05, raw)); this.render(); this.adapt(raw);
+      this.adapt(raw); this.update(Math.min(0.05, raw)); this.render();
     }; requestAnimationFrame(loop);
   }
   /** Drop resolution gently when frames run long; win it back when they do not. */

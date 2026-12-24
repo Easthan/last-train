@@ -32,10 +32,11 @@ export class Player {
   onLand?: (speed: number) => void;
   onFall?: () => void;
   readonly safe = new Vector3();
+  private carried = new Vector3(); private wasOn = false;
   private wantFly = false; private bob = 0; private bobAmp = 0; private eyeDrop = 0; private stepDist = 0; private coyote = 0; private jumpBuf = 0; private safeT = 0;
   private eyeY = 0; private kick = 0;
 
-  reset(tuning = true) { if (tuning) this.tuning = { ...DEFAULT_TUNING }; this.gravityField = null; this.mode = 'walk'; this.wantFly = false; this.up.set(0, 1, 0); this.tilt.identity(); this.velocity.set(0, 0, 0); this.killY = -200; this.frozen = false; this.kick = 0; }
+  reset(tuning = true) { if (tuning) this.tuning = { ...DEFAULT_TUNING }; this.gravityField = null; this.mode = 'walk'; this.wantFly = false; this.up.set(0, 1, 0); this.tilt.identity(); this.velocity.set(0, 0, 0); this.killY = -200; this.frozen = false; this.kick = 0; this.carried.set(0, 0, 0); this.wasOn = false; }
   /** Free flight in the look direction (gliding suits, zero gravity). Turn off to fall again. */
   setFlying(on: boolean) { this.wantFly = on; }
   teleport(p: Vector3 | [number, number, number], look?: Vector3 | [number, number, number]) {
@@ -51,18 +52,28 @@ export class Player {
   /** Throw the player: jump pads, geysers, gusts. */
   launch(v: Vector3) { this.velocity.copy(v); this.grounded = false; this.coyote = 0; this.position.addScaledVector(this.up, 0.06); }
 
-  update(dt: number, input: Input) {
+  /** first and frame: a long frame is walked in several short steps, but platforms move once a frame. */
+  update(dt: number, input: Input, first = true, frame = dt) {
     this.yaw -= input.look.x; this.pitch = clamp(this.pitch - input.look.y, -1.5, 1.5);
     const before = this.position.clone();
     if (this.gravityField) {
       const u = this.gravityField(this.position, new Vector3()).normalize();
       const turn = new Quaternion().setFromUnitVectors(this.up, u); const part = new Quaternion().slerp(turn, 1 - Math.exp(-9 * dt));
       this.tilt.premultiply(part).normalize(); this.up.copy(Y).applyQuaternion(this.tilt);
+    } else if (this.up.y < 0.99999) {
+      // The field is gone: ease back upright, keeping the view where it was.
+      const turn = this.up.y < -0.999 ? new Quaternion().setFromAxisAngle(X, 0.05) : new Quaternion().slerp(new Quaternion().setFromUnitVectors(this.up, Y), 1 - Math.exp(-6 * dt));
+      this.tilt.premultiply(turn).normalize(); this.up.copy(Y).applyQuaternion(this.tilt); if (this.up.y > 0.9999) { const f = new Vector3(0, 0, -1).applyAxisAngle(Y, this.yaw).applyQuaternion(this.tilt); this.yaw = Math.atan2(-f.x, -f.z); this.up.copy(Y); this.tilt.identity(); }
     }
-    if (this.frozen) { this.velocity.set(0, 0, 0); return; }
     const t = this.tuning, up = this.up, P = this.physics;
     // Ride whatever is underfoot.
-    const c = this.ground?.collider; if (this.grounded && c?.delta) this.position.applyMatrix4(c.delta);
+    const c = this.ground?.collider; if (this.grounded) {
+      if (c?.delta && first) {
+        const p0 = this.position.clone(); this.position.applyMatrix4(c.delta); this.carried.copy(this.position).sub(p0).divideScalar(Math.max(frame, 1e-4)); if (this.carried.lengthSq() > 3600) this.carried.set(0, 0, 0);
+        const e = c.delta.elements, f = new Vector3(e[0], e[1], e[2]).applyQuaternion(this.tilt.clone().invert()); this.yaw += Math.atan2(-f.z, f.x); before.copy(this.position);
+      } else if (!c?.delta) this.carried.set(0, 0, 0);
+    }
+    if (this.frozen) { this.velocity.set(0, 0, 0); return; }
 
     const surf = P.water?.(this.position) ?? null, depth = surf === null ? -1 : surf - this.position.y;
     const mode = this.wantFly ? 'fly' : depth > 1.15 || (this.mode === 'swim' && depth > 0.95) ? 'swim' : 'walk';
@@ -79,18 +90,21 @@ export class Player {
       this.grounded = false;
     } else {
       const want = f.multiplyScalar(input.move.y).addScaledVector(r, input.move.x).multiplyScalar(run * (depth > 0.5 ? 0.6 : 1));
+      // Leaving a moving platform keeps its speed; in the air you steer relative to it.
+      if (!this.grounded) { if (this.wasOn) this.velocity.add(this.carried); want.add(this.carried).addScaledVector(up, -this.carried.dot(up)); } this.wasOn = false;
       const vUp = this.velocity.dot(up), flat = this.velocity.clone().addScaledVector(up, -vUp);
       const k = this.grounded ? t.accel : t.accel * t.airControl * (want.lengthSq() > 0.01 ? 1 : 0.15);
       flat.lerp(want, 1 - Math.exp(-k * dt));
       this.coyote = this.grounded ? 0.12 : this.coyote - dt; this.jumpBuf = input.pressed.jump ? 0.14 : this.jumpBuf - dt;
       let v = vUp;
-      if (this.jumpBuf > 0 && this.coyote > 0) { v = t.jump; this.grounded = false; this.coyote = 0; this.jumpBuf = 0; }
+      if (this.jumpBuf > 0 && this.coyote > 0) { v = t.jump + Math.max(0, this.grounded ? this.carried.dot(up) : 0); if (this.grounded) flat.add(this.carried).addScaledVector(up, -this.carried.dot(up)); this.grounded = false; this.coyote = 0; this.jumpBuf = 0; }
       else if (!this.grounded) v = Math.max(-t.maxFall, v - t.gravity * (v > 0 && !input.jump ? 1.6 : 1) * dt); else v = Math.min(0, v);
       this.velocity.copy(flat).addScaledVector(up, v);
     }
     // Move in small steps so nothing thin is jumped through.
     const dist = this.velocity.length() * dt, n = Math.max(1, Math.ceil(dist / 0.22)), h = dt / n, was = this.grounded, fall = -this.velocity.dot(up);
     for (let i = 0; i < n; i++) this.move(h, was);
+    this.wasOn = was && !this.grounded && this.velocity.dot(up) < t.jump * 0.8 && this.carried.lengthSq() > 0;
     const moved = this.position.distanceTo(before);
     if (this.grounded && !was && this.mode === 'walk') { if (fall > 3) { this.eyeDrop = Math.min(0.35, fall * 0.022); this.onLand?.(fall); } const b = this.ground?.collider?.bounce; if (b) this.launch(this.velocity.clone().addScaledVector(up, b)); }
     const speed = Math.hypot(this.velocity.x, this.velocity.z);

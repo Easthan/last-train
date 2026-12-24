@@ -64,8 +64,11 @@ export function buildTrack(path: RailPath, look: TrackLook = {}): Group {
   } return G;
 }
 /** A plain platform slab beside the stop, already solid. Dress it, or build your own with the same edge and height. */
-export function buildPlatform(space: Space, arrival: RailPath, side: 'left' | 'right', o: { length?: number; width?: number; color?: ColorRepresentation; edge?: ColorRepresentation; tag?: string } = {}): { group: Group; /** local (across from the edge, up from the top, back from the nose) → world */ point(across: number, up: number, back: number): Vector3 } {
+export function buildPlatform(space: Space, arrival: RailPath, side: 'left' | 'right', o: { length?: number; width?: number; color?: ColorRepresentation; edge?: ColorRepresentation; tag?: string; /** Slopes down to the ground at both ends; on unless false. */ ramps?: boolean } = {}): { group: Group; /** local (across from the edge, up from the top, back from the nose) → world */ point(across: number, up: number, back: number): Vector3 } {
   const len = o.length ?? TRAIN_LENGTH + 12, w = o.width ?? 7, k = side === 'left' ? -1 : 1, G = new Group(); G.name = 'platform'; const m = arrival.pose(arrival.length); G.applyMatrix4(m);
-  const slab = new Mesh(new BoxGeometry(w, 1.3, len), matte(o.color ?? '#a89a86')); slab.position.set(k * (PLATFORM.edge + w / 2), PLATFORM.height - 0.65, TRAIN_LENGTH / 2); slab.receiveShadow = slab.castShadow = true; const lip = new Mesh(new BoxGeometry(0.35, 0.02, len), matte(o.edge ?? '#e9d9a8')); lip.position.set(k * (PLATFORM.edge + 0.35), PLATFORM.height + 0.012, TRAIN_LENGTH / 2); lip.receiveShadow = true; lip.userData.noCollide = true; G.add(slab, lip); space.solid(G, { tag: o.tag ?? 'stone' });
+  const slab = new Mesh(new BoxGeometry(w, 1.3, len), matte(o.color ?? '#a89a86')); slab.position.set(k * (PLATFORM.edge + w / 2), PLATFORM.height - 0.65, TRAIN_LENGTH / 2); slab.receiveShadow = slab.castShadow = true; const lip = new Mesh(new BoxGeometry(0.35, 0.02, len), matte(o.edge ?? '#e9d9a8')); lip.position.set(k * (PLATFORM.edge + 0.35), PLATFORM.height + 0.012, TRAIN_LENGTH / 2); lip.receiveShadow = true; lip.userData.noCollide = true; G.add(slab, lip); if (o.ramps !== false) for (const e of [-1, 1]) { // A slope down at each end, so nobody who jumps off is stranded.
+    const r = new Mesh(new BoxGeometry(w, 0.3, 7), slab.material); r.rotation.x = e * 0.34; r.position.set(k * (PLATFORM.edge + w / 2), PLATFORM.height - 0.15 - Math.sin(0.34) * 3.5 + 0.008, TRAIN_LENGTH / 2 + e * (len / 2 + Math.cos(0.34) * 3.5 - 0.05)); r.receiveShadow = true; G.add(r);
+  }
+  space.solid(G, { tag: o.tag ?? 'stone' });
   return { group: G, point: (a, u, b) => new Vector3(k * (PLATFORM.edge + a), PLATFORM.height + u, b).applyMatrix4(m) };
 }
