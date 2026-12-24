@@ -18,7 +18,9 @@ let t; try {
   if (part === 'live') {
     t = await open({ url: s.url, query: 'quality=low', w: 480, h: 270, live: true, out: '/tmp/shots/live' }); await t.shot('title'); await t.page.keyboard.press('Enter');
     await t.ev(() => { const g = __LT.game; window.__f = { n: 0, dark: 0, last: 0, gaps: [], res: new Set() }; const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d', { willReadFrequently: true });
-      const o = g.adapt?.bind(g); if (o) g.adapt = (d) => { o(d); x.clearRect(0, 0, 16, 9); x.drawImage(g.renderer.domElement, 0, 0, 16, 9); const p = x.getImageData(0, 0, 16, 9).data; let q = 0; for (let i = 0; i < p.length; i += 4) q += p[i] + p[i + 1] + p[i + 2]; q /= 432; const f = window.__f; f.n++; f.res.add(g.renderer.domElement.width); if (q < 3 && f.last > 20) f.dark++; f.last = q; }; });
+      const read = () => { x.clearRect(0, 0, 16, 9); x.drawImage(g.renderer.domElement, 0, 0, 16, 9); const p = x.getImageData(0, 0, 16, 9).data; let q = 0; for (let i = 0; i < p.length; i += 4) q += p[i] + p[i + 1] + p[i + 2]; return q / 432; };
+      const f = window.__f; let end = null; for (const k of ['adapt', 'render']) { const o = g[k]?.bind(g); if (o) g[k] = (...a) => { const r = o(...a); end = read(); f.res.add(g.renderer.domElement.width); return r; }; }
+      const tick = () => { if (end !== null) { f.n++; if (end < 3 && f.last > 20) f.dark++; f.last = end; end = null; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
     await t.page.waitForTimeout(22000); const f = await t.ev(() => ({ ...__f, res: [...__f.res] })); say(f.n > 0 && f.dark === 0, 'no black frames as resolution adapts', f); await t.shot('end');
   }
   if (part === 'map') {
