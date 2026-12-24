@@ -49,17 +49,17 @@ const def: PassageDef = {
     await ctx.breathe();
     // The singers. A head like a ship's bow, four wings, sails of light along the spine.
     const LEN = 27; // half length
-    const beast = (() => {
+    const beast = await (async () => {
       const s = new Shape(), limb: number[] = [], glow: number[] = [];
       const mark = (lf: (x: number, y: number, z: number) => number, gl: (x: number, y: number, z: number) => number) => { const q = s.parts[s.parts.length - 1].getAttribute('position'); for (let i = 0; i < q.count; i++) { limb.push(lf(q.getX(i), q.getY(i), q.getZ(i))); glow.push(gl(q.getX(i), q.getY(i), q.getZ(i))); } };
       const prof = (v: number) => 6.6 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.02 + v * 0.98) ** 0.62), 0.85) * (1 - 0.55 * smooth(0.45, 0.95, v)) + 0.5;
       const back = (p: Vector3) => { const w = prof((p.z + LEN) / (2 * LEN)); return p.y / w; };
       s.add(sheet(40, 64, (a, v, o) => {
-        const t = a * 6.2832, w = prof(v), y = Math.sin(t), x = Math.cos(t), jaw = smooth(0.42, 0.12, v) * smooth(0, 0.05, v);
+        const t = a * 6.2832, w = prof(v) * Math.sqrt(Math.min(1, v / 0.07 + 0.0004)), y = Math.sin(t), x = Math.cos(t), jaw = smooth(0.42, 0.12, v) * smooth(0, 0.05, v);
         const groove = y < -0.1 ? 1 - 0.05 * Math.max(0, Math.sin(t * 22)) * smooth(0.6, 0.2, v) * smooth(0.02, 0.1, v) : 1, lip = 1 + 0.10 * Math.exp(-(((y + 0.12) / 0.09) ** 2)) * jaw;
         o.set(x * w * (1.12 + 0.18 * jaw) * groove * lip, (y > 0 ? y * w * (0.86 - 0.22 * jaw) : y * w * (0.8 + 0.28 * jaw) * groove) + 0.6 * smooth(0.8, 1, v), -LEN + v * 2 * LEN);
-      }), {}, (p) => { const b = back(p) + 0.18 * fbm(p.x * 0.2, p.z * 0.14, 3, 3), c = col('#e9dcc4', '#24406e', smooth(-0.32, 0.02, b)); if (b > 0) c.lerp(col('#10224a', '#5a3f86', noise3(p.x * 0.18, p.y * 0.2, p.z * 0.12)), smooth(0.1, 0.8, b)); return c; });
-      mark(() => 0, () => 0);
+      }), {}, (p) => { const b = back(p) + 0.18 * fbm(p.x * 0.2, p.z * 0.14, 3, 3), c = col('#e9dcc4', '#24406e', smooth(-0.32, 0.02, b)); if (b > 0) c.lerp(col('#10224a', '#5a3f86', noise3(p.x * 0.18, p.y * 0.2, p.z * 0.12)), smooth(0.1, 0.8, b)); else { const st = Math.cos(Math.atan2(p.y / 0.95, p.x / 1.15) * 26); c.lerp(col('#7a6f9a', '#fff0d2', 0.5 + 0.5 * st), 0.75 * smooth(20, 4, p.z) * smooth(-0.15, -0.4, b)); } return c; });
+      mark(() => 0, () => 0); await ctx.breathe();
       const wing = (k: number, z: number, y: number, span: number, ch: number, sweep: number, dr: number) => { s.add(sheet(14, 6, (a, v, o) => { const x = a * span, c = ch * (1 - a * 0.92) ** 0.7 * (1 + 0.5 * a * (1 - a)), sc = v > 0.75 ? 0.6 * Math.abs(Math.sin(a * 22)) * (1 - a) : 0; o.set(k * (3.6 + x), y + dr * a * a - 0.25 * Math.sin(v * Math.PI) * -1 * (1 - a), z + sweep * a ** 1.4 + (v - 0.35) * c + sc); }), {}, (p) => col('#2b4a80', '#8f7ad8', smooth(0.1, 1, (Math.abs(p.x) - 3.6) / span))); mark((x) => Math.max(0, Math.abs(x) - 4) / span, (x) => 0.35 * smooth(0.5, 1, (Math.abs(x) - 3.6) / span)); };
       for (const k of [-1, 1]) {
         wing(k, -9, -2.2, 25, 10, 15, -2); wing(k, 8, -0.6, 11, 5.5, 8, 0);
@@ -70,11 +70,12 @@ const def: PassageDef = {
         for (let i = 0; i < 26; i++) { const v = 0.13 + i * 0.031, w = prof(v), a = 0.30 + 0.26 * Math.sin(i * 0.9), jaw = smooth(0.42, 0.12, v); s.ball(i % 5 === 0 ? 0.42 : 0.24, { p: [k * Math.cos(a) * w * (1.13 + 0.18 * jaw), Math.sin(a) * w * (0.86 - 0.22 * jaw), -LEN + v * 2 * LEN] }, i % 5 ? '#7af0ff' : '#ffd890', 0); mark(() => 0, () => 2.2); }
         s.add(tube([V(k * 2, -4.2, -LEN + 3), V(k * 5, -8, -LEN + 8), V(k * 6, -9, -LEN + 17), V(k * 4.6, -9.6, -LEN + 28)], (t) => 0.24 * (1 - t * 0.8), { seg: 14, ring: 4 }), {}, '#b9a0f0'); mark(() => 0, (_x, _y, z) => smooth(-LEN + 12, -LEN + 28, z) * 1.2);
       }
+      await ctx.breathe();
       // sails
       for (let i = 0; i < 9; i++) { const v = 0.24 + i * 0.075, w = prof(v), h = (4.6 - Math.abs(i - 2.6) * 0.5) * 1.15; s.add(sheet(4, 5, (a, q, o) => o.set(0, w * 0.8 + q * h, -LEN + v * 2 * LEN + (a - 0.5) * 3.7 * (1 - q * 0.75) + q * q * 3.4)), {}, (p) => col('#3a5cc0', '#6ff5e0', smooth(w * 0.8, w * 0.8 + h, p.y))); mark(() => 0, (_x, y) => 0.25 + 0.9 * smooth(w * 0.8, w * 0.8 + h, y)); }
       // the long banner of the tail
       for (const k of [-1, 0, 1]) { s.add(sheet(1, 26, (a, v, o) => o.set(k * 1.6 + k * v * 3 + (a - 0.5) * 0.9 * (1 - v), 1.1 + (a - 0.5) * 0.7 * (1 - v), LEN + 1 + v * 24)), {}, (p) => col('#7a6ae0', '#7af0ff', (p.z - LEN) / 24)); mark(() => 0, () => 0.7); }
-      const g = s.build(); g.setAttribute('aLimb', new BufferAttribute(new Float32Array(limb), 1)); g.setAttribute('aGlow', new BufferAttribute(new Float32Array(glow), 1)); return g;
+      await ctx.breathe(); const g = s.build(); g.setAttribute('aLimb', new BufferAttribute(new Float32Array(limb), 1)); g.setAttribute('aGlow', new BufferAttribute(new Float32Array(glow), 1)); return g;
     })();
     await ctx.breathe();
     const skinM = sky.matte({ side: 2 }, {
@@ -143,7 +144,7 @@ const def: PassageDef = {
 
     // The way out: a bank of moonlit cloud.
     const veil: Puff[] = [], bank: Puff[] = [];
-    for (let i = 0; i < (low ? 26 : 44); i++) { const s = r.range(top + 330, L), k = r.sign(), z = r.range(38, 80), p = at(s, k * r.range(z + 25, 300), r.range(-70, -8)); if (tr.dist(p) > z + 14) bank.push({ p, size: z, a: r.range(0.35, 0.7), stretch: 1.5 }); }
+    for (let i = 0; i < (low ? 26 : 44); i++) { const s = r.range(top + 330, L), k = r.sign(), z = r.range(38, 80), p = at(s, k * r.range(z + 25, 300), r.range(z - 58, 12)); if (tr.dist(p) > z + 14) bank.push({ p, size: z, a: r.range(0.35, 0.7), stretch: 1.5 }); }
     puffs(sp, bank, { s: [S0, L], reach: 0, color: '#b8cee4', shade: '#4f6f9c', near: 0.5 });
     for (let s = L - 420; s < L; s += 14) { const k = smooth(L - 430, L - 160, s); for (let j = 0; j < 2; j++) veil.push({ p: tr.off(s, r.sign() * r.range(15, 42), r.range(-16, 15)), size: r.range(15, 30), a: 0.2 + 0.4 * k }); }
     puffs(sp, veil, { s: [S0, L], reach: 0, color: '#cfe0f0', shade: '#5f7fa8' });

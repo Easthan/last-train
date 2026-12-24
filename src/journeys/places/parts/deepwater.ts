@@ -14,14 +14,14 @@ export interface Water { y: number; under: boolean; below: Sky }
  * The sea at height y. `below` are the sky keys used whenever the eye is under it; the place's own keys are for above.
  * [a, b] is the stretch of track (straight in plan) on which the train crosses the surface; cross is where the eyes go through.
  */
-export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: number; cross: number; amp?: number; deep?: string; shallow?: string; foam?: number; reach?: [number, number]; bubbles?: number }): Water {
+export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: number; cross: number; amp?: number; deep?: string; shallow?: string; foam?: number; reach?: [number, number]; bubbles?: number; veil?: (u: number) => number }): Water {
   const below = new Sky(new Scene(), o.below), w: Water = { y: o.y, under: false, below }, amp = o.amp ?? 1, tr = sp.track, sky = sp.sky;
   const U = {
     uY: { value: o.y }, uAmp: { value: amp }, uUnder: { value: 0 }, uIn: { value: 0 }, uNose: { value: new Vector3() }, uFwd: { value: new Vector3() }, uS: { value: 0 }, uBub: { value: 0 },
     uAT: { value: new Color() }, uAH: { value: new Color() }, uWT: { value: new Color() }, uWH: { value: new Color() }, uWB: { value: new Color() }, uSunC: { value: new Color() },
-    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 },
+    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 }, uVeil: { value: 0 }, uAG: { value: new Color() }, uAD: { value: new Vector3(0, 1, 0) },
   };
-  const head = `uniform vec3 uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam; ${WAVE} ${AURORA}`;
+  const head = `uniform vec3 uAG,uAD,uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam,uVeil; ${WAVE} ${AURORA}`;
   // The surface: rings around the eye, fine near and coarse far.
   const SEG = 72, pos: number[] = [0, 0, 0], idx: number[] = []; let rad = 0.7, rings = 0;
   while (rad < 6500) { for (let i = 0; i < SEG; i++) { const a = (i / SEG) * Math.PI * 2; pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad); } rad *= 1.1; rings++; }
@@ -59,7 +59,8 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
         col.rgb = mix(mir, air, win);
         float c = pow(1.0 - abs(kn(vec3(p * 0.35, t * 0.5)) * 2.0 - 1.0), 6.0) + pow(1.0 - abs(kn(vec3(p * 0.9 + 4.0, t * 0.7)) * 2.0 - 1.0), 8.0) * 0.6;
         col.rgb += (uWT * 0.6 + uSunC * 0.25) * c * 0.6 * (0.15 + exp(-dist * 0.018)); 
-      }`,
+      }
+      col.rgb = mix(col.rgb, kSky(V), uVeil);`,
   });
   const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; sp.add(me, o.reach, 0);
   // The skin of water on the glass: a ribbon either side of the train. Below the waterline it shows the sea, above it the air.
@@ -86,7 +87,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
         float d = max(0.0, -e); vec3 c = wat * 0.9 + uWT * exp(-d * 1.6) * 0.55; float ray = kn(vec3(vS.x * 1.1 + vS.y * 0.7, 3.0, t * 0.7)); c += uWT * pow(ray, 3.0) * 0.5 * exp(-d * 0.5);
         col = vec4(c, 0.80); col.rgb = mix(col.rgb, white, clamp(bub * 0.9 + smoothstep(0.55, 0.95, sheetN) * uBub * 0.6, 0.0, 0.9)); col.rgb = mix(col.rgb, white * 1.15, line * 0.9); col.a = mix(col.a, 1.0, line);
       } else if (e > 0.0) {
-        vec3 air = V.y > 0.0 ? mix(uAH, uAT, V.y) : mix(uAH, uDeep, 0.3); col = vec4(mix(air, white * 1.15, line), 0.8);
+        vec3 air = V.y > 0.0 ? mix(uAH, uAT, V.y) : mix(uAH, uDeep, 0.3); { float s = max(dot(V, uAD), 0.0); air += uAG * (pow(s, 7.0) * 0.75 + pow(s, 1.5) * 0.3) + uSunC * smoothstep(0.9985, 0.9995, s) * 3.0; float cl = V.y > 0.0 ? smoothstep(0.42, 0.7, kfbm(vec3(V.xz / (V.y + 0.12) * vec2(1.1, 2.4) + t * 0.004, 2.0))) : 0.0; air = mix(air, uAH * 1.1, cl * 0.6); if (uAur > 0.01) air += aur(V) * step(0.0, V.y); else air = max(vec3(0.0), mix(vec3(dot(air, vec3(0.3, 0.5, 0.2))), air, 1.32) - vec3(0.0, 0.02, 0.0)); } col = vec4(mix(air, white * 1.15, line), 0.82);
       } else {
         float sh = smoothstep(0.62 - 0.35 * uBub, 1.0, sheetN + bub * 0.25) * uBub; float a = clamp(bub * 0.75 * smoothstep(0.0, 0.15, uBub) + sh * 0.85, 0.0, 0.94); a = max(a, line);
         col = vec4(white, a); if (a < 0.01) discard;
@@ -103,7 +104,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
     U.uIn.value = ins; cu.visible = cu.visible && ins > 0;
     w.under = t.eye.y < o.y + wave(t.eye.x, t.eye.z, T) * amp; U.uUnder.value = w.under ? 1 : 0;
     U.uBub.value = (o.bubbles ?? 1) * smooth(o.cross - 70, o.cross + 10, t.s) * (1 - smooth(o.cross + 60, o.cross + 230, t.s));
-    U.uAur.value = A.aurora; U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
+    U.uAur.value = A.aurora; U.uVeil.value = o.veil?.(t.u) ?? 0; U.uAG.value.copy(A.glow).multiplyScalar(A.glowAmount); U.uAD.value.copy(A.sun).normalize(); U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
     if (w.under) {
       for (const k of ['top', 'horizon', 'bottom', 'glow', 'sunColor', 'hemiSky', 'hemiGround'] as const) A[k].copy(B[k]);
       for (const k of Object.keys(below.uniforms)) { const v = below.uniforms[k].value; if (k === 'kTime' || k === 'kU') continue; if (typeof v === 'number') sky.uniforms[k].value = v; else if (v instanceof Vector3) (sky.uniforms[k].value as Vector3).copy(v); }
@@ -182,3 +183,13 @@ export function shoals(sp: Space, o: { geo: BufferGeometry; schools: { p: Vector
 /** GLSL: a net of light on things below a sunlit surface. Use as a matte `fragment`. */
 export const caustic = (y: number, k = 1, reach = 90) => `{ vec3 q = vKW; float dn = max(0.0, ${y.toFixed(1)} - q.y); float c1 = kn(vec3(q.xz * 0.16 + q.y * 0.05, kTime * 0.35)), c2 = kn(vec3(q.zx * 0.23 - q.y * 0.04 + 9.0, kTime * 0.45)); float c = pow(1.0 - abs(c1 - c2) * 1.3, 9.0);
   gl_FragColor.rgb += kSunColor * vec3(0.55, 1.0, 0.85) * c * ${k.toFixed(2)} * exp(-dn / ${reach.toFixed(1)}) * step(q.y, ${y.toFixed(1)}) * smoothstep(-0.2, 0.7, dot(normalize(cross(dFdx(vKW), dFdy(vKW))) * sign(dot(cross(dFdx(vKW), dFdy(vKW)), -vKRay)), vec3(0.0, 1.0, 0.0)) + 0.35); }`;
+
+/** Soft round glows around lamps. Unlike added puffs they vanish in fog instead of whitening it. */
+export function glows(sp: Space, list: { p: Vector3; size: number; a: number; color: string }[], s: [number, number], power: { value: number } = { value: 1 }) {
+  const g = new InstancedBufferGeometry(), c = new Color(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('aP', new InstancedBufferAttribute(new Float32Array(list.flatMap((l) => [l.p.x, l.p.y, l.p.z, l.size])), 4)); g.setAttribute('aC', new InstancedBufferAttribute(new Float32Array(list.flatMap((l) => { c.set(l.color); return [c.r, c.g, c.b, l.a]; })), 4)); g.instanceCount = list.length; g.boundingSphere = new Sphere(new Vector3(), Infinity);
+  const m = sp.sky.shader({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: 'fade', uniforms: { uPow: power }, head: 'attribute vec4 aP, aC; varying vec2 vP; varying vec4 vC; uniform float uPow;',
+    vertex: 'vec3 rt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); wp = aP.xyz + (rt * position.x + up * position.y) * aP.w; vP = position.xy; vC = aC; vC.a *= uPow * (0.9 + 0.1 * sin(kTime * 2.0 + aP.x)) * smoothstep(aP.w * 0.2, aP.w, distance(aP.xyz, cameraPosition));',
+    fragment: 'float d = length(vP); col = vec4(vC.rgb, vC.a * (pow(max(0.0, 1.0 - d), 2.4) + 0.4 * pow(max(0.0, 1.0 - d * 2.4), 2.0)));' });
+  const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = 12; return sp.add(me, s, 0);
+}

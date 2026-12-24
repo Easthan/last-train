@@ -25,6 +25,11 @@ Each file in `places/` is one place the train passes through between worlds (35 
 - Materials: `sp.sky.matte({}, {rim, grain, grainSize, grainY, glowVertex, vertex, fragment, head, uniforms})` (default), `.glossy` (metal, ice), `.shader({...})` (free-form,
   see falls in the reference). All melt into the sky colour behind them. Every custom material must come from these.
 - Shapes: `Shape` (merged, vertex painted), `tube`, `sheet`, `warp`, `paint`, `col`. Ground: `terrain`, `sea`. Air: `motes`, `puffs`, `cloudGeo`+`cloudMat`, `flock`.
+- `dress.ts` hangs lamps along the first and last 175 m of every place (5.7 m arches underground) and sets the doorway style: leave 9 m clear around the track there.
+- Lamp glows: `puffs(sp, list, { add: true, halo: true, near: 0.05, drift: 0 })`.
+- New places must be added to `catalog.ts`.
+- Never wrap `material.onBeforeCompile`; use `fragment`, `head`, `headFrag`.
+- The game has no tone mapping in materials: colours above about 1.2 bloom. Ride for real: `npm run ride -- _example _proving --places a,b --view L`.
 - Sound: `Score.for(sp, {...})` with a key, scale, chords, tune and voice levels along the ride.
 - Need something the kit lacks? Write it inside your own file.
 

@@ -120,7 +120,7 @@ const def: PassageDef = {
       const dp = o.depth ?? 14, c = q.pick(WALL); slab(k, mul(m, T(0, ht / 2, -dp / 2)), w, ht, dp, at, c);
       slab(k, mul(m, T(0, ht + 1.2, -dp / 2)), w + 5, 2.4, dp + 5, at, '#fff6e8'); slab(k, mul(m, T(0, ht + 3.4, -dp / 2)), w + 2, 2, dp + 2, at, '#f3d6cf'); slab(k, mul(m, T(0, 1.4, -dp / 2)), w + 3, 2.8, dp + 3, at, '#e9cfd8');
       const cut = (x: number, y: number, cw: number, ch: number, d: number) => {
-        const small = Math.min(cw, ch / 2.3), min = o.min ?? 6;
+        const small = Math.min(cw, ch / 2.3), min = (o.min ?? 6) * (low ? 1.4 : 1);
         if (d > 0 && small > min && (small > min * 3.4 || q() < 0.72)) { const f = q.range(0.36, 0.64); if (cw * 1.7 > ch) { cut(x - cw / 2 + (cw * f) / 2, y, cw * f, ch, d - 1); cut(x + cw / 2 - (cw * (1 - f)) / 2, y, cw * (1 - f), ch, d - 1); } else { cut(x, y, cw, ch * f, d - 1); cut(x, y + ch * f, cw, ch * (1 - f), d - 1); if (q() < 0.6) slab(k, mul(m, T(x, y + ch * f, 0.5)), cw * 0.96, 0.8, 2.4, at, '#fff6e8'); } return; }
         // the piece: a door that fits, now and then on its side or its head
         const side = cw > ch * 1.1, z = Math.min(side ? ch / 1.75 : cw / 1.75, (side ? cw : ch) / 2.75) * q.range(0.8, 1); if (z < 1.6) return;
@@ -138,14 +138,14 @@ const def: PassageDef = {
     // The first doors: small ones, alone in the white, then more.
     for (let i = 0; i < 15; i++) { const s = 120 + i * 24, k = i % 2 ? 1 : -1, z = lerp(2, 5.5, i / 14) * r.range(0.8, 1.2), m = beside(s, k * r.range(11, 26 + i), r.range(-1.5, 2.5) + (z > 4 ? -3 : 0), 0.5, i > 6 ? r.pick([0, 0, 0.5, -0.4, Math.PI]) : 0); door(K, mul(m, S(z)), s, r); K.doors[K.doors.length - 1].leaf = LEAF[i % 9]; K.doors[K.doors.length - 1].shut = i === 9; slab(K, mul(m, T(0, 1.05 * z, -0.35 * z)), 1.5 * z, 2.5 * z, 0.6 * z, s, '#fff1e0'); }
     // The street: walls of doors at every distance.
-    for (let i = 0; i < 15; i++) { const s = 235 + i * 46, k = i % 2 ? 1 : -1, near = i % 4 < 2, w = r.range(42, 74), ht = r.range(60, 150); facade(K, beside(s, k * (near ? r.range(46, 66) : r.range(95, 150)), -r.range(38, 60), r.range(0.3, 0.7)), w, ht, s, r, { min: near ? 5 : 8 }); }
+    for (let i = 0; i < 15; i++) { const s = 235 + i * 46, k = i % 2 ? 1 : -1, near = i % 4 < 2, w = r.range(42, 74), ht = r.range(60, 150); facade(K, beside(s, k * (near ? r.range(46, 66) : r.range(95, 150)), -r.range(38, 60), r.range(0.3, 0.7)), w, ht, s, r, { min: near ? 5.8 : 9 }); }
     for (let i = 0; i < 6; i++) { const s = 300 + i * 105, m = beside(s, 0, 24 + i * 5, 0); const f = tr.at(s); m.copy(new Matrix4().compose(f.p.clone().add(new Vector3(0, -40, 0)), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-f.fwd.x, -f.fwd.z)), new Vector3(1, 1, 1))); K.arcs.push({ m: mul(m, S(17 + i * 2, 17 + i * 2, 13)), at: s }); }
     await ctx.breathe();
 
     // The well: a round shaft of doors the line climbs around.
     const C = new Vector3(); { let n = 0; for (let s = W0 + 180; s < W1 - 180; s += 20) { C.add(tr.at(s).p); n++; } C.multiplyScalar(1 / n); }
     let wi = 0;
-    for (let s = W0 + 120; s < W1 - 40; s += low ? 66 : 58) { const y = tr.at(s).p.y; facade(K, beside(s, h * r.range(56, 76), -r.range(60, 80) - (y - C.y) * 0.2, 0.18, 0), 60, 170 + (wi++ % 3) * 26, s, r, { min: 6, wild: 0.4 }); }
+    for (let s = W0 + 120; s < W1 - 40; s += low ? 66 : 58) { const y = tr.at(s).p.y; facade(K, beside(s, h * r.range(56, 76), -r.range(60, 80) - (y - C.y) * 0.2, 0.18, 0), 60, 170 + (wi++ % 3) * 26, s, r, { min: 7, wild: 0.4 }); }
     for (let i = 0; i < 9; i++) { const s = W0 + 150 + i * 80, x = h * r.range(18, 30), z = r.range(2.5, 6); const m = beside(s, x, r.range(-3, 3), 0.4, r.pick([0, 0.8, -0.7, Math.PI])); door(K, mul(m, S(z)), s, r); slab(K, mul(m, T(0, 1.05 * z, -0.35 * z)), 1.5 * z, 2.5 * z, 0.6 * z, s, '#fff1e0'); }
     await ctx.breathe();
 
@@ -182,7 +182,7 @@ const def: PassageDef = {
         }
       };
       put(slabG, plaster, k.slabs); if (k.flights.length) put(flightG, stoneD, k.flights); if (k.arcs.length) put(arcadeG, stone, k.arcs);
-      const size2 = (d: D) => Math.cbrt(Math.abs(d.m.determinant())), big = k.doors.filter((d) => size2(d) > 7.5 || (!parent && tr.dist(new Vector3().setFromMatrixPosition(d.m)) < 34)), sm = k.doors.filter((d) => !big.includes(d));
+      const size2 = (d: D) => Math.cbrt(Math.abs(d.m.determinant())), big = k.doors.filter((d) => size2(d) > (low || parent ? 14 : 10) || (!parent && tr.dist(new Vector3().setFromMatrixPosition(d.m)) < (low ? 22 : 34))), sm = k.doors.filter((d) => !big.includes(d));
       for (const [fg, lg, a] of [[frameG, leafG, big], [frameS, leafS, sm]] as [BufferGeometry, BufferGeometry, D[]][]) if (a.length) { put(fg, stone, a); put(lg, leafM, a.map((d) => ({ m: d.m, at: d.at, c: d.leaf, d }))); }
       put(holeG, holeM, k.doors.map((d) => ({ m: d.m, at: d.at, d })));
     };

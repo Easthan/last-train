@@ -44,7 +44,7 @@ const PLANET_MAIN = /* glsl */ `
     g += vec3(0.7, 0.75, 1.0) * fl * smoothstep(0.0, 0.3, k) * 1.3;
     float hz = 1.0 - exp(-0.09 * uShow / max(mu, 0.004) * (1.0 - 0.6 * smoothstep(0.0, 0.3, uH)));
     vec3 hc = mix(air * 0.8, dawn, tw * 0.8 + 0.2 * pow(toSun, 4.0)) * (0.10 + L * 0.8 + tw * 0.7) + vec3(0.30, 0.0, 0.22) * tw * (1.0 - tw) * 2.0 * (1.0 - smoothstep(0.004, 0.03, uH));
-    g = mix(g, hc, hz); col = vec4(mix(g, kSky(d), exp(-uH * 60.0) * pow(1.0 - mu, 3.0) * 0.9), uShow);
+    g = mix(g, hc, hz); col = vec4(mix(g, kSky(d), exp(-uH * 60.0) * pow(1.0 - mu, mix(0.7, 3.0, smoothstep(0.0022, 0.008, uH))) * 0.9), uShow);
   } else {
     float a = b > 0.0 ? sqrt(q) - 1.0 : uH; vec3 n = b > 0.0 ? normalize(o + d * b) : vec3(0.0, 1.0, 0.0);
     float day = dot(n, kSunDir), L = smoothstep(-0.3, 0.25, day), x = a / H, g = exp(-x) * (b > 0.0 ? 1.0 : 0.6);
@@ -115,8 +115,9 @@ const def: PassageDef = {
     const mid = axis.getLength(), pts: Vector3[] = [];
     for (let i = 0; i < 96; i++) { const a = (i / 96) * Math.PI * 2; pts.push(new Vector3(Math.cos(a) * B, Math.sin(a) * B + Math.sign(Math.sin(a)) * A * smooth(0, 0.2, Math.abs(Math.sin(a))), 0)); }
     pts.push(pts[0].clone());
-    const linkGeo = (() => {
+    const linkGeo = await (async () => {
       const s = new Shape(); s.add(tube(pts, (t, a) => T * (1 + 0.05 * Math.cos(a * 4) + 0.03 * fbm(t * 30, a, 2, 2)), { seg: low ? 72 : 112, ring: low ? 12 : 18 }), {}, '#8b8f99');
+      await ctx.breathe();
       // forged bands, rivets and a real ladder up each side: rungs a person could climb
       for (const x of [-B, B]) { for (const y of [-52, 0, 52]) { s.torus(T + 1.2, 2.2, { p: [x, y, 0], r: [Math.PI / 2, 0, 0] }, '#6e6a70', 22); for (let k = 0; k < 10; k++) { const a = k * 0.628; s.box(2, 1.6, 2, { p: [x + Math.cos(a) * (T + 2.6), y, Math.sin(a) * (T + 2.6)], r: [0, -a, 0] }, '#b9a684'); } }
         for (const z of [-1, 1]) { const X = x + Math.sign(x) * 3; for (const w of [-2.2, 2.2]) s.box(0.5, 124, 0.5, { p: [X + w, 0, z * (T + 3.4)] }, '#c79a5a'); for (let y = -60; y <= 60; y += 4) s.box(4.4, 0.45, 0.45, { p: [X, y, z * (T + 3.4)] }, '#e0b56c'); } }
@@ -165,6 +166,7 @@ const def: PassageDef = {
     // Second-ride secret: in the link the train threads, a painter hangs in a cradle, halfway through gilding the moon's chain.
     { const l = links.find((x) => x.y === 0)!, p = local(l, hand * 33, 16, 14); town.box(3, 0.4, 7, { p }, '#8a5f3c'); for (const z of [-3, 3]) town.beam(p.clone().add(new Vector3(0, 0, z)), p.clone().add(new Vector3(0, 60, z)), 0.18, '#3a2c30');
       town.cyl(0.4, 0.8, 2.2, { p: p.clone().add(new Vector3(0, 1.3, 0)) }, '#d8483a').ball(0.5, { p: p.clone().add(new Vector3(0, 2.8, 0)) }, '#e8b890', 1).cyl(0.8, 0.8, 0.3, { p: p.clone().add(new Vector3(0, 3.2, 0)) }, '#e2c07a').cyl(0.6, 0.5, 1, { p: p.clone().add(new Vector3(0, 0.7, 2)) }, '#ffd070'); lamps.push({ p: p.clone().add(new Vector3(0, 2, -2.4)), size: 5, a: 1, color: '#ffc36b' }); }
+    await ctx.breathe();
     sp.mesh(town.build(), plain, {}, [200, 2100], 900); sp.mesh(win.build(), glow, {}, [200, 2100], 900);
     // lamps must die in the mist, not whiten it
     { const m = puffs(sp, lamps, { add: true, near: 0.1, drift: 0, s: [200, 2100], reach: 900 }).material as ShaderMaterial; m.fragmentShader = m.fragmentShader.replace('vec4(col, a)', 'vec4(col, a * (1.0 - kFogAmount(vKRay, cameraPosition.y)))'); }
@@ -208,17 +210,20 @@ const def: PassageDef = {
       for (let o = -MOON; o < MOON * 0.72; o += 17) { if (Math.abs(o) < CAVE - 4) continue; body.torus(9.6, 0.5, { p: R(o), q: face }, '#c08e4e', 24); for (const k of [-1, 1]) light.ball(0.5, { p: R(o).addScaledVector(side, k * 7.6).add(new Vector3(0, 3.6, 0)) }, '#ffb558', 1); }
       // the cavern, ribbed like the inside of a bell
       const cave = warp(new SphereGeometry(1, 72, 44), (p) => { const n = p.clone().normalize(), a = Math.atan2(n.z, n.x); p.copy(n).multiplyScalar(CAVE * (1 + 0.05 * Math.pow(Math.abs(Math.cos(a * 8)), 6) + 0.09 * fbm(n.x * 4, n.y * 4, n.z * 4, 3))); if (p.y < -44) p.y = -44 + (p.y + 44) * 0.05; });
+      await ctx.breathe();
       sp.mesh(new Shape().add(cave, {}, (p) => col('#6a4a46', '#c08a5e', smooth(60, -44, p.y) * 0.8 + 0.3 * noise3(p.x * 0.05, p.y * 0.05, p.z * 0.05))).build(), sky.matte({ side: BackSide }, { rim: 0, grain: 0.6, grainSize: 5, head: 'uniform vec3 uDir;', uniforms: un, fragment: `gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.6, 0.3) * (0.10 + 1.5 * exp(-length(vKPos - vec3(0.0, -24.0, 0.0)) * 0.02)); ${hole}` }), { p: M }, S_M, 700);
       await ctx.breathe();
       // The capstan: people with lanterns walk it round, one step at a time, bringing the moon closer.
       const cap = new Shape(), cl = new Shape(), Z = -CAVE * 0.36;
       cap.lathe([[0, 0], [34, 0], [34, 4], [22, 8], [19, 20], [18, 44], [22, 54], [30, 58], [30, 66], [8, 74], [0, 82]], {}, (p) => (Math.floor(Math.atan2(p.z, p.x) * 6.4) & 1 ? '#a8723f' : '#8a5a34'), 40);
       for (let i = 0; i < 5; i++) for (let j = 0; j < 24; j++) { const a = (j / 24) * 6.283, tilt = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2 - a).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), j & 1 ? 0.8 : -0.8)); cap.torus(2.9, 1, { p: [Math.cos(a) * 22.5, 14 + i * 6.4 + (j / 24) * 6.4, Math.sin(a) * 22.5], q: tilt, s: [1.6, 1, 1] }, '#c9964c', low ? 8 : 12); }
+      await ctx.breathe();
       for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, c = Math.cos(a), z = Math.sin(a); cap.beam(new Vector3(c * 20, 10, z * 20), new Vector3(c * 50, 10, z * 50), 1.3, '#d99e58'); for (const d of [38, 46]) { const x = c * d - z * 1.8, y = z * d + c * 1.8; cap.cone(1.5, 5.4, { p: [x, 4.6, y] }, r.pick(['#c9483a', '#3f6a9a', '#d8a24a', '#5a8a6a']), 8).ball(0.9, { p: [x, 8, y] }, '#e8b890', 1); } cl.ball(1.1, { p: [c * 51, 8, z * 51] }, '#ffc060', 1); }
       for (let i = 0; i < 36; i++) { const a = (i / 36) * 6.283; cap.box(3, 3, 3, { p: [Math.cos(a) * 35, 2, Math.sin(a) * 35], r: [0, -a, 0] }, '#e0b56c'); }
       const warm = sky.matte({}, { rim: 0.2, rimColor: '#ffb060', grain: 0.3, grainSize: 3, fragment: 'gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.62, 0.32) * 0.18;' });
       const cp = M.clone().addScaledVector(side, hand * 60).add(new Vector3(0, Z, 0)), c1 = sp.mesh(cap.build(), warm, { p: cp }, S_M, 700), c2 = sp.mesh(cl.build(), glow, { p: cp }, S_M, 700);
       sp.onTick((_, t) => { const x = t.time * 0.9, k = Math.floor(x), a = -hand * (k + smooth(0, 0.7, x - k)) * 0.1745; c1.rotation.y = a; c2.rotation.y = a; });
+      await ctx.breathe();
       // chain up to the hawse-hole, galleries of windows on the other wall
       for (let i = 0; i < 9; i++) body.torus(5.5, 1.9, { p: cp.clone().lerp(M.clone().addScaledVector(n, CAVE), 0.16 + i * 0.105).add(new Vector3(0, 34 * (1 - i / 9), 0)), r: [0, i * 1.57, 0], s: [1, 1.5, 1] }, '#e2b05a', 14);
       for (let f = 0; f < 5; f++) for (let i = -9; i <= 9; i++) { const y = -34 + f * 17, R0 = Math.sqrt(CAVE * CAVE - y * y) * 0.95, a = i * 0.105, p = M.clone().addScaledVector(side, -hand * Math.cos(a) * R0).addScaledVector(dir, Math.sin(a) * R0).add(new Vector3(0, y, 0)), q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), M.clone().setY(p.y).sub(p).normalize()); body.box(11, 0.8, 7, { p: p.clone().add(new Vector3(0, -5, 0)), q }, '#c08e4e').box(0.7, 11, 0.7, { p, q }, '#8a5a34'); if (r() < 0.75) light.box(3.4, 6, 0.5, { p: p.clone().add(new Vector3(0, 0, 0)), q }, r.pick(['#ffb050', '#ff8a4a', '#ffd080'])); if (i % 4 === 0) lp.push({ p, size: 7, a: 0.22, color: '#ff8a3a' }); }

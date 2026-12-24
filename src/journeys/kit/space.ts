@@ -50,7 +50,7 @@ export class Space implements JourneySpace {
     weather?: ({ u: number } & Partial<JourneySpace['light']['weather']>)[];
     gate?: GateStyle; loop?: [number, number];
   }) {
-    this.sky = new Sky(this.scene, o.keys, o.dome);
+    this.sky = new Sky(this.scene, o.keys, o.dome, track.length);
     this.gate = o.gate; this.loop = o.loop; this.weatherKeys = o.weather ?? [];
     const n = track.points.length - 1, sp = o.speed ?? [[0, 40]], rl = o.rails ?? [[0, 'rails']];
     this.path = [];
