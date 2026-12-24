@@ -145,6 +145,17 @@ export class DoorwayRenderer {
     this.cam.matrixWorldAutoUpdate = false;
   }
 
+  /** Compile the masking shaders before the first doorway opens. */
+  warm(renderer: WebGLRenderer, camera: PerspectiveCamera, target: WebGLRenderTarget | null) {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    for (const m of [this.openingFar, this.openingDepth]) {
+      this.opening.material = m;
+      renderer.compile(this.maskScene, camera);
+    }
+    renderer.setRenderTarget(was);
+  }
+
   render(
     renderer: WebGLRenderer,
     scene: Scene,

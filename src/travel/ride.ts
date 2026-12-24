@@ -8,7 +8,7 @@
  * train holds in a repeating stretch, or eases off, and its gate stays shut.
  */
 import { Color, Matrix4, Vector3 } from 'three';
-import type { PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
+import type { Material, Mesh, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
 import type { Doorway } from './doorway';
 import { DoorwayRenderer } from './doorway';
 import { Gate, TRAIN_CENTER_Y } from './gates';
@@ -232,6 +232,11 @@ export class Ride {
   private async build(job: { source: SpaceSource; cancelled: boolean }) {
     const { breathe } = this.slicer;
     await breathe();
+    if (!this.masked && this.camera) {
+      this.masked = true;
+      this.doorways.warm(this.renderer, this.camera, this.target());
+      await breathe();
+    }
     const space = await job.source.create(breathe);
     if (job.cancelled) return void space.free();
     const track = await this.layTrack(space);
@@ -266,6 +271,7 @@ export class Ride {
   withTrain: (space: RideSpace, run: () => Promise<void>) => Promise<void> = (_s, run) => run();
 
   private async layTrack(space: RideSpace): Promise<Track | null> {
+    depthTestSkies(space.scene);
     if (space.trackStyle === false) return null;
     const t = await Track.create(space.path, space.trackStyle ?? {}, this.slicer.breathe);
     space.scene.add(t.group);
@@ -381,6 +387,7 @@ export class Ride {
   }
 
   private departFrom = 0;
+  private masked = false;
 
   private setPhase(p: RidePhase) {
     if (p === this.phase) return;
@@ -525,6 +532,15 @@ export class Ride {
       skipping: this.skipping,
     };
   }
+}
+
+/** A sky painted without a depth test would cover the opening of a doorway. */
+function depthTestSkies(scene: Scene) {
+  scene.traverse((o) => {
+    const m = (o as Mesh).material as Material | Material[] | undefined;
+    if (!m || o.renderOrder >= 0) return;
+    for (const x of Array.isArray(m) ? m : [m]) if (!x.depthTest) x.depthTest = true;
+  });
 }
 
 function quickGate(space: RideSpace): Gate {
