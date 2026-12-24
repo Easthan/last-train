@@ -14,7 +14,7 @@ const def: PassageDef = {
     const sp = new Space(ctx, tr, {
       keys: [
         seam(ends.enter, 0), seam(ends.enter, 0.02),
-        { u: 0.085, top: '#03101c', horizon: '#010710', bottom: '#010205', glow: '#0a3a5a', glowAmount: 0.1, glowSize: 3, sun: [0.1, 1, 0.1], sunColor: '#3a6a90', sunLight: 0.12, disc: 0, hemi: 0.16, hemiSky: '#3f7fae', hemiGround: '#0b1420', fog: 0.0052, mist: 0, stars: 0 },
+        { u: 0.085, top: '#03101c', horizon: '#010710', bottom: '#010205', glow: '#0a3a5a', glowAmount: 0.1, glowSize: 3, sun: [0.1, 1, 0.1], sunColor: '#3a6a90', sunLight: 0.12, disc: 0, hemi: 0.3, hemiSky: '#3f7fae', hemiGround: '#0b1420', fog: 0.0052, mist: 0, stars: 0 },
         { u: 0.26, horizon: '#02080f' }, { u: 0.34, horizon: '#1a0a06', bottom: '#2a0e05', fog: 0.0058 }, { u: 0.44, horizon: '#0c0508', bottom: '#120503' }, { u: 0.5, horizon: '#010710', bottom: '#010205', fog: 0.0056 },
         { u: 0.9, top: '#041a28', horizon: '#020c16', fog: 0.0062 }, seam(ends.exit, 0.975), seam(ends.exit, 1),
       ],
@@ -31,15 +31,15 @@ const def: PassageDef = {
       float big = kn(vKW * 0.013 + 3.0), ringT = 0.45 + 0.75 * pow(0.5 + 0.5 * sin(td * 0.075 - kTime * 2.2), 4.0);
       vec3 tone = mix(vec3(0.02, 0.75, 0.95), vec3(0.45, 0.22, 1.0), smoothstep(0.45, 0.7, big)); tone = mix(tone, vec3(0.1, 1.0, 0.45), smoothstep(0.38, 0.2, big));
       float s = 0.0; for (int i = 0; i < 2; i++) { vec3 g = vKW / (i == 0 ? 4.2 : 1.7), id = floor(g); float h = kh(id + float(i) * 17.0); vec3 o = vec3(h, fract(h * 13.7), fract(h * 71.3)) * 0.5 + 0.25; s += smoothstep(i == 0 ? 0.20 : 0.26, 0.02, length(fract(g) - o)) * step(0.45, h) * (i == 0 ? 1.6 : 0.8); }
-      float patch0 = smoothstep(0.38, 0.62, kn(vKW * 0.045)); float vein = pow(1.0 - abs(kn(vKW * vec3(0.06, 0.035, 0.06)) * 2.0 - 1.0), 14.0) * smoothstep(0.4, 0.6, kn(vKW * 0.02 + 9.0));
-      gl_FragColor.rgb += tone * (s * (0.15 + patch0) * 2.2 + vein * 0.9 + patch0 * 0.05) * wk * ringT;`;
+      float patch0 = smoothstep(0.38, 0.62, kn(vKW * 0.045)); float wv = kn(vKW * 0.21) * 0.22 + kn(vKW * 0.6) * 0.07; float v1 = kn(vKW * vec3(0.05, 0.03, 0.05) + wv) , v2 = kn(vKW * vec3(0.15, 0.10, 0.15) + wv * 2.0 + 5.0); float msk = smoothstep(0.42, 0.62, kn(vKW * 0.022 + 9.0)); float vein = (smoothstep(0.035, 0.0, abs(v1 - 0.5)) * 0.8 + smoothstep(0.045, 0.0, abs(v2 - 0.5)) * 0.5 * smoothstep(0.16, 0.0, abs(v1 - 0.5))) * msk * (0.35 + 0.65 * kn(vKW * 0.3)); float sh = 0.25 + 0.75 * max(0.0, dot(Nw, normalize(tl + vec3(0.0, 40.0, 0.0)))); gl_FragColor.rgb += vColor.rgb * mix(tone, vec3(0.4, 0.8, 1.0), 0.45) * sh * wk * ringT * (0.55 + 0.7 * patch0);
+      gl_FragColor.rgb += tone * (s * (0.15 + patch0) * 2.2 + vein * 0.75) * wk * ringT;`;
 
     // The trench. Its right and left walls swap closeness; past the ribs, one side is left empty for what lies there.
     const vent0 = 520, vent1 = 950, floorOf = (s: number) => 24 + 12 * bump(vent0, vent0 + 100, vent1 - 60, vent1 + 60, s);
     await terrain(sp, ctx, {
       mat: sky.matte({}, { rim: 0.05, grain: 0.7, grainSize: 5, grainY: 1.6, head: HEAD, uniforms: U, fragment: lit(LIVE) }), width: 230, cell: 7.5, reach: 420,
       height: (x, z, n) => { const d = n.d, w = 38 + 22 * fbm(x * 0.008, z * 0.008, 2, 3) + 46 * bump(vent0 - 40, vent0 + 90, vent1 - 70, vent1 + 20, n.s) + 130 * smooth(mouth - 20, mouth + 120, n.s); return n.y - floorOf(n.s) + fbm(x * 0.03, z * 0.03, 1, 4) * 6 * smooth(6, 30, d) + smooth(w, w + 34, d) * (70 + 90 * ridge(x * 0.006, z * 0.006, 4)) + ridge(x * 0.028, z * 0.028, 3) * 12 * smooth(16, 60, d); },
-      color: (g) => col('#26333a', '#4a4038', noise2(g.x * 0.03, g.y * 0.05 + g.z * 0.03)).multiplyScalar(0.7 + 0.6 * noise2(g.x * 0.15, g.z * 0.15)),
+      color: (g) => col('#33454c', '#5a4c44', noise2(g.x * 0.03, g.y * 0.05 + g.z * 0.03)).multiplyScalar(0.7 + 0.6 * noise2(g.x * 0.15, g.z * 0.15)),
     });
     await ctx.breathe();
 
@@ -55,12 +55,12 @@ const def: PassageDef = {
     {
       const s = new Shape(), glow: number[] = [], mark = (k: number) => { const n = s.parts[s.parts.length - 1].getAttribute('position').count; for (let i = 0; i < n; i++) glow.push(k); };
       s.add(tube([V(0, 0, 0), V(0.5, 5, 0), V(0, 11, 0), V(1.6, 15.6, 0), V(4.4, 16.4, 0), V(5.6, 14.6, 0)], (t) => 0.55 * (1 - t * 0.72), { seg: 16, ring: 5 }), {}, (p) => col('#5b4a5e', '#8f6f86', p.y / 16)); mark(0);
-      s.add(sheet(14, 6, (a, v, o) => { const t = a * 6.2832, w = Math.sin(0.25 + v * 1.9) * 1.75 * (1 + 0.06 * Math.cos(t * 7)); o.set(5.6 + Math.cos(t) * w, 14.7 - v * 3.6, Math.sin(t) * w); }), {}, '#6ff2ff'); mark(1);
+      s.add(sheet(21, 8, (a, v, o) => { const t = a * 6.2832, w = (Math.sin(0.2 + v * 1.75) * 1.55 + 0.75 * smooth(0.72, 1, v)) * (1 + (0.05 + 0.10 * smooth(0.7, 1, v)) * Math.cos(t * 7)); o.set(5.6 + Math.cos(t) * w, 14.7 - v * 3.7 + 0.25 * smooth(0.8, 1, v) * Math.cos(t * 7), Math.sin(t) * w); }), {}, '#6ff2ff'); mark(1);
       s.ball(0.62, { p: [5.6, 12.6, 0], s: [1, 1.5, 1] }, '#fff2c0', 1); mark(2.4);
       for (let i = 0; i < 7; i++) { const a = i * 0.898; s.add(sheet(1, 5, (x, v, o) => o.set(5.6 + Math.cos(a) * 1.3 * (1 - v * 0.3) + (x - 0.5) * 0.16, 11.2 - v * 4.2, Math.sin(a) * 1.3 * (1 - v * 0.3) + Math.sin(v * 7 + i) * 0.2)), {}, '#58c8ff'); mark(0.8); }
       const g = s.build(); g.setAttribute('aGlow', new BufferAttribute(new Float32Array(glow), 1));
       const m = sky.matte({ side: 2 }, { rim: 0.05, uniforms: U, head: `attribute float aGlow; varying float vG, vWk; varying vec3 vTone; ${HEAD}`, vertex: `vec3 o = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vWk = smoothstep(150.0, 45.0, trainD(o + vec3(0.0, 12.0, 0.0))); vG = aGlow; float ph = o.x * 0.3 + o.z * 0.2; float y = max(0.0, position.y) / 16.0; transformed.x += y * y * (sin(kTime * 0.7 + ph) * 0.9 - 1.2 * (1.0 - vWk)); transformed.y += y * y * -2.6 * (1.0 - vWk); transformed.z += y * y * cos(kTime * 0.6 + ph) * 0.8; float hh = kh(floor(o * 3.0)); vTone = hh < 0.55 ? vec3(1.0) : hh < 0.8 ? vec3(1.6, 0.55, 1.3) : vec3(1.9, 0.9, 0.35);`,
-        fragment: `${lit()} { float e = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.5); vec3 c = vG > 2.0 ? vec3(1.0, 0.95, 0.8) : vColor.rgb * vTone; gl_FragColor.rgb = mix(gl_FragColor.rgb, c * (0.25 + 1.3 * e) * vG * (0.05 + vWk) * (0.85 + 0.15 * sin(kTime * 2.0 + vKW.x)), step(0.1, vG)); }` });
+        fragment: `${lit()} { float e = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.5); vec2 bl = vKPos.xz - vec2(5.6, 0.0); float ribL = pow(abs(cos(atan(bl.y, bl.x) * 3.5)), 14.0), hb = clamp((14.7 - vKPos.y) / 3.7, 0.0, 1.0), core = exp(-pow((vKPos.y - 12.4) * 1.1, 2.0)); vec3 c = vG > 2.0 ? vec3(1.0, 0.95, 0.8) : vG > 0.9 ? vColor.rgb * vTone * (0.30 + 0.9 * ribL * (1.0 - hb * 0.5) + 0.8 * smoothstep(0.86, 1.0, hb)) + vec3(1.0, 0.85, 0.55) * core * (1.0 - e) * 0.9 : vColor.rgb * vTone; gl_FragColor.rgb = mix(gl_FragColor.rgb, c * (0.25 + 1.1 * e) * vG * (0.05 + vWk) * (0.85 + 0.15 * sin(kTime * 2.0 + vKW.x)), step(0.1, vG)); }` });
       const list: (Pose & { at: number })[] = [], hl: Parameters<typeof halos>[0] = [], place = (q: number, k: number, d: number, z: number) => { const f = tr.at(q), p = at(q, k * d, 0), inw = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k), a = Math.atan2(-inw.z, inw.x) + r.range(-0.6, 0.6); p.y -= floorOf(q) + 1.5; if (tr.dist(p.clone().add(V(Math.cos(a) * 6 * z, 13 * z, -Math.sin(a) * 6 * z))) < 8.5) return; list.push({ p, r: [0, a, 0], s: z, at: q }); const c = p.clone().add(V(Math.cos(a) * 5.8 * z, 12.6 * z, -Math.sin(a) * 5.8 * z)); hl.push({ p: c, size: 8 * z, a: 0.42, color: r.pick(['#35d6ff', '#35d6ff', '#3aa0ff', '#c050ff']) }); };
       const n = low ? 0.6 : 1;
       for (let i = 0; i < 74 * n; i++) place(lerp(75, vent0 + 40, i / (74 * n)), i % 2 ? 1 : -1, r.range(11, 32), r.range(0.9, 2));
@@ -85,8 +85,8 @@ const def: PassageDef = {
     {
       const VT: { p: Vector3; h: number; s: number; at: number }[] = [], tries: [number, number, number][] = [[570, -1, 34], [610, 1, 48], [655, -1, 58], [690, 1, 30], [735, -1, 33], [770, 1, 62], [800, -1, 64], [838, 1, 34], [880, -1, 40], [905, 1, 56]];
       const mk = (seed: number) => { const s = new Shape(); for (let c = 0; c < 4; c++) { const q = rng(seed * 7 + c), H = c ? q.range(0.35, 0.75) : 1, a = c * 2.1 + seed, off = c ? 0.13 : 0; s.add(sheet(16, 34, (x, v, o) => { const t = x * 6.2832, k = Math.floor(v * 9 * H), w = (c ? 0.055 : 0.085) * (1.15 - v * 0.62) * (0.8 + 0.45 * noise2(k * 3.3 + c, seed)) * (0.75 + 0.6 * noise3(Math.cos(t) * 1.8 + seed, v * 9, Math.sin(t) * 1.8 + c)) + 0.10 * smooth(0.16, 0, v) + 0.012 * smooth(0.93, 0.99, v); const top = v > 0.985 ? 0.55 : 1; o.set(Math.cos(a) * off * (1 - v * 0.4) + Math.cos(t) * w * top + 0.05 * Math.sin(v * 4 + seed), v * H, Math.sin(a) * off * (1 - v * 0.4) + Math.sin(t) * w * top); }), {}, (p) => col('#3a2a28', '#7a5a44', noise2(p.y * 14, p.x * 20))); } return s.build(); };
-      const m = sky.matte({ side: 2 }, { rim: 0.05, grain: 0.8, grainSize: 3, head: HEAD, uniforms: U, fragment: lit(`float h = vKPos.y; float cr = pow(1.0 - abs(kn(vKW * vec3(0.16, 0.10, 0.16) + 2.0) * 2.0 - 1.0), 7.0) + 0.7 * pow(1.0 - abs(kn(vKW * vec3(0.38, 0.22, 0.38)) * 2.0 - 1.0), 10.0); float heat = smoothstep(0.55, 0.0, h) * 0.9 + smoothstep(0.75, 1.0, h) * 0.9 + 0.2; float pul = 0.75 + 0.25 * sin(kTime * 1.3 + vKW.x * 0.05 + vKW.y * 0.1);
-        gl_FragColor.rgb += mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.16), cr * heat) * cr * heat * 3.2 * pul; gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.3, 0.08) * (0.5 * smoothstep(0.3, 0.0, h) + 0.7 * smoothstep(0.85, 1.0, h));`) });
+      const m = sky.matte({ side: 2 }, { rim: 0.05, grain: 0.8, grainSize: 3, head: HEAD, uniforms: U, fragment: lit(`float h = vKPos.y; float jw = kn(vKW * 0.55) * 0.5 + kn(vKW * 1.5) * 0.2; float cr = smoothstep(0.10, 0.0, abs(kn(vKW * vec3(0.20, 0.07, 0.20) + 2.0 + jw) - 0.5)) * (0.3 + kn(vKW * 0.4)) + 0.6 * smoothstep(0.09, 0.0, abs(kn(vKW * vec3(0.5, 0.2, 0.5) + jw * 1.6) - 0.5)) * smoothstep(0.35, 0.7, kn(vKW * 0.12)); float heat = smoothstep(0.55, 0.0, h) * 0.9 + smoothstep(0.75, 1.0, h) * 0.9 + 0.2; float pul = 0.75 + 0.25 * sin(kTime * 1.3 + vKW.x * 0.05 + vKW.y * 0.1);
+        gl_FragColor.rgb += mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.16), cr * heat) * cr * heat * 2.6 * pul; gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.3, 0.08) * (0.35 + 1.0 * smoothstep(0.3, 0.0, h) + 1.6 * smoothstep(0.8, 1.0, h)) * (0.4 + 0.6 * max(0.0, 0.4 + Nw.y));`) });
       tries.forEach(([q, k, d], i) => { const p = at(q, k * hand * d, 0); p.y -= floorOf(q) + 3; VT.push({ p, h: [66, 48, 86, 40, 58, 92, 74, 46, 62, 80][i] * r.range(0.9, 1.15), s: 1, at: q }); });
       for (let g = 0; g < 3; g++) sp.scatter(mk(g + 1), m, VT.filter((_, i) => i % 3 === g).map((v) => ({ p: v.p, r: [0, r() * 6, 0], s: [v.h * 0.85, v.h, v.h * 0.85] })), {}).forEach((o) => sp.onTick((_, t) => { o.visible = t.s > 250 && t.s < 1250; }));
       // smoke that is lit from below
@@ -105,16 +105,16 @@ const def: PassageDef = {
 
     // The fisher: a small friendly light, and then what is holding it.
     {
-      const q0 = ribs - 78, f = tr.at(q0), k = -hand, inw = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k), g = new Group(), O = at(q0, k * 47, -4); g.position.copy(O); g.quaternion.setFromUnitVectors(V(0, 0, 1), inw.clone().applyAxisAngle(V(0, 1, 0), hand * 0.35).normalize());
+      const q0 = ribs - 78, f = tr.at(q0), k = -hand, inw = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k), g = new Group(), O = at(q0, k * 44, -3); g.position.copy(O); g.quaternion.setFromUnitVectors(V(0, 0, 1), inw.clone().applyAxisAngle(V(0, 1, 0), hand * 0.35).normalize());
       const s = new Shape(), j = new Shape(), skin = (p: Vector3) => col('#3a2c3c', '#6a5560', noise3(p.x * 0.5, p.y * 0.5, p.z * 0.5));
       const head = (up: number) => sheet(26, 12, (a, v, o) => { const t = Math.PI * a, w = 1 - v * v * 0.55, lip = smooth(0.06, 0, v) * 1.1; o.set(-Math.cos(t) * (17 + lip) * w, up * (Math.sin(t) * (up > 0 ? 13 : 9.5) * w * (0.75 + v * 0.35) + lip * 0.6) + noise2(a * 13, v * 9) * 1.2, 9 * Math.sin(t) * (1 - v) - v * 32); });
       s.add(head(1), {}, skin); j.add(head(-1), {}, skin);
       for (let i = 0; i < 25; i++) { const a = (i + 0.5) / 25, t = Math.PI * a, x = -Math.cos(t) * 16.6, z = 8.4 * Math.sin(t), l = 3.4 + 4.6 * noise2(i * 3.7, 2) + (i % 4 === 0 ? 3 : 0); s.cone(0.42, l, { p: [x, Math.sin(t) * 9.6 - l * 0.45, z], r: [Math.PI + 0.12, 0, 0] }, '#dff2ea', 5); j.cone(0.42, l, { p: [x * 0.98, -Math.sin(t) * 7 + l * 0.45, z - 0.6], r: [-0.12, 0, 0] }, '#dff2ea', 5); }
       for (const e of [-1, 1]) { s.ball(1.5, { p: [e * 9.5, 12.5, 1.5] }, '#cfe8d8', 2).ball(0.6, { p: [e * 9.6, 12.7, 2.8] }, '#050608', 1).torus(1.9, 0.5, { p: [e * 9.5, 12.5, 1.6] }, skin, 16); }
       const LP = V(0, 7, 27); s.add(tube([V(0, 12, -4), V(0, 23, 4), V(0, 24, 17), V(0, 16, 26), LP], (t) => 0.75 * (1 - t * 0.7), { seg: 26, ring: 6 }), {}, skin);
-      const m = sky.matte({ side: 2 }, { rim: 0, grain: 0.7, grainSize: 1.6, head: HEAD, uniforms: U, fragment: `{ vec3 l = uLure - vKW; float d = length(l); vec3 N = normalize(normal * mat3(viewMatrix)); gl_FragColor.rgb += vColor.rgb * vec3(0.55, 1.0, 0.75) * uMouth * 2.6 * (0.2 + 0.8 * max(dot(N, l / d), 0.0)) * exp(-d / 22.0) * 2.0; float fr = smoothstep(0.18, 0.0, abs(kn(vKPos * 0.5) - 0.5)) * step(0.72, kh(floor(vKPos * 0.7))); gl_FragColor.rgb += vec3(0.1, 0.8, 1.0) * fr * 0.5 * uMouth; }` });
+      const m = sky.matte({ side: 2 }, { rim: 0, grain: 0.7, grainSize: 1.6, head: HEAD, uniforms: U, fragment: `{ vec3 l = uLure - vKW; float d = length(l); vec3 N = normalize(normal * mat3(viewMatrix)); gl_FragColor.rgb += vColor.rgb * vec3(0.55, 1.0, 0.75) * uMouth * 9.0 * (0.25 + 0.75 * max(dot(N, l / d), 0.0)) * exp(-d / 26.0); vec3 fg = vKPos * 0.42, fi = floor(fg); float fr = smoothstep(0.24, 0.04, length(fract(fg) - 0.5)) * step(0.6, kh(fi)) * 2.5; gl_FragColor.rgb += vec3(0.1, 0.8, 1.0) * fr * 0.5 * uMouth; }` });
       const bulb = new Shape().ball(1.5, { s: [1, 1.25, 1] }, '#c8ffd8', 2).torus(1.5, 0.22, { r: [Math.PI / 2, 0, 0] }, '#406050', 18); const bm = sky.matte({}, { rim: 0, glowVertex: 2, fogScale: 0.7 });
-      const top = sp.mesh(s.build(), m), jaw = sp.mesh(j.build(), m), lb = sp.mesh(bulb.build(), bm, { p: LP }); [top, jaw, lb].forEach((o) => { sp.scene.remove(o); g.add(o); }); sp.add(g, [q0 - 330, q0 + 200], 0); g.updateMatrixWorld(true); U.uLure.value.copy(LP).applyMatrix4(g.matrixWorld);
+      const top = sp.mesh(s.build(), m), jaw = sp.mesh(j.build(), m), lb = sp.mesh(bulb.build(), bm, { p: LP }); [top, jaw, lb].forEach((o) => { sp.scene.remove(o); g.add(o); }); sp.add(g, [q0 - 330, q0 + 200], 0); g.scale.setScalar(1.18); g.updateMatrixWorld(true); U.uLure.value.copy(LP).applyMatrix4(g.matrixWorld);
       halos([{ p: U.uLure.value.clone(), size: 15, a: 0.75, color: '#6affb0', always: 1 }], [q0 - 330, q0 + 200]);
       sp.onTick((_, t) => { const x = smooth(q0 - 45, q0 + 15, t.s); U.uMouth.value = x; top.rotation.x = -0.05 - 0.34 * x; jaw.rotation.x = 0.05 + 0.42 * x; lb.rotation.z = Math.sin(t.time) * 0.1; });
     }
@@ -141,7 +141,7 @@ const def: PassageDef = {
         for (let i = 0; i < 5; i++) hl.push({ p: tr.offFlat(S0 + 27 + (i - 2) * 3.4, k * 23, 9 + (i % 2) * 4), size: 9, a: 0.5, color: i % 2 ? '#ffb040' : '#ff6a90' });
       }
       add(sk.build(), S0);
-      const m = sky.matte({ side: 2 }, { rim: 0.12, grain: 0.55, grainSize: 1.8, grainY: 1.5, head: HEAD, uniforms: U, fragment: lit(`float mo = smoothstep(0.5, 0.75, kn(vKW * 0.14 + 4.0) + 0.25 * Nw.y); float dots = 0.0; { vec3 g = vKW / 1.1, id = floor(g); float h = kh(id); dots = smoothstep(0.32, 0.05, length(fract(g) - 0.5)) * step(0.55, h); } vec3 tone = mix(vec3(0.05, 0.95, 0.75), vec3(0.5, 0.3, 1.0), smoothstep(0.4, 0.65, kn(vKW * 0.03))); float near = smoothstep(150.0, 40.0, td); gl_FragColor.rgb += tone * mo * (dots * 1.9 + 0.16) * near * (0.7 + 0.3 * sin(td * 0.12 - kTime * 2.0)); gl_FragColor.rgb += vColor.rgb * vec3(0.10, 0.26, 0.30) * near * (0.4 + 0.6 * max(Nw.y, 0.0));`, 1.5) });
+      const m = sky.matte({ side: 2 }, { rim: 0.12, grain: 0.55, grainSize: 1.8, grainY: 1.5, head: HEAD, uniforms: U, fragment: lit(`float mo = smoothstep(0.5, 0.75, kn(vKW * 0.14 + 4.0) + 0.25 * Nw.y); float dots = 0.0; { vec3 g = vKW / 1.1, id = floor(g); float h = kh(id); dots = smoothstep(0.32, 0.05, length(fract(g) - 0.5)) * step(0.55, h); } vec3 tone = mix(vec3(0.05, 0.95, 0.75), vec3(0.5, 0.3, 1.0), smoothstep(0.4, 0.65, kn(vKW * 0.03))); float near = smoothstep(150.0, 40.0, td); gl_FragColor.rgb += tone * mo * (dots * 1.9 + 0.16) * near * (0.7 + 0.3 * sin(td * 0.12 - kTime * 2.0)); gl_FragColor.rgb += vColor.rgb * vec3(0.12, 0.34, 0.40) * near * (0.25 + 0.9 * max(Nw.y, 0.0)); float ck = kn(vKW * vec3(0.9, 0.9, 0.9)) * 0.6 + kn(vKW * 3.1) * 0.4; gl_FragColor.rgb *= 0.62 + 0.62 * ck; gl_FragColor.rgb *= 1.0 - 0.6 * smoothstep(0.62, 0.75, kn(vKW * 0.8 + 11.0));`, 1.0) });
       const me = sp.mesh(s.build(), m, {}, [ribs - 330, mouth + 320], 0); me.frustumCulled = false; halos(hl, [ribs - 200, mouth + 260], 130);
     }
     await ctx.breathe();
@@ -155,19 +155,19 @@ const def: PassageDef = {
         float s = 0.0; for (int i = 0; i < 2; i++) { vec3 g = vKW / (i == 0 ? 7.5 : 2.6), id = floor(g); float h = kh(id + float(i) * 5.0); vec3 o = vec3(h, fract(h * 13.7), fract(h * 71.3)) * 0.4 + 0.3; s += smoothstep(i == 0 ? 0.17 : 0.2, 0.03, length(fract(g) - o)) * step(0.4, h) * (i == 0 ? 2.2 : 0.6); }
         float line = pow(1.0 - abs(fract(vKW.y * 0.052 + 0.25 * kn(vKW * 0.03)) * 2.0 - 1.0), 26.0) * step(18.0, de); vec3 tone = mix(vec3(0.08, 0.55, 1.0), vec3(0.2, 1.0, 0.85), kn(vKW * 0.02)); tone = mix(tone, vec3(1.0, 0.6, 0.2), smoothstep(40.0, 16.0, de) * 0.85);
         float wr = pow(1.0 - abs(kn(vKW * vec3(0.10, 0.5, 0.10)) * 2.0 - 1.0), 4.0); gl_FragColor.rgb *= 1.0 - 0.4 * wr;
-        gl_FragColor.rgb += tone * (s * 1.3 + line * 1.4) * (0.10 * wk + wave); gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.62, 0.22) * uEye * exp(-de / 15.0) * 1.2;`, 0.9) });
+        gl_FragColor.rgb += tone * (s * 1.3 + line * 1.4) * (0.10 * wk + wave); gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.62, 0.22) * uEye * exp(-de / 22.0) * 3.0 * (0.3 + 0.7 * max(0.0, dot(Nw, normalize(uEyeP + tl * 0.3 - vKW)) + 0.4));`, 0.9) });
       sp.mesh(new Shape().add(skin, {}, (p) => col('#33414a', '#5a4d58', noise3(p.x * 0.05, p.y * 0.05, p.z * 0.05))).build(), m, {}, [mouth - 60, L], 0).frustumCulled = false;
       // the eye itself, as big as a carriage
       const f = tr.at(eyeS), out = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k).normalize(), g = new Group(), R0 = 11; g.position.copy(E); g.quaternion.setFromUnitVectors(V(0, 0, 1), out);
       const gaze = { value: V(0, 0, 1) }, pup = { value: 0.4 }, eu = { ...U, uGaze: gaze, uPup: pup };
-      const em = sky.shader({ head: `varying vec3 vP; uniform vec3 uGaze; uniform float uPup, uEye; uniform vec3 uA, uB;`, uniforms: eu, vertex: 'vP = position;', fragment: `
+      const em = sky.shader({ head: `varying vec3 vP, vNw; uniform vec3 uGaze; uniform float uPup, uEye; uniform vec3 uA, uB;`, uniforms: eu, vertex: 'vP = position; vNw = mat3(modelMatrix) * normal;', fragment: `
         vec3 d = normalize(vP), G = normalize(uGaze), X = normalize(cross(vec3(0.0, 1.0, 0.0), G)), Y = cross(G, X); vec2 q = vec2(dot(d, X), dot(d, Y)); float fr = step(0.0, dot(d, G)), rr = length(q), an = atan(q.y, q.x);
         float IR = 0.66; vec2 pq = q / vec2(uPup * 1.35 + 0.10, uPup * 0.75); float pd = pow(pow(abs(pq.x), 2.6) + pow(abs(pq.y), 2.6), 1.0 / 2.6);
         float fib = kn(vec3(an * 14.0, rr * 5.0, 1.0)) * 0.5 + kn(vec3(an * 34.0, rr * 9.0, 4.0)) * 0.35 + kn(vec3(an * 80.0, rr * 16.0, 7.0)) * 0.2; float k = clamp(rr / IR, 0.0, 1.0);
         vec3 iris = mix(vec3(1.0, 0.86, 0.32), vec3(0.95, 0.34, 0.05), smoothstep(0.35, 0.95, k)) * (0.25 + 1.35 * fib); iris = mix(iris, vec3(0.10, 0.75, 0.65) * (0.4 + fib), smoothstep(0.78, 0.92, k + 0.12 * fib)); iris += vec3(1.0, 0.8, 0.3) * smoothstep(1.35, 1.0, pd) * 0.55;
         iris *= smoothstep(1.0, 0.86, k); vec3 scl = vec3(0.10, 0.11, 0.15) + vec3(0.35, 0.05, 0.04) * pow(1.0 - abs(kn(d * 7.0) * 2.0 - 1.0), 8.0);
         vec3 c = mix(scl, iris * 1.5, smoothstep(IR, IR - 0.02, rr) * fr); c = mix(c, vec3(0.004, 0.006, 0.012), smoothstep(1.04, 0.96, pd) * fr);
-        vec3 Vv = normalize(vKRay), N = normalize(vW - (vW - mat3(modelMatrix) * vP)); vec3 Rf = reflect(Vv, N);
+        vec3 Vv = normalize(vKRay), N = normalize(vNw);
         // the lit windows of the train, mirrored in the wet of it
         vec2 w = vec2(d.x * 26.0, (d.y - 0.16 + d.x * d.x * 0.3) * 30.0); float win = smoothstep(0.42, 0.34, abs(fract(w.x) - 0.5)) * smoothstep(0.55, 0.4, abs(w.y)) * smoothstep(0.62, 0.45, abs(d.x)) * step(0.0, d.z); c += vec3(1.0, 0.72, 0.36) * win * 1.5;
         c += vec3(0.5, 0.8, 1.0) * pow(max(0.0, 1.0 + dot(Vv, N)), 4.0) * 0.35; col = vec4(c * (0.12 + 0.95 * uEye), 1.0);` });
@@ -179,7 +179,7 @@ const def: PassageDef = {
       const Qi = g.quaternion.clone().invert(), tmp = V();
       sp.onTick((_, t) => {
         const o = smooth(eyeS - 62, eyeS + 4, t.s) * (1 - 0.93 * bump(eyeS + 46, eyeS + 54, eyeS + 56, eyeS + 66, t.s)) * (1 - smooth(eyeS + 185, eyeS + 225, t.s)); U.uEye.value = o;
-        l1.rotation.x = -1.02 * o; l2.rotation.x = 0.8 * o; pup.value = lerp(0.42, 0.17, smooth(eyeS - 25, eyeS + 35, t.s)) + 0.012 * Math.sin(t.time * 3.1);
+        l1.rotation.x = -0.70 * o; l2.rotation.x = 0.50 * o; pup.value = lerp(0.42, 0.17, smooth(eyeS - 25, eyeS + 35, t.s)) + 0.012 * Math.sin(t.time * 3.1);
         tmp.copy(tr.off(Math.max(0, t.s - 28), 0, 2)).sub(E).applyQuaternion(Qi).normalize(); tmp.x = clamp(tmp.x, -0.55, 0.55); tmp.y = clamp(tmp.y, -0.3, 0.3); gaze.value.set(tmp.x, tmp.y, 0.85);
       });
     }
@@ -191,7 +191,7 @@ const def: PassageDef = {
       for (let i = 0; i < 12; i++) { const a = i * 0.5236; s.add(sheet(1, 10, (x, v, o) => { const e = v * 1.8, w = Math.sin(e) * 1.02 / 0.93; o.set(Math.cos(a + (x - 0.5) * 0.05) * w, 0.74 * Math.cos(e), Math.sin(a + (x - 0.5) * 0.05) * w); }), {}, '#ffd0f0'); s.add(sheet(1, 12, (x, v, o) => o.set(Math.cos(a) * (0.95 - v * 0.4) + (x - 0.5) * 0.05 * (1 - v) + 0.09 * Math.sin(v * 8 + i), -0.25 - v * (2.2 + rng0() * 0.02), Math.sin(a) * (0.95 - v * 0.4) + 0.09 * Math.cos(v * 7 + i))), {}, col('#5a7cff', '#c04aff', i / 12)); }
       for (let i = 0; i < 6; i++) { const a = i * 1.047; s.add(sheet(2, 12, (x, v, o) => o.set(Math.cos(a) * 0.3 * (1 - v * 0.5) + (x - 0.5) * 0.26 * (1 - v * 0.8) + 0.06 * Math.sin(v * 10 + i), 0.2 - v * 1.9, Math.sin(a) * 0.3 * (1 - v * 0.5) + 0.08 * Math.cos(v * 11 + i))), {}, '#ff8ac0'); }
       const m = sky.matte({ side: 2, transparent: true, depthWrite: false }, { rim: 0, fogScale: 0.55, vertex: `{ float ph = instanceMatrix[3][0] * 0.1 + kTime * 0.9; transformed.xz *= 1.0 + 0.10 * sin(ph + position.y * 1.6); transformed.x += sin(kTime * 0.5 + position.y * 2.4 + ph) * 0.09 * max(0.0, -position.y); }`, fragment: '{ float e = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.7); float run = pow(0.5 + 0.5 * sin(vKPos.y * 7.0 + kTime * 2.0), 6.0); gl_FragColor.rgb = vColor.rgb * (0.10 + 1.1 * e + 0.8 * run * smoothstep(-0.3, 0.1, vKPos.y)); gl_FragColor.a = 0.10 + 0.8 * e + 0.3 * run; }' });
-      const l: Pose[] = [[mouth + 150, 62, 14, 26], [mouth + 270, 92, 34, 38], [mouth + 380, 60, 4, 20], [mouth + 520, 88, 26, 34], [mouth + 650, 66, 10, 22], [180, 62, 44, 20], [vent1 + 70, 80, 40, 24]].map(([q, d, y, z], i) => ({ p: at(q, hand * (i === 5 ? -1 : 1) * d, y), s: z, r: [0.15 * Math.sin(i * 3), i, 0.15 * Math.cos(i * 2)] as [number, number, number] }));
+      const l: Pose[] = [[mouth + 150, 62, 14, 26], [mouth + 270, 92, 34, 38], [mouth + 380, 60, 4, 20], [mouth + 520, 88, 26, 34], [mouth + 650, 66, 10, 22], [180, 62, 44, 20], [vent1 + 70, 80, 40, 24]].map(([q, d, y, z], i) => ({ p: at(q, hand * (i === 5 ? -1 : 1) * d, y), s: z, r: [0.15 * Math.sin(i * 3), i, 0.15 * Math.cos(i * 2)] as [number, number, number], color: ['#ffffff', '#ffd9a0', '#8affe0', '#ffffff', '#ff9a8a', '#c0a0ff', '#90c8ff'][i] }));
       const [o] = sp.scatter(s.build(), m, l); o.frustumCulled = false; o.renderOrder = 6;
     }
     const fish = new Shape().add(sheet(4, 3, (a, v, q) => { const t = a * 6.2832, w = Math.sin(Math.PI * Math.min(1, v * 0.93 + 0.03)) ** 0.8; q.set(Math.cos(t) * 0.12 * w, Math.sin(t) * 0.26 * w, v * 2 - 1); })).build(), n = low ? 0.6 : 1;
