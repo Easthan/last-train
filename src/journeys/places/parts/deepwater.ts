@@ -6,6 +6,7 @@ import { Sky, SkyKey } from '../../kit/sky';
 
 const WAVE = /* glsl */ `
 float wH(vec2 p, float t){ return 0.30*sin(dot(p,vec2(0.08,0.06))+t*1.0) + 0.20*sin(dot(p,vec2(-0.09,0.17))+t*1.45) + 0.11*sin(dot(p,vec2(0.41,0.22))-t*2.1+sin(p.y*0.2)) + 0.06*sin(dot(p,vec2(-0.5,0.83))+t*2.9); }`;
+const AURORA = /* glsl */ `uniform float uAur; vec3 aur(vec3 d){ vec2 p = d.xz / (d.y + 0.25); float n = kn(vec3(p * 1.4, kTime * 0.03)); float b = pow(1.0 - abs(kn(vec3(p.x * 0.9 + n, p.y * 0.35, kTime * 0.02 + 4.0)) * 2.0 - 1.0), 9.0); return mix(vec3(0.1, 0.95, 0.55), vec3(0.6, 0.25, 0.95), smoothstep(0.2, 0.75, d.y)) * b * uAur * smoothstep(0.02, 0.2, d.y); }`;
 const wave = (x: number, z: number, t: number) => 0.3 * Math.sin(x * 0.08 + z * 0.06 + t) + 0.2 * Math.sin(-0.09 * x + 0.17 * z + t * 1.45) + 0.11 * Math.sin(0.41 * x + 0.22 * z - t * 2.1 + Math.sin(z * 0.2)) + 0.06 * Math.sin(-0.5 * x + 0.83 * z + t * 2.9);
 
 export interface Water { y: number; under: boolean; below: Sky }
@@ -18,9 +19,9 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
   const U = {
     uY: { value: o.y }, uAmp: { value: amp }, uUnder: { value: 0 }, uIn: { value: 0 }, uNose: { value: new Vector3() }, uFwd: { value: new Vector3() }, uS: { value: 0 }, uBub: { value: 0 },
     uAT: { value: new Color() }, uAH: { value: new Color() }, uWT: { value: new Color() }, uWH: { value: new Color() }, uWB: { value: new Color() }, uSunC: { value: new Color() },
-    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 },
+    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 },
   };
-  const head = `uniform vec3 uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam; ${WAVE}`;
+  const head = `uniform vec3 uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam; ${WAVE} ${AURORA}`;
   // The surface: rings around the eye, fine near and coarse far.
   const SEG = 72, pos: number[] = [0, 0, 0], idx: number[] = []; let rad = 0.7, rings = 0;
   while (rad < 6500) { for (let i = 0; i < SEG; i++) { const a = (i / SEG) * Math.PI * 2; pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad); } rad *= 1.1; rings++; }
@@ -45,19 +46,19 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
         vec3 body = mix(uShallow, uDeep, clamp(-V.y * 1.5 - vH * 0.5, 0.0, 1.0)) * (0.25 + 0.75 * kHorizon);
         body += uShallow * kSunColor * pow(max(dot(V, kSunDir) * 0.5 + 0.5, 0.0), 4.0) * max(0.0, g.x * kSunDir.x + g.y * kSunDir.z + 0.15) * 0.8;
         vec3 sk = kSky(R);
-        if (kGlowAmount > -1.0) { float n = kfbm(vec3(R.xz / (R.y + 0.12) * vec2(1.1, 2.4), 2.0)); sk = mix(sk, kHorizon * 1.02, smoothstep(0.44, 0.72, n) * 0.3); }
+        if (kGlowAmount > -1.0) { float n = kfbm(vec3(R.xz / (R.y + 0.12) * vec2(1.1, 2.4), 2.0)); sk = mix(sk, kHorizon * 1.02, smoothstep(0.44, 0.72, n) * 0.3 * step(uAur, 0.01)); if (uAur > 0.01) sk += aur(R); }
         col.rgb = mix(body, sk, F);
         float s = max(dot(R, kSunDir), 0.0); col.rgb += kSunColor * (pow(s, 520.0) * 6.0 + pow(s, 60.0) * 0.22);
         float f = kfbm(vec3(p * vec2(0.07, 0.11), t * 0.06)) + vH * 0.18 / max(uAmp, 0.2) + length(g) * 0.10; f = smoothstep(0.80 - uFoam * 0.12, 0.92, f + 0.12 * kn(vec3(p * 1.7, t * 0.4))) * uFoam * exp(-dist * 0.003);
         f += smoothstep(0.45, 0.9, near * 1.6 * (0.55 + 0.7 * kn(vec3(p * 0.8, t * 2.0))));
-        col.rgb = mix(col.rgb, (kHorizon * 0.7 + kSunColor * 0.35), clamp(f, 0.0, 0.9));
+        col.rgb = mix(col.rgb, (kHorizon * 0.7 + kSunColor * 0.35), clamp(f, 0.0, 0.9)); if (uAur > 0.01) col.rgb += uShallow * 0.12 * uAur * clamp(vH + 0.3, 0.0, 1.0) * exp(-dist * 0.004);
       } else {
         float win = smoothstep(0.60, 0.80, V.y + (g.x + g.y) * 0.22); vec3 R = reflect(V, -N);
         vec3 mir = mix(uWH, uWT, 0.35 + 0.9 * clamp((g.x - g.y) * 0.9 + 0.3, 0.0, 1.0));
-        vec3 air = mix(uAH, uAT, smoothstep(0.7, 1.0, V.y)) * 1.15 + uSunC * pow(max(dot(normalize(V + vec3(g.x, 0.0, g.y) * 0.45), kSunDir), 0.0), 24.0) * 2.2;
+        vec3 air = mix(uAH, uAT, smoothstep(0.7, 1.0, V.y)) * 1.15 + uSunC * pow(max(dot(normalize(V + vec3(g.x, 0.0, g.y) * 0.45), kSunDir), 0.0), 24.0) * 2.2; if (uAur > 0.01) air += aur(normalize(vec3(V.x + g.x * 0.5, V.y, V.z + g.y * 0.5))) * 1.6;
         col.rgb = mix(mir, air, win);
         float c = pow(1.0 - abs(kn(vec3(p * 0.35, t * 0.5)) * 2.0 - 1.0), 6.0) + pow(1.0 - abs(kn(vec3(p * 0.9 + 4.0, t * 0.7)) * 2.0 - 1.0), 8.0) * 0.6;
-        col.rgb += (uWT * 0.6 + uSunC * 0.25) * c * 0.6; 
+        col.rgb += (uWT * 0.6 + uSunC * 0.25) * c * 0.6 * (0.15 + exp(-dist * 0.018)); 
       }`,
   });
   const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = 1; sp.add(me, o.reach, 0);
@@ -102,7 +103,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
     U.uIn.value = ins; cu.visible = cu.visible && ins > 0;
     w.under = t.eye.y < o.y + wave(t.eye.x, t.eye.z, T) * amp; U.uUnder.value = w.under ? 1 : 0;
     U.uBub.value = (o.bubbles ?? 1) * smooth(o.cross - 70, o.cross + 10, t.s) * (1 - smooth(o.cross + 60, o.cross + 230, t.s));
-    U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
+    U.uAur.value = A.aurora; U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
     if (w.under) {
       for (const k of ['top', 'horizon', 'bottom', 'glow', 'sunColor', 'hemiSky', 'hemiGround'] as const) A[k].copy(B[k]);
       for (const k of Object.keys(below.uniforms)) { const v = below.uniforms[k].value; if (k === 'kTime' || k === 'kU') continue; if (typeof v === 'number') sky.uniforms[k].value = v; else if (v instanceof Vector3) (sky.uniforms[k].value as Vector3).copy(v); }
@@ -133,20 +134,21 @@ export function shafts(sp: Space, w: Water, list: { p: Vector3; len: number; wid
 }
 
 /** Spray thrown up from a point: every drop on its own arc. clock() gives seconds since the splash. */
-export function burst(sp: Space, o: { p: Vector3; count: number; up: [number, number]; out: [number, number]; ring?: number; size?: number; color?: string; seed?: number; lean?: Vector3; last?: number; g?: number; spread?: number; clock(t: { s: number; u: number; time: number }): number; at?(out: Vector3): void }) {
-  const r = rng(o.seed ?? 3), n = o.count, P = new Float32Array(n * 3), V = new Float32Array(n * 4), g = new BufferGeometry(), ln = o.lean ?? new Vector3();
-  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (o.ring ?? 3) * Math.sqrt(r()), k = Math.pow(r(), 1.6), sp0 = r.range(...o.out) * (1.15 - k * 0.7); P.set([Math.cos(a) * d, 0, Math.sin(a) * d], i * 3); V.set([Math.cos(a) * sp0 + ln.x * (0.6 + 0.4 * k), lerp(o.up[0], o.up[1], k), Math.sin(a) * sp0 + ln.z * (0.6 + 0.4 * k), r()], i * 4); }
+export function burst(sp: Space, o: { p: Vector3; count: number; up: [number, number]; out: [number, number]; ring?: number; size?: number; color?: string; seed?: number; lean?: Vector3; last?: number; g?: number; spread?: number; floor?: number; clock(t: { s: number; u: number; time: number }): number; emit?(r: () => number, p: Vector3, v: Vector3): number }) {
+  const r = rng(o.seed ?? 3), n = o.count, P = new Float32Array(n * 3), V = new Float32Array(n * 4), g = new BufferGeometry(), ln = o.lean ?? new Vector3(), D = new Float32Array(n), ep = new Vector3(), ev = new Vector3();
+  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = (o.ring ?? 3) * Math.sqrt(r()), k = Math.pow(r(), 1.6), sp0 = r.range(...o.out) * (1.15 - k * 0.7); if (o.emit) { D[i] = o.emit(r, ep, ev); P.set([ep.x - o.p.x, ep.y - o.p.y, ep.z - o.p.z], i * 3); V.set([ev.x, ev.y, ev.z, r()], i * 4); continue; } P.set([Math.cos(a) * d, 0, Math.sin(a) * d], i * 3); D[i] = r() * (o.spread ?? 0.5); V.set([Math.cos(a) * sp0 + ln.x * (0.6 + 0.4 * k), lerp(o.up[0], o.up[1], k), Math.sin(a) * sp0 + ln.z * (0.6 + 0.4 * k), r()], i * 4); }
+  g.setAttribute('aD', new BufferAttribute(D, 1));
   g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('aV', new BufferAttribute(V, 4)); g.boundingSphere = new Sphere(new Vector3(), Infinity);
   const m: ShaderMaterial = sp.sky.shader({ vertex: '', fragment: '', transparent: true, depthWrite: false, uniforms: { uT: { value: -1 }, uO: { value: o.p.clone() }, uC: { value: new Color(o.color ?? '#ffffff') } } });
-  m.vertexShader = `attribute vec4 aV; uniform float uT; uniform vec3 uO; varying float vA, vR; varying vec3 vKRay; void main(){ float t = uT - aV.w * ${(o.spread ?? 0.5).toFixed(2)}; float drag = 1.0 / (1.0 + max(t, 0.0) * 0.12); vec3 w = uO + position + vec3(aV.x, aV.y, aV.z) * t * drag - vec3(0.0, ${((o.g ?? 9.8) / 2).toFixed(2)} * t * t, 0.0);
-    vA = step(0.0, t) * smoothstep(-1.0, 1.0, w.y - uO.y) * smoothstep(${(o.last ?? 6).toFixed(1)}, ${((o.last ?? 6) * 0.45).toFixed(1)}, t); vR = aV.w; vKRay = w - cameraPosition; vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; vA *= smoothstep(1.5, 6.0, -mv.z);
+  m.vertexShader = `attribute vec4 aV; attribute float aD; uniform float uT; uniform vec3 uO; varying float vA, vR; varying vec3 vKRay; void main(){ float t = uT - aD; float drag = 1.0 / (1.0 + max(t, 0.0) * 0.12); vec3 w = uO + position + vec3(aV.x, aV.y, aV.z) * t * drag - vec3(0.0, ${((o.g ?? 9.8) / 2).toFixed(2)} * t * t, 0.0);
+    vA = step(0.0, t) * smoothstep(-1.0, 1.0, w.y - ${(o.floor ?? o.p.y).toFixed(1)}) * smoothstep(${(o.last ?? 6).toFixed(1)}, ${((o.last ?? 6) * 0.45).toFixed(1)}, t); vR = aV.w; vKRay = w - cameraPosition; vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; vA *= smoothstep(1.5, 9.0, -mv.z);
     gl_PointSize = clamp(${(o.size ?? 1).toFixed(2)} * (0.3 + aV.w * aV.w * 1.6 + t * 0.12) * projectionMatrix[1][1] * 300.0 / max(0.5, -mv.z), 1.0, 90.0); }`;
   m.fragmentShader = `varying float vA, vR; varying vec3 vKRay; uniform vec3 uC; ${/* sky */''}void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, d) * vA * mix(0.9, 0.35, vR); if (a < 0.01) discard; gl_FragColor = vec4(uC, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
   const pts = new Points(g, m); pts.frustumCulled = false; pts.renderOrder = 15; sp.add(pts);
-  sp.onTick((_, t) => { const T = o.clock(t); m.uniforms.uT.value = T; pts.visible = T > 0 && T < (o.last ?? 6) + 1; o.at?.(m.uniforms.uO.value); });
+  sp.onTick((_, t) => { const T = o.clock(t); m.uniforms.uT.value = T; pts.visible = T > 0 && T < (o.last ?? 6) + (o.emit ? 8 : 1); });
   return pts;
 }
 
