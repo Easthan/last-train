@@ -1,10 +1,10 @@
 /** The Becalmed. See CONCEPT.md for what it is and DECISIONS.md for why. */
 import { MathUtils } from 'three';
-import { buildPlatform, buildTrack, damp, defineWorld, type EnvPreset, type TourStop } from '../../src/core';
+import { buildTrack, damp, defineWorld, type EnvPreset, type TourStop } from '../../src/core';
 import { buildBreaker } from './breaker';
 import { buildCrown } from './crown';
 import { makeMats } from './glass';
-import { ARRIVAL, CROWN, DEPARTURE, inn, out, surface } from './layout';
+import { ARRIVAL, CROWN, DEPARTURE, floor, inn, out, surface } from './layout';
 import { buildLife } from './life';
 import { buildMech } from './mech';
 import type { Kit, Part } from './parts';
@@ -34,15 +34,14 @@ export default defineWorld({
     const deep = ctx.env.zone([0, 0, 0], 1e6, 1, BELOW); deep.strength = 0;
     buildGrounds(ctx, mats, st); await ctx.breathe();
     ctx.add(buildTrack(inn, { rail: '#c8a468', sleeper: '#5b4a3c', bed: null }), buildTrack(out, { rail: '#c8a468', sleeper: '#5b4a3c', bed: null })); await ctx.breathe();
-    buildPlatform(ctx as never, inn, 'left', { color: '#8d7860', tag: 'wood' });
     for (const [n, f] of [['ships', buildShips], ['raft', buildRaft], ['breaker', buildBreaker], ['crown', buildCrown], ['wick', buildWick], ['mech', buildMech], ['life', buildLife]] as const) { parts[n] = await f(kit); await ctx.breathe(); }
     ctx.player.killY = -140;
     let hour = -1;
     const music = buildScore(kit), g = (x: number, z: number): [number, number, number] => [x, surface(x, z) + 0.2, z];
     const tour: TourStop[] = [
-      { name: 'platform', at: [-5, 1.3, 30], look: [CROWN.x, 60, CROWN.z] }, { name: 'swell', at: g(-34, -60), look: [CROWN.x, 50, CROWN.z] }, { name: 'swell east', at: g(70, -40), look: [250, 50, -110] },
-      { name: 'crown edge', at: g(-40, -290), look: [CROWN.x, 50, CROWN.z] }, { name: 'breaker foot', at: g(40, 280), look: [70, 30, 380] }, { name: 'under', at: [-60, -60, -100], look: [-60, -40, -300], via: 'jump' },
-      ...Object.values(parts).flatMap((p) => p.tour ?? []),
+      { name: 'platform', at: [-5, 1.3, 30], look: [CROWN.x, 60, CROWN.z] }, { name: 'swell', at: g(-34, -60), look: [CROWN.x, 50, CROWN.z] }, 
+      { name: 'crown edge', at: g(-40, -290), look: [CROWN.x, 50, CROWN.z] }, { name: 'under', at: [-60, floor(-60, -100) + 0.2, -100], look: [-60, -40, -300], via: 'jump' },
+      ...['breaker', 'raft', 'crown', 'wick', 'mech', 'ships', 'life'].flatMap((n) => parts[n].tour ?? []),
     ];
     return {
       track: { arrival: ARRIVAL, departure: DEPARTURE, platform: 'left' }, tour, music,

@@ -51,8 +51,8 @@ export const BREAKER_H = 58;
 /** Back of the wave: a long hill you can walk up from the east, ending in the crest at axis + 24. */
 function breakerHill(x: number, z: number) {
   const k = breakerK(z); if (k <= 0) return 0; const u = x - (breakerX(z) + 22);
-  if (u < -9 || u > 150) return 0; const back = Math.pow(1 - smooth(0, 150, Math.max(0, u)), 1.25);
-  return BREAKER_H * k * back * smooth(-9, 0, u);
+  if (u < -4 || u > 150) return 0; const back = Math.pow(1 - smooth(0, 150, Math.max(0, u)), 1.25);
+  return BREAKER_H * k * back * smooth(-4, 2, u);
 }
 
 /** Top of the glass before any pool has softened it. Pure. */
