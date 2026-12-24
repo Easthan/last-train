@@ -63,11 +63,11 @@ export function deckMaterial(speed: number, low: boolean) {
   const oct = low ? 4 : 5;
   return new ShaderMaterial({ fog: true, side: DoubleSide, uniforms: UniformsUtils.merge([UniformsLib.fog, { uGlow: { value: 0 }, uShade: { value: new Color('#9a8fc0') }, uLit: { value: new Color('#fff4ec') }, uLow: { value: new Color('#16323c') } }]),
     vertexShader: `#include <common>\n#include <fog_pars_vertex>\nuniform float ltTime; varying vec3 vW; ${NOISE}
-      float hh(vec2 p){ float a = n2(p * .0046), b = abs(n2(p * .0105 + 7.) * 2. - 1.), c = abs(n2(p * .026 + 3.) * 2. - 1.); a = smoothstep(.15, .9, a); return a * 34. + sqrt(b) * 17. * (.4 + .6 * a) + sqrt(c) * 7.; }
+      float hh(vec2 p){ float a = n2(p * .0046), b = abs(n2(p * .0105 + 7.) * 2. - 1.), c = abs(n2(p * .026 + 3.) * 2. - 1.); a = smoothstep(.15, .9, a); return a * 34. + b * (1.7 - .7 * b) * 17. * (.4 + .6 * a) + c * 7.; }
       void main(){ vec4 w = modelMatrix * vec4(position, 1.); vec2 p = w.xz + vec2(0., ltTime * ${speed.toFixed(1)}); float far = 1. - smoothstep(700., 2600., length(w.xz - cameraPosition.xz)); w.y += (hh(p) - 26.) * far; vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `#include <common>\n#include <fog_pars_fragment>\nvarying vec3 vW; uniform vec3 uShade, uLit, uLow; uniform float uGlow; ${NOISE}
-      float fb(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < ${oct}; i++) { float n = abs(n2(p) * 2. - 1.); s += a * sqrt(n); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
-      float hh(vec2 p){ float a = n2(p * .0046), b = abs(n2(p * .0105 + 7.) * 2. - 1.), c = abs(n2(p * .026 + 3.) * 2. - 1.); a = smoothstep(.15, .9, a); return a * 34. + sqrt(b) * 17. * (.4 + .6 * a) + sqrt(c) * 7.; }
+      float fb(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < ${oct}; i++) { float n = abs(n2(p) * 2. - 1.); s += a * n * (1.6 - .6 * n); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
+      float hh(vec2 p){ float a = n2(p * .0046), b = abs(n2(p * .0105 + 7.) * 2. - 1.), c = abs(n2(p * .026 + 3.) * 2. - 1.); a = smoothstep(.15, .9, a); return a * 34. + b * (1.7 - .7 * b) * 17. * (.4 + .6 * a) + c * 7.; }
       void main(){ vec2 p = vW.xz + vec2(0., ltTime * ${speed.toFixed(1)}); float dist = length(vLtRel); float fine = exp(-dist * .0016), far = 1. - smoothstep(600., 2400., dist);
         vec2 sd = normalize(ltSunDir.xz + 1e-4); float e = 9.; float h0 = mix(30., hh(p), far) + fb(p * .03) * 15. * fine, hs = mix(30., hh(p + sd * e), far) + fb((p + sd * e) * .03) * 15. * fine;
         bool under = !gl_FrontFacing; float lit = clamp(.6 + (h0 - hs) * .055, 0., 1.); float deep = smoothstep(8., 50., h0);
