@@ -71,6 +71,7 @@ export async function warm(
     }
   });
 
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
   const pending: Promise<unknown>[] = [];
   for (const o of shaders) {
     await breathe();
@@ -82,7 +83,8 @@ export async function warm(
     } as unknown as Object3D;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
-    pending.push(renderer.compileAsync(only, camera, scene).catch(() => {}));
+    if (parallel) pending.push(renderer.compileAsync(only, camera, scene).catch(() => {}));
+    else renderer.compile(only, camera, scene);
     renderer.setRenderTarget(was);
   }
   for (const t of textures) {
