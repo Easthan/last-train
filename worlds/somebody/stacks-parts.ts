@@ -1,5 +1,5 @@
 /** Pieces the Stacks are pressed from. */
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, TorusGeometry, Vector3, type ColorRepresentation } from 'three';
+import { BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, TorusGeometry, Vector3, type ColorRepresentation } from 'three';
 import { at, merge, paint, rng, styleUniforms, type Rng } from '../../src/core';
 import { beamGeo, drum, lathe, rbox, tube } from './kit';
 import { ENAMEL, PAL } from './layout';
@@ -17,20 +17,20 @@ export function crushed(seed: number, fine: boolean): BufferGeometry {
       if (fine && r() < 0.4 && x1 - x0 > 0.22 && y1 - y0 > 0.2) { const w = (x1 - x0) * 0.62, h = Math.min(0.05, (y1 - y0) * 0.2), cx = (x0 + x1) / 2, cy = y0 + (y1 - y0) * r.range(0.7, 0.82); quad([f(cx - w / 2, cy, n + 0.03), f(cx + w / 2, cy, n + 0.03), f(cx + w / 2, cy + h, n + 0.034), f(cx - w / 2, cy + h, n + 0.034)], dark, e); } // vents and handles
     }
   };
-  const n = fine ? 7 : 4;
+  const n = fine ? 6 : 4;
   side((u, w, d) => v.set(u - 0.5, w, 0.5 + d).clone(), n); side((u, w, d) => v.set(0.5 - u, w, -0.5 - d).clone(), n); side((u, w, d) => v.set(0.5 + d, w, 0.5 - u).clone(), n); side((u, w, d) => v.set(-0.5 - d, w, u - 0.5).clone(), n); side((u, w, d) => v.set(u - 0.5, 1 + d * 0.4, 0.5 - w).clone(), fine ? 4 : 2);
   void a; void b; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
 }
 /** A freight box with corrugated sides, 1 m to a side, base at y = 0, white so that instances can tint it. */
 export function freight(fine: boolean): BufferGeometry {
-  const n = fine ? 9 : 5, P: number[] = [], C: number[] = [], hi = new Color('#ffffff'), lo = new Color('#b7a9bd'), rim = new Color('#d8ccd6'); const q = (p: number[][], c0: Color, c1: Color) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...p[i]); (i < 2 ? c0 : c1).toArray(C, C.length); } };
+  const n = fine ? 6 : 4, P: number[] = [], C: number[] = [], hi = new Color('#ffffff'), lo = new Color('#b7a9bd'), rim = new Color('#d8ccd6'); const q = (p: number[][], c0: Color, c1: Color) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...p[i]); (i < 2 ? c0 : c1).toArray(C, C.length); } };
   const wall = (f: (u: number, y: number, d: number) => number[], k: number, dep: number) => { for (let i = 0; i < k; i++) { const u = i / k, w = 1 / k, A = [u, u + w * 0.35, u + w * 0.5, u + w * 0.85, u + w], D = [0, 0, -dep, -dep, 0]; for (let j = 0; j < 4; j++) q([f(A[j], 0.06, D[j]), f(A[j + 1], 0.06, D[j + 1]), f(A[j + 1], 0.94, D[j + 1]), f(A[j], 0.94, D[j])], j === 2 ? lo : rim, j === 2 ? rim : hi); } };
   wall((u, y, d) => [u - 0.5, y, 0.49 + d], n, 0.03); wall((u, y, d) => [0.5 - u, y, -0.49 - d], n, 0.03); wall((u, y, d) => [0.49 + d, y, 0.5 - u], 2, 0.012); wall((u, y, d) => [-0.49 - d, y, u - 0.5], 2, 0.012);
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals();
-  const B = (w: number, h: number, d: number, x: number, y: number, z: number) => beamGeo([x, y, z - d / 2], [x, y, z + d / 2], w, '#cbbccb', h); const L = [g, B(0.98, 0.02, 0.97, 0, 0.965, 0)]; for (const z of [-0.485, 0.485]) { for (const y of [0.03, 0.97]) L.push(B(1, 0.06, 0.03, 0, y, z)); for (const x of [-0.493, 0.493]) L.push(B(0.016, 1, 0.034, x, 0.5, z)); } return merge(L);
+  const B = (w: number, h: number, d: number, x: number, y: number, z: number) => beamGeo([x, y, z - d / 2], [x, y, z + d / 2], w, '#cbbccb', h); const L = [g, B(0.98, 0.02, 0.97, 0, 0.965, 0)]; for (const z of [-0.485, 0.485]) for (const y of [0.03, 0.97]) L.push(B(1, 0.06, 0.03, 0, y, z)); return merge(L);
 }
 /** Round washing-machine door, 1 m across, facing +Z. */
-export const porthole = () => merge([paint(new TorusGeometry(0.42, 0.075, 5, 14), PAL.white), at(paint(new CylinderGeometry(0.38, 0.38, 0.04, 14), '#33466a'), 0, 0, 0, 0, 1, Math.PI / 2), at(paint(rbox(0.1, 0.22, 0.12, 0.02), PAL.steel), 0.44, 0, 0.05)]);
+export const porthole = () => merge([paint(new TorusGeometry(0.42, 0.08, 4, 12), PAL.white), at(paint(new CircleGeometry(0.38, 12), '#33466a'), 0, 0, 0.02), beamGeo([0.44, 0, 0], [0.44, 0, 0.12], 0.1, PAL.steel, 0.22)]);
 /** Oven front, 1.2 x 1.3 m, facing +Z, origin at the middle of its base. */
 export const ovenFront = (r: Rng, col: ColorRepresentation, lit: boolean) => { const L = [at(rbox(1.18, 1.28, 0.3, 0.05, col), 0, 0.65, -0.1), at(rbox(0.94, 0.7, 0.1, 0.05, PAL.dark), 0, 0.5, 0.07), at(rbox(0.76, 0.5, 0.06, 0.04, lit ? '#ff9a4a' : '#2f3654'), 0, 0.48, 0.115), beamGeo([-0.42, 0.93, 0.17], [0.42, 0.93, 0.17], 0.06, PAL.white)]; for (let i = 0; i < 4; i++) L.push(at(drum(0.055, 0.06, i === 2 ? PAL.brick : PAL.cream, 8), -0.36 + i * 0.24, 1.12, 0.08, 0, 1, Math.PI / 2)); void r; return L; };
 /** A kettle about 1 m tall and as wide, spout to +X. The shape this town loves best. */

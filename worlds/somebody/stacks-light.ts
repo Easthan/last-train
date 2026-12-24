@@ -15,7 +15,7 @@ export class Lamps {
       #ifdef USE_FOG
       { vec3 wp = cameraPosition + vLtRel, wn = normalize(transpose(mat3(viewMatrix)) * normal); float g = 0.0;
         for (int i = 0; i < 6; i++) { vec3 d = uL[i].xyz - wp; float l = length(d), a = clamp(1.0 - l / uL[i].w, 0.0, 1.0); g += a * a * (0.32 + 0.68 * clamp(dot(wn, d / max(l, 0.01)) * 0.8 + 0.2, 0.0, 1.0)); }
-        reflectedLight.directDiffuse += diffuseColor.rgb * uLC * g; }
+        reflectedLight.directDiffuse += diffuseColor.rgb * uLC * g / (1.0 + 0.75 * g); }
       #endif`);
     }; return m;
   }

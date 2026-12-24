@@ -11,7 +11,7 @@ import { lanes } from './stacks-lanes';
 import { kitchen } from './stacks-kitchen';
 import { hall } from './stacks-hall';
 
-export interface Layer { m: Matrix4; kind: number; color: Color }
+export interface Layer { m: Matrix4; kind: number; color: Color; sector: number }
 const FREIGHT = [PAL.rose, PAL.powder, PAL.mint, PAL.butter, PAL.cream, '#c9a7c0', '#e7b7a0'];
 /** Pile one tower up. Calls back for every block so that far shapes, solids and windows share one truth. */
 function pile(t: Tower, put: (kind: number, x: number, y: number, z: number, w: number, h: number, d: number, ry: number, r: Rng) => void) {
@@ -38,15 +38,15 @@ export async function build(w: World): Promise<Built> {
   const { ctx } = w, fine = ctx.quality === 'high', lamps = new Lamps(), mat = lamps.patch(ctx.stream.share(painted())), layers: Layer[] = [], hooks: P3[] = [], panes: { p: P3; ry: number; w: number; h: number; hot: number }[] = [], dress: BufferGeometry[] = [], roofs: P3[] = [];
   const M = new Matrix4(), Q = new Quaternion(), UP = new Vector3(0, 1, 0), c = new Color(), E = new Euler(), V = new Vector3(), one = new Vector3(1, 1, 1); let swing: ((t: number) => void) | null = null;
   const put = (kind: number, x: number, y: number, z: number, W: number, h: number, d: number, ry: number, r: Rng) => {
-    layers.push({ m: M.compose(new Vector3(x, y, z), Q.setFromAxisAngle(UP, ry), new Vector3(W, h, d)).clone(), kind, color: kind === 3 ? c.set(r.pick(FREIGHT)).offsetHSL(0, 0, r.range(-0.05, 0.03)).clone() : c.setHSL(r.pick([0.03, 0.1, 0.42, 0.6]), 0.35, r.range(0.86, 0.97)).clone() }); block(ctx, x, y, z, W * 1.01, h, d * 1.01, ry);
+    layers.push({ m: M.compose(new Vector3(x, y, z), Q.setFromAxisAngle(UP, ry), new Vector3(W, h, d)).clone(), kind, sector: z < -135 ? 0 : x < -215 ? 1 : 2, color: kind === 3 ? c.set(r.pick(FREIGHT)).offsetHSL(0, 0, r.range(-0.05, 0.03)).clone() : c.setHSL(r.pick([0.03, 0.1, 0.42, 0.6]), 0.35, r.range(0.86, 0.97)).clone() }); block(ctx, x, y, z, W * 1.01, h, d * 1.01, ry);
     if (kind === 3) for (const s of [-1, 1]) { if (r() < 0.3) continue; const n = r.int(1, 3); for (let i = 0; i < n; i++) { const a = ((i + 1) / (n + 1) - 0.5) * W * 0.85, b = s * (d / 2 + 0.03); panes.push({ p: [x + Math.cos(ry) * a + Math.sin(ry) * b, y + h * 0.52, z - Math.sin(ry) * a + Math.cos(ry) * b], ry: ry + (s < 0 ? Math.PI : 0), w: r.range(0.9, 1.5), h: r.range(1.1, 1.6), hot: r() }); } }
   };
-  for (const t of TOWERS) { const top = pile(t, put); roofs.push([t.x, top, t.z]); roof(dress, t.x, top, t.z, t.s, rng(t.seed + 9)); } await ctx.breathe();
+  for (const t of TOWERS) { const top = pile(t, put); roofs.push([t.x, top, t.z]); if (t.s > 7 || fine) roof(dress, t.x, top, t.z, t.s, rng(t.seed + 9)); } await ctx.breathe();
   // The two rooftops on the way down from the hall.
   { const r = rng('roofs'); for (const [q, n] of [[ROOF_B, 3], [ROOF_C, 2]] as const) { const h = q.top + 0 - Y0; for (let i = 0; i < n; i++) put(i % 3, q.x, Y0 + (h * i) / n, q.z, q.w - 0.3 - i * 0.1, h / n + (i === n - 1 ? 0 : 0.05), q.d - 0.3, (i % 2) * 0.02, r); dress.push(at(rbox(q.w + 0.3, 0.3, q.d + 0.3, 0.08, '#c9b09a'), q.x, q.top - 0.13, q.z)); block(ctx, q.x, q.top - 0.28, q.z, q.w + 0.3, 0.3, q.d + 0.3); } }
   // The way up. Inside the hall it winds round the walls; outside it crosses the north lane and comes down over two roofs.
   { const r = rng('way'), H = HALL, k = H.half - 2.3, L = k - 1.3, C: [number, number][] = [[k, k], [k, -k], [-k, -k], [-k, k]]; for (let i = 0; i <= 8; i++) { const [a, b] = C[i % 4], y = Y0 + i * 5.5; if (i) deck(ctx, dress, [H.x + a, y, H.z + b - 1.35], [H.x + a, y, H.z + b + 1.35], 2.7, r, { rail: 0, under: false }); if (i === 8) break; const [p, q] = C[(i + 1) % 4], ux = Math.sign(p - a), uz = Math.sign(q - b); deck(ctx, dress, [H.x + a + ux * (k - L), y, H.z + b + uz * (k - L)], [H.x + p - ux * (k - L), y + 5.5, H.z + q - uz * (k - L)], 2.6, r, { rail: 2, railColor: PAL.cream }); }
-    const e = H.x + H.half; deck(ctx, dress, [e - 1.1, 24, -136.3], [e + 6, 24, -136.3], 2.6, r, { rail: 3 }); const x1 = ROOF_B.x - ROOF_B.w / 2, n = 6; let q: P3 = [e + 6, 24, -136.3]; for (let i = 1; i <= n; i++) { const t = i / n, p: P3 = [e + 6 + (x1 + 0.3 - e - 6) * t, 24 - 2 * t - 2.2 * Math.sin(Math.PI * t) * 0.8, -136.3]; deck(ctx, dress, q, p, 2.4, r, { rail: 3 }); q = p; }
+    const e = H.x + H.half; deck(ctx, dress, [e - 1.1, 24, -136.3], [e + 0.4, 24, -136.3], 2.6, r, { rail: 0 }); deck(ctx, dress, [e + 0.4, 24, -136.3], [e + 6, 24, -136.3], 2.6, r, { rail: 3 }); const x1 = ROOF_B.x - ROOF_B.w / 2, n = 6; let q: P3 = [e + 6, 24, -136.3]; for (let i = 1; i <= n; i++) { const t = i / n, p: P3 = [e + 6 + (x1 + 0.3 - e - 6) * t, 24 - 2 * t - 2.2 * Math.sin(Math.PI * t) * 0.8, -136.3]; deck(ctx, dress, q, p, 2.4, r, { rail: 3 }); q = p; }
     for (const s of [-1, 1]) { const c0: P3[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; c0.push([e + 0.5 + (x1 - e) * t, 29.5 - 5.5 * t - 9 * t * (1 - t), -136.3 + s * 1.35]); } dress.push(tube(c0, 0.08, PAL.dark, 5, 16)); }
     deck(ctx, dress, [-161, 22.02, -131.2], [-161, 14.02, -111.6], 2.6, r, { railColor: PAL.cream }); deck(ctx, dress, [-160, 14.02, -100.2], [-160, Y0 + 0.05, -73], 2.6, r, { railColor: PAL.cream }); }
   await ctx.breathe();
@@ -56,7 +56,7 @@ export async function build(w: World): Promise<Built> {
     wall(m, -1.9, T, 20.2, lo, up); wall(m, 11.6, T, 0.8, lo, up); wall(m, dz, T, 3, lo, 23.8); wall(m, dz, T, 3, 27, up);
     const f = (u: number, v: number, q: Vector3) => { const k = (u * 4) % 4, s = Math.floor(k), e = H + 0.02, t = ((k - s) * 2 - 1) * e; q.set(...([[e, -t], [-t, -e], [-e, t], [t, e]][s] as [number, number]), 0); const a = q.x, b = q.y; q.set(x + a, Y0 + v * (h + 1.2) + (0.5 * Math.sin(u * 25) + 0.5 * Math.sin(u * 61)) * v, z + b); };
     dress.push(plates(f, { nu: 28, nv: 15, gap: 0.03, thick: 0.4, lift: 0.12, wide: 0.45, missing: 0, edge: '#6a5570', open: (u, v) => { const q = new Vector3(); f(u, v, q); return (q.z > z + H - 0.1 && Math.abs(q.x - x) < 2 && q.y < Y0 + 4.4) || (q.x > x + H - 0.1 && Math.abs(q.z - (z + dz)) < 1.8 && q.y > 23.6 && q.y < 27.4); } }, rng('skin')));
-    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) dress.push(beamGeo([x + a * H, Y0 - 1, z + b * H], [x + a * H, top + 1.6, z + b * H], 0.9, PAL.dark)); for (const y of [Y0 + 4.6]) dress.push(at(rbox(4.4, 0.5, 1.6, 0.1, PAL.teal), x, y, z + H + 0.5)); for (const s of [-1, 1]) dress.push(at(rbox(0.5, 4.6, 1.2, 0.1, PAL.teal), x + s * 1.95, Y0 + 2.2, z + H + 0.2), at(rbox(1.0, 3.2, 0.4, 0.1, PAL.teal), x + H + 0.2, 25.4, z + dz + s * 1.75, Math.PI / 2)); dress.push(at(rbox(0.5, 0.4, 4.2, 0.1, PAL.teal), x + H + 0.3, 27.1, z + dz));
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) dress.push(beamGeo([x + a * H, Y0 - 1, z + b * H], [x + a * H, top + 1.0, z + b * H], 0.9, PAL.teal)); for (const y of [Y0 + 4.6]) dress.push(at(rbox(4.4, 0.5, 1.6, 0.1, PAL.teal), x, y, z + H + 0.5)); for (const s of [-1, 1]) dress.push(at(rbox(0.5, 4.6, 1.2, 0.1, PAL.teal), x + s * 1.95, Y0 + 2.2, z + H + 0.2), at(rbox(1.0, 3.2, 0.4, 0.1, PAL.teal), x + H + 0.2, 25.4, z + dz + s * 1.75, Math.PI / 2)); dress.push(at(rbox(0.5, 0.4, 4.2, 0.1, PAL.teal), x + H + 0.3, 27.1, z + dz));
     // Roof deck, three sides of a square round the light.
     for (const [a, b, W, D] of [[0, -1, 23, 0.3], [0, 1, 23, 0.3], [1, 0, 0.3, 23], [-1, 0, 0.3, 23]]) dress.push(at(rbox(W, 1.3, D, 0.05, '#d9b9a8'), x + a * 11.4, top + 0.45, z + b * 11.4)); const r = rng('deck'); const O = { rail: 0 as const, under: false }; deck(ctx, dress, [x + 8.4, top, z + 8.35], [x + 8.4, top, z - 11], 5.2, r, O); deck(ctx, dress, [x + 5.8, top, z - 8.4], [x - 11, top, z - 8.4], 5.2, r, O); deck(ctx, dress, [x - 8.4, top, z - 5.8], [x - 8.4, top, z + 11], 5.2, r, O);
     rail(ctx, dress, [x + 5.8, top, z - 5.8], [x + 5.8, top, z + 8.3], PAL.cream); rail(ctx, dress, [x - 5.8, top, z - 5.8], [x + 5.8, top, z - 5.8], PAL.cream); rail(ctx, dress, [x - 5.8, top, z - 5.8], [x - 5.8, top, z + 11], PAL.cream); for (const y of [top + 1.12]) for (const [a, b, c2, d] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) dress.push(beamGeo([x + a * H, y, z + b * H], [x + c2 * H, y, z + d * H], 1.1, PAL.cream, 0.18)); }
@@ -66,12 +66,12 @@ export async function build(w: World): Promise<Built> {
   await ctx.breathe();
 
   ctx.stream.region([-190, 2, -110], 1250, async (k) => {
-    const kinds = [crushed(11, fine), crushed(23, fine), crushed(37, fine), freight(fine)]; await ctx.breathe();
-    kinds.forEach((g, i) => { const l = layers.filter((x) => x.kind === i), im = new InstancedMesh(g, mat, l.length); l.forEach((x, j) => { im.setMatrixAt(j, x.m); im.setColorAt(j, x.color); }); im.receiveShadow = true; im.computeBoundingSphere(); k.group.add(im); }); await ctx.breathe();
-    const d = new Mesh(merge(dress.map((g) => g.clone())), mat); d.castShadow = d.receiveShadow = true; k.group.add(d); await ctx.breathe();
+    const kinds = [crushed(11, fine), crushed(23, fine), freight(fine)].map((g) => ctx.stream.share(g)); await ctx.breathe();
+    kinds.forEach((g, i) => { for (let q = 0; q < 3; q++) { const l = layers.filter((x) => (x.kind === 3 ? 2 : x.kind % 2) === i && x.sector === q); if (!l.length) continue; const im = new InstancedMesh(g, mat, l.length); l.forEach((x, j) => { im.setMatrixAt(j, x.m); im.setColorAt(j, x.color); }); im.receiveShadow = true; im.computeBoundingSphere(); k.group.add(im); } }); await ctx.breathe();
+    const d = new Mesh(merge(dress.map((g) => g.clone())), mat); d.castShadow = fine; d.receiveShadow = true; k.group.add(d); await ctx.breathe();
     const sh = new InstancedMesh(beamGeo([0, 0.5, -0.49], [0, 0.5, 0.49], 0.98, '#fff', 1), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), layers.length); layers.forEach((l, i) => sh.setMatrixAt(i, l.m)); sh.castShadow = true; sh.computeBoundingSphere(); k.group.add(sh);
     // Windows: amber where someone is in.
-    const lit = panes.filter((p) => p.hot > 0.2), g = rbox(1, 1, 0.05, 0.02); const im = scatter(g, glow('#ffb35c', 2.6), lit.map((p) => ({ p: p.p, ry: p.ry, s: [p.w, p.h, 1] as P3, color: c.setHSL(0.09 + 0.03 * p.hot, 0.9, 0.45 + 0.3 * (p.hot - 0.35)).getStyle() })), false); k.group.add(im);
+    const lit = panes.filter((p) => p.hot > 0.2), g = beamGeo([0, 0, -0.025], [0, 0, 0.025], 1, '#fff'); const im = scatter(g, glow('#ffb35c', 2.6), lit.map((p) => ({ p: p.p, ry: p.ry, s: [p.w, p.h, 1] as P3, color: c.setHSL(0.09 + 0.03 * p.hot, 0.9, 0.45 + 0.3 * (p.hot - 0.35)).getStyle() })), false); k.group.add(im);
     const load = new InstancedMesh(merge([beamGeo([0, 0, 0], [0, -15, 0], 0.12, PAL.dark), at(crushed(51, false), 0, -21, 0, 0.3, 5.4), beamGeo([-2.7, -15.7, 0], [0, -14.6, 0], 0.1, PAL.dark), beamGeo([2.7, -15.7, 0], [0, -14.6, 0], 0.1, PAL.dark)]), mat, hooks.length); load.castShadow = true; load.frustumCulled = false; k.group.add(load); swing = (t) => { hooks.forEach((h, i) => { Q.setFromEuler(E.set(0.05 * Math.sin(t * 0.55 + i * 2), t * 0.05 + i, 0.05 * Math.cos(t * 0.48 + i))); load.setMatrixAt(i, M.compose(V.set(h[0], h[1] - 0.6, h[2]), Q, one)); }); load.instanceMatrix.needsUpdate = true; }; swing(0); k.onFree(() => { swing = null; });
     const so = new Mesh(sock(), sockMaterial()); so.position.set(-192, 20.4, -134.4); so.rotation.y = 0.12; so.scale.setScalar(12.5); so.castShadow = true; k.group.add(so);
   }, { ignoreHeight: true });
@@ -83,8 +83,8 @@ export async function build(w: World): Promise<Built> {
     tour: [
       { name: 'the stacks from the plaza', at: [-152, 2, -57], look: [-205, 21, -112], via: 'jump' },
       { name: 'the lane with one sock', at: [-190, 2, -110], look: [-192, 12, -136], path: [[-172, 2, -78], [-187, 2, -98]] },
-      { name: 'the kitchen that makes tea', at: [-178, 2, -109.4], look: [-172.6, 3, -113.6], path: [[-186, 2, -112]] },
-      { name: 'the hall of things left behind', at: [-222, 2, -137.5], look: [-223, 17, -150], path: [[-186, 2, -109], [-204, 2, -119], [-222, 2, -127]] },
+      { name: 'the kitchen that makes tea', at: [-174.3, 2, -107.2], look: [-173.1, 2.75, -115], path: [[-186, 2, -109.5], [-178.4, 2, -108.3]] },
+      { name: 'the hall of things left behind', at: [-222, 2, -137.5], look: [-223, 17, -150], path: [[-179, 2, -108.3], [-186, 2, -109], [-204, 2, -119], [-222, 2, -127]] },
       { name: 'the roof with the view', at: [-213.4, 46, -154], look: [-66, 84, -385], path: [[-217, 2, -136.4], [-210.4, 2, -136], [-211.6, 3.6, -143], [-211.7, 7.5, -156.3], [-232.3, 13.0, -156.3], [-232.3, 18.5, -135.7], [-211.7, 24.0, -135.7], [-211.7, 29.5, -156.3], [-232.3, 35.0, -156.3], [-232.3, 40.5, -135.7], [-211.7, 46.0, -135.7]] },
     ],
   };
