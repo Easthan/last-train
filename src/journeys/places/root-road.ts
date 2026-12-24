@@ -37,6 +37,7 @@ const def: PassageDef = {
       gate: { kind: 'cloud', radius: 9, color: '#dfe4e8' },
       weather: [{ u: 0 }, { u: U(sCave) + 0.02 }, { u: U(sCave) + 0.07, rain: 0.8 }, { u: U(sNeck) - 0.09, rain: 0.7 }, { u: U(sNeck) - 0.03 }, { u: U(sAir) }, { u: 1, spray: 0.2 }],
     });
+    await ctx.breathe();
     const sky = sp.sky, uT = { value: new Vector3() }, lamp = 'uniform vec3 uT;', LAMP = 'gl_FragColor.rgb += vec3(1.0, 0.72, 0.42) * exp(-distance(vKW, uT) / 24.0) * (0.03 + gl_FragColor.rgb * 1.1);';
     sp.onTick((_, t) => { uT.value.copy(t.pos).y += 2; });
     const inHole = (a: string, b: string, w: number) => `{ vec3 dA = vKW - ${a}, dB = ${b} - ${a}; if (length(dA - dB * clamp(dot(dA, dB) / dot(dB, dB), 0.0, 1.0)) < ${w.toFixed(1)}) discard; }`;
@@ -55,11 +56,13 @@ const def: PassageDef = {
     { const prof: [number, number][] = [[INNER + 6, NECK + 40], [INNER + 4, NECK + 6], [INNER + 22, NECK - 16], [200, 146], [270, 132], [340, 104], [400, 62], [436, 14], [452, -34], [462, -80]], N = low ? 60 : 96, M = low ? 27 : 45;
       const g = sheet(N, M, (u, v, o) => { const a = u * TAU, x = v * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(x)), t = x - i, ca = Math.cos(a), sa = Math.sin(a), n = 20 * fbm(ca * 4, sa * 4, v * 5, 4) * smooth(0.1, 0.3, v); o.copy(pol(a, lerp(prof[i][0], prof[i + 1][0], t) + n, lerp(prof[i][1], prof[i + 1][1], t) + n * 0.7)); });
       sp.mesh(new Shape().add(g, {}, (p) => col('#3a3a44', '#7a665a', noise3(p.x * 0.03, p.y * 0.05, p.z * 0.03))).build(), sky.matte({ side: 2, flatShading: true }, { rim: 0.25, grain: 0.9, grainSize: 6, head: 'uniform vec3 uT, uA, uB;', uniforms: { uT, uA: { value: tr.offFlat(sCave - 40, 0, 3) }, uB: { value: tr.offFlat(sCave + 54, 0, 3) } }, fragment: `${inHole('uA', 'uB', 8.2)} { float t = kn(vKW * 0.05); gl_FragColor.rgb += vec3(0.05, 0.75, 0.62) * smoothstep(0.62, 0.9, t) * smoothstep(0.3, 0.9, kn(vKW * 0.5)) * 0.4; } ${LAMP}` }), {}, [sCave, sNeck], 60);
+      await ctx.breathe();
       // Shelves of glowing fungus up the walls, tier over tier, with a light left on here and there.
       const br = new Shape(); br.lathe([[0.01, 0.5], [2.4, 0.4], [4.6, 0], [5, -0.5], [3.4, -1], [0.01, -2.2]], { s: [1, 1, 0.8] }, (p) => p.y < -0.45 ? col('#fff4d0', '#ffffff', 0.3) : col('#6a5a8a', '#d8c0e8', Math.abs(Math.sin(p.length() * 1.5))), 12);
       const bs: (Pose & { color: string })[] = [], bl: Puff[] = []; for (let i = 0; i < (low ? 40 : 76); i++) { const a = lerp(F0 + 0.35, F1 + 0.5, r()), v = r.range(0.42, 0.8), x = v * (prof.length - 1), j = Math.floor(x), t = x - j, c = r.pick(['#7affe0', '#ffb070', '#ff8ac8', '#8ab8ff']), z = r.range(0.8, 2.3); for (let k = 0; k < 4; k++) { const n = 20 * fbm(Math.cos(a) * 4, Math.sin(a) * 4, v * 5, 4), p = pol(a + r.range(-0.03, 0.03), lerp(prof[j][0], prof[j + 1][0], t) + n - 3, lerp(prof[j][1], prof[j + 1][1], t) + n * 0.7 - 2 - k * 3.4 * z); if (tr.dist(p) < 6 * z + 9) continue; bs.push({ p, r: [0, r() * 6, 0], s: z * (1 - k * 0.17), color: c }); if (k === 0) bl.push({ p: p.clone().setY(p.y - 3 * z), size: 15 * z, a: 0.4, color: c }); else if (k === 1 && i % 2) bl.push({ p: p.clone().lerp(pol(a, 0, p.y), 0.012 * z).setY(p.y + 1.6 * z), size: 3.4, a: 0.9, color: '#ffc05a' }); } }
       for (const m of sp.scatter(br.build(), sky.matte({ side: 2 }, { rim: 0.5, glowVertex: 0.35 }), bs)) sp.onTick((_, t) => { m.visible = t.s > sCave - 60 && t.s < sNeck + 40; });
       halos(sp, bl, { s: [sCave, sNeck], reach: 60, core: 0.02 });
+      await ctx.breathe();
       const f = sheet(low ? 40 : 64, low ? 18 : 30, (u, v, o) => { const p = pol(u * TAU, v * 470, 0); o.set(p.x, floorY(p.x, p.z), p.z); });
       sp.mesh(new Shape().add(f, {}, (p) => col('#24413a', '#3a5a3a', noise2(p.x * 0.02, p.z * 0.02))).build(), sky.matte({ side: 2 }, { rim: 0.3, grain: 0.9, grainSize: 5, fragment: 'gl_FragColor.rgb += vec3(0.1, 0.9, 0.7) * smoothstep(0.66, 0.8, kn(vKW * 0.22)) * smoothstep(0.45, 0.7, kn(vKW * 0.02 + 4.0)) * 0.3;' }), {}, [sCave, sNeck + 360], 60);
       // Still water with rain on it.
@@ -161,7 +164,7 @@ const def: PassageDef = {
       moth.up.copy(n0); moth.lookAt(rest.clone().add(new Vector3(0, -10, 0))); qa.copy(moth.quaternion); moth.up.set(0, 1, 0);
       sp.onTick((dt, t) => {
         const w = smooth(sMoth - 60, sMoth + 30, t.s), g = smooth(sMoth + 5, sMoth + 190, t.s), out = smooth(sWall - 90, sAir + 90, t.s); beat += dt * lerp(1.2, 3.4, g); flap.value = lerp(lerp(1.2, 0.16, w), 0.12 + 0.62 * Math.sin(beat), g);
-        const s = Math.min(L, t.s + lerp(6, 14, out)), f = tr.at(s); p2.copy(f.p); const wx = -f.fwd.z * h, wz = f.fwd.x * h, x = lerp(-58, -(46 + 9 * Math.sin(t.time * 0.4)), out); p2.x += wx * x; p2.z += wz * x; p2.y += lerp(4, -3, out) + 4 * Math.sin(t.time * 0.7) + 46 * Math.sin(Math.PI * out); moth.position.lerpVectors(rest, p2, g);
+        const s = Math.min(L, t.s + lerp(6, 14, out)), f = tr.at(s); p2.copy(f.p); const wx = -f.fwd.z * h, wz = f.fwd.x * h, x = lerp(-58, -(46 + 9 * Math.sin(t.time * 0.4)), out); p2.x += wx * x; p2.z += wz * x; p2.y += lerp(-7, -4, out) + 4 * Math.sin(t.time * 0.7) + 46 * Math.sin(Math.PI * out); moth.position.lerpVectors(rest, p2, g);
         look.copy(moth.position).sub(f.fwd); moth.lookAt(look.x, look.y + 0.05 * Math.cos(t.time * 0.7), look.z); qb.copy(moth.quaternion); moth.quaternion.slerpQuaternions(qa, qb, g); moth.rotateZ(h * 0.55 * g); }); }
     await ctx.breathe();
 
