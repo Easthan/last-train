@@ -27,7 +27,8 @@ export function leafMaterial(map: Texture, o: { sway?: number } = {}) {
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vLit; varying vec3 vLP; ${GRAIN}`).replace('#include <color_fragment>', `#include <color_fragment>
         float solidK = vMapUv.x > .47 && vMapUv.x < .53 && vMapUv.y > .47 && vMapUv.y < .53 ? 1. : 0.;
-        if (solidK > .5) { float nk = exp(-gl_FragCoord.z / gl_FragCoord.w * .03); vec3 q = vLP; float a = dn(q * .55), b = dn(vec3(q.x * 5., q.y * 1.3, q.z * 5.)), c = dn(q * 13.); diffuseColor.rgb *= .84 + .24 * a + nk * (.3 * (b - .5) + .16 * (c - .5)); }`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
+        if (solidK > .5) { float nk = exp(-gl_FragCoord.z / gl_FragCoord.w * .03); vec3 q = vLP; float a = dn(q * .55), b = dn(vec3(q.x * 5., q.y * 1.3, q.z * 5.)), c = dn(q * 13.); diffuseColor.rgb *= .84 + .24 * a + nk * (.3 * (b - .5) + .16 * (c - .5)); }`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal + vec3(0., 1e-4, 0.) ); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (!(gl_FragColor.r + gl_FragColor.g + gl_FragColor.b >= 0.)) gl_FragColor.rgb = ltHorizon * .4; gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 24.);')
       .replace('#include <emissivemap_fragment>', `#ifdef USE_FOG
         { float thru = pow(max(dot(normalize(vLtRel), ltSunDir), 0.), 3.); float leafy = 1. - solidK; totalEmissiveRadiance += diffuseColor.rgb * ltSunColor * thru * .5 * leafy; }
         #endif
@@ -49,6 +50,7 @@ export function hideMaterial(line: string, o: { ground?: boolean } = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dA = dn(vLP * .22), dB = dn(vLP * 1.7), dC = dn(vLP * 7.); float nearK = exp(-gl_FragCoord.z / gl_FragCoord.w * .02);
         diffuseColor.rgb *= .78 + .22 * dA + .2 * dB * (.35 + .65 * nearK) + .16 * (dC - .3) * nearK;`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (!(gl_FragColor.r + gl_FragColor.g + gl_FragColor.b >= 0.)) gl_FragColor.rgb = ltHorizon * .4; gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 24.);')
       .replace('#include <emissivemap_fragment>', `float side = smoothstep(.55, .1, vLN); float wv = vLP.y + 5. * dn(vLP * .045) * 2.; float ln = abs(fract(wv * .11) - .5) * 2.; ln = smoothstep(.86, .97, ln) * smoothstep(.36, .5, dn(vec3(vLP.x * .1, vLP.y * .3, vLP.z * .09)));
         float spots = smoothstep(.17, .1, length(fract(vLP.zy * .21 + dA) - .5)) * smoothstep(.55, .7, dn(vLP * .07 + 9.));
         float pulse = .55 + .45 * sin(vLP.z * .06 - ltTime * 3.2);
@@ -82,9 +84,14 @@ export function cumulusMaterial(speed: number) {
     vertexShader: `#include <common>\n#include <fog_pars_vertex>\nuniform float ltTime; varying vec3 vN, vW; varying float vY;
       void main(){ vec4 w = instanceMatrix * vec4(position, 1.); float oz = instanceMatrix[3].z; w.z += mod(oz - ltTime * ${speed.toFixed(1)} + 2600., 5200.) - 2600. - oz; vN = normalize(mat3(instanceMatrix) * normal); vY = position.y; vW = w.xyz + vec3(0., 0., ltTime * ${speed.toFixed(1)}); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `#include <common>\n#include <fog_pars_fragment>\nvarying vec3 vN, vW; varying float vY; uniform vec3 uShade, uLit; ${NOISE}
-      void main(){ vec3 V = normalize(vLtRel), N = normalize(vN); float n = n2(vW.xy * .03 + vW.z * .021) * .6 + n2(vW.zy * .07) * .4; N = normalize(N + (n - .5) * .9); float l = smoothstep(-.5, .9, dot(N, ltSunDir)); vec3 sunC = ltSunColor * smoothstep(-.12, .12, ltSunDir.y);
-        vec3 c = mix(uShade * (ltZenith * .7 + ltHorizon * .5), uLit * (ltHorizon * .55 + ltZenith * .15 + sunC * .6), l); float rim = 1. - abs(dot(V, normalize(vN))); c += sunC * pow(max(dot(V, ltSunDir), 0.), 5.) * rim * .9;
-        float a = smoothstep(1., .62, rim + (n - .5) * .35) * smoothstep(-.12, .2, vY); gl_FragColor = vec4(c, a);\n#include <fog_fragment>\n}` });
+      void main(){ vec3 V = normalize(vLtRel), N = normalize(vN); float n = n2(vW.xy * .03 + vW.z * .021) * .6 + n2(vW.zy * .07) * .4; N = normalize(N + (n - .5) * .5 + vec3(0., .25, 0.)); float l = smoothstep(-.7, 1., dot(N, ltSunDir)); vec3 sunC = ltSunColor * smoothstep(-.12, .12, ltSunDir.y);
+        vec3 c = mix(uShade * (ltZenith * .7 + ltHorizon * .5), uLit * (ltHorizon * .55 + ltZenith * .15 + sunC * .6), l); float rim = 1. - abs(dot(V, normalize(vN + 1e-4))); c += sunC * pow(max(dot(V, ltSunDir), 0.), 5.) * rim * .9;
+        float n3 = n2(vW.xy * .16 + vW.z * .1); float a = smoothstep(1.02, .3, rim + (n - .5) * .5 + (n3 - .5) * .3) * smoothstep(-.1, .55, vY + (n - .5) * .4); gl_FragColor = vec4(c, a);\n#include <fog_fragment>\n}` });
+}
+/** Loose wisps that slide over the cloud sea and break its outline. */
+export function wispMaterial(speed: number) {
+  return new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 1 }, uSpan: { value: 1800 } }, vertexShader: `attribute vec4 seed; uniform float ltTime, uSpan; varying vec2 vQ; varying float vA; varying float vS; void main(){ vec3 p = vec3((seed.x - .5) * uSpan, seed.y, seed.z * uSpan); vec2 c = cameraPosition.xz; p.x = mod(p.x - c.x + uSpan * .5, uSpan) + c.x - uSpan * .5; p.z = mod(p.z - ltTime * ${speed.toFixed(1)} - c.y + uSpan * .5, uSpan) + c.y - uSpan * .5; vec4 mv = viewMatrix * vec4(p, 1.); float d = length(mv.xyz); vec3 up = normalize(mat3(viewMatrix) * vec3(0., 1., 0.)), rt = normalize(cross(up, normalize(-mv.xyz))); float s = 60. + 130. * seed.w; mv.xyz += rt * position.x * s * 1.7 + up * position.y * s * .42; vQ = position.xy; vS = seed.w * 40.; vA = smoothstep(uSpan * .5, uSpan * .28, d) * smoothstep(25., 160., d); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `${SKY_GLSL} varying vec2 vQ; varying float vA, vS; uniform float uK; ${NOISE} void main(){ float r = length(vQ); float n = n2(vQ * 2.2 + vS) * .6 + n2(vQ * 5. + vS * 2.) * .4; float a = smoothstep(1., .1, r + (n - .5) * .9) * .5 * vA * uK; vec3 c = mix(ltHorizon, vec3(1.), .22) * .82 + ltSunColor * .16 * ltGlow.w + ltSunColor * .1; gl_FragColor = vec4(c * (.86 + .25 * vQ.y), clamp(a, 0., 1.)); }` });
 }
 /** Lake and falling water. */
 export function waterMaterial() {

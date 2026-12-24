@@ -3,6 +3,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Instan
 import { fbm2, noise2, rng, smooth } from '../../src/core';
 import type { Beast, BeastSpec } from './beast';
 import { BONE, hut, jetty, lamp, lampPost, plank, TIMBER, winding, bells, post, type Two } from './build';
+import { ramp } from './ommer';
 import { Geo, mat, V } from './geo';
 import { tree } from './flora';
 
@@ -10,7 +11,11 @@ export const NAMES: Record<string, number[]> = { bower: [74, 78, 81, 83], tarn: 
 export const spots: Record<string, Vector3> = {};
 const spot = (b: Beast, id: string, p: Vector3) => { spots[id] = p; void b; };
 /** The drover's crook at the brow: where you ask to be carried. */
-function crook(b: Beast, g: Two, z: number) { const x = 0, y = b.kine.top(x, z); const p = V(x, y, z); g.fix.tube([p.clone().add(V(0, -0.6, 0)), p.clone().add(V(0, 2, 0)), p.clone().add(V(0.1, 2.9, 0.1)), p.clone().add(V(0.55, 3.35, 0.4)), p.clone().add(V(1, 3, 0.7)), p.clone().add(V(0.95, 2.6, 0.7))], [0.17, 0.13, 0.12, 0.11, 0.09, 0.07], BONE, 7); lamp(g, p.clone().add(V(0.95, 2.1, 0.7)), 0.22, b.s.song); plank(g, 2, 0.12, 0.7, mat(x - 1.9, y + 0.55, z - 0.3, 0.2)); for (const s of [-1, 1]) post(g, V(x - 1.9 + s * 0.8, y - 0.3, z - 0.3), V(x - 1.9 + s * 0.8, y + 0.5, z - 0.3), 0.12, BONE); spot(b, b.s.id + ':crook', p.clone().add(V(0, 1.7, 0))); }
+function crook(b: Beast, g: Two, z0: number) {
+  // A lookout on the brow, clear of the trees: deck, rail, and the crook at its corner.
+  const k = b.kine, z = k.half * 0.8, y = Math.max(k.top(0, z - 4.5), k.top(0, z)) + 1.15, W2 = 5; for (let i = 0; i < 16; i++) g.fix.box(W2 * 2, 0.12, 0.56, mat(0, y - 0.06, z - 4.6 + i * 0.62), TIMBER); g.wood.box(W2 * 2, 0.4, 10, mat(0, y - 0.2, z + 0.1), '#fff'); const back = z - 4.9, foot = back - 6.5; ramp(g, V(0, k.top(0, foot) + 0.02, foot), V(0, y, back + 0.1), 3.2);
+  const rail: Vector3[] = [V(2, y + 1.05, back), V(W2 - 0.1, y + 1.05, back), V(W2 - 0.1, y + 1.05, z + 3), V(W2 - 2, y + 1.05, z + 5), V(-W2 + 2, y + 1.05, z + 5), V(-W2 + 0.1, y + 1.05, z + 3), V(-W2 + 0.1, y + 1.05, back), V(-2, y + 1.05, back)]; for (let i = 0; i < rail.length; i++) { g.fix.limb(rail[i].clone().add(V(0, -1.05, 0)), rail[i], 0.09, 0.07, BONE, 5); if (i) { g.fix.tube([rail[i - 1], rail[i - 1].clone().lerp(rail[i], 0.5).add(V(0, -0.1, 0)), rail[i]], () => 0.045, '#c9a27a', 5, false); const q = rail[i - 1].clone().lerp(rail[i], 0.5).add(V(0, -0.5, 0)), d = rail[i].clone().sub(rail[i - 1]); g.wood.box(0.12, 1.1, d.length(), mat(q.x, q.y, q.z, Math.atan2(d.x, d.z)), '#fff'); } }
+  for (const s of [-1, 1]) for (const e of [-3, 3]) g.fix.limb(V(s * 4, y - 0.1, z + e), V(s * 3.4, k.top(s * 3.4, z + e) - 1, z + e), 0.22, 0.4, BONE, 6); for (let q = z0; q < foot; q += 9) lampPost(g, V(2.6, k.top(2.6, q), q), 2.6, 3); spot(b, b.s.id + ':deck', V(0, y + 0.1, z)); const x = -W2 + 1.1; const p = V(x, y, z + 1.2); g.fix.tube([p.clone().add(V(0, -0.6, 0)), p.clone().add(V(0, 2, 0)), p.clone().add(V(0.1, 2.9, 0.1)), p.clone().add(V(0.55, 3.35, 0.4)), p.clone().add(V(1, 3, 0.7)), p.clone().add(V(0.95, 2.6, 0.7))], [0.17, 0.13, 0.12, 0.11, 0.09, 0.07], BONE, 7); lamp(g, p.clone().add(V(0.95, 2.24, 0.7)), 0.22, b.s.song); plank(g, 0.7, 0.12, 2.4, mat(W2 - 0.7, y + 0.5, z - 1)); for (const s of [-1, 1]) post(g, V(W2 - 0.7, y, z - 1 + s), V(W2 - 0.7, y + 0.46, z - 1 + s), 0.12, BONE); spot(b, b.s.id + ':crook', p.clone().add(V(0, 1.7, 0))); }
 const strings = (g: Two, a: Vector3, b: Vector3, n: number, tint = '#ffc46b') => { const pts: Vector3[] = [], sag = a.distanceTo(b) * 0.13; for (let i = 0; i <= n; i++) { const k = i / n; pts.push(a.clone().lerp(b, k).add(V(0, -sag * 4 * k * (1 - k), 0))); } g.fix.tube(pts, () => 0.02, '#4b3a36', 3, false); for (let i = 1; i < n; i++) lamp(g, pts[i].clone().add(V(0, -0.35, 0)), 0.15, tint, 3); };
 
 const HUTS: [number, number, number, number][] = [[-22, 6, 1.9, 4.2], [-25, -20, 1.4, 3.8], [-6, -36, 0.2, 4.6], [21, -26, -0.9, 3.9], [25, 0, -1.7, 4.3], [14, 24, -2.5, 3.6]];
@@ -18,7 +23,7 @@ const bower: BeastSpec = {
   id: 'bower', name: 'Bower', notes: NAMES.bower, len: 272, wide: 122, high: 18, deep: 50, seed: 3, relief: 5, hide: '#5a5f7c', belly: '#c9b3ae', moss: '#8f9a56', moss2: '#d9a86c', path: '#caa57f', song: '#ffb08e', roots: 70, antler: 46, antlerTint: '#f0ddbd', shrub: 5,
   home: { p: V(-372, 6, 170), yaw: 0.16 }, cover: { root: '#7f8a45', tip: '#ecc48a', flower: '#ffd9d0', h: 0.55, n: 200, flowers: 3 },
   flats: [{ x: 0, z: -6, r: 15, y: 17.5, f: 12 }, ...HUTS.map(([x, z, , r]) => ({ x, z, r: r + 1.4, y: 16.6 + 0.6 * Math.sin(x), f: 7 })), { x: 0, z: 74, r: 6, y: 13.4, f: 9 }, { x: 0, z: -76, r: 8, y: 13, f: 10 }],
-  paths: [[[-46, 40], [-20, 36], [0, 24], [20, 36], [46, 40]], [[0, 24], [0, -6]], [[0, 24], [3, 50], [0, 74], [0, 86]], [[0, -6], [-14, 2]], [[0, -6], [-17, -16]], [[0, -6], [-5, -30]], [[0, -6], [14, -20]], [[0, -6], [18, -1]], [[-12, -44], [-6, -60], [0, -76]]],
+  paths: [[[-46, 40], [-20, 36], [0, 24], [20, 36], [46, 40]], [[0, 24], [0, -6]], [[0, 24], [3, 50], [0, 74], [5, 78], [0, 100]], [[0, -6], [-14, 2]], [[0, -6], [-17, -16]], [[0, -6], [-5, -30]], [[0, -6], [14, -20]], [[0, -6], [18, -1]], [[-12, -44], [-6, -60], [0, -76]]],
   plants: [{ kind: 'coral', variants: [0, 1, 2], n: 250, s: [0.8, 1.5], gap: 5.2, where: (x, z) => fbm2(x / 30, z / 30, 2, 9) > -0.35 }],
   dress(b, fix, wood, lamps) {
     const g = { fix, wood, lamps }, k = b.kine, y = (x: number, z: number) => k.top(x, z), cols: [string, string][] = [['#8f3f4b', '#5b2b40'], ['#3f6d72', '#24454f'], ['#b8743f', '#7a4634'], ['#7a4a6b', '#4a2d4c'], ['#8f3f4b', '#5b2b40'], ['#3f6d72', '#24454f']];
@@ -37,7 +42,7 @@ const tarn: BeastSpec = {
   id: 'tarn', name: 'Tarn', notes: NAMES.tarn, len: 304, wide: 136, high: 15, deep: 56, seed: 7, relief: 4, hide: '#3f6474', belly: '#a9c2bd', moss: '#5c8f6a', moss2: '#8fae6a', path: '#9aa07e', song: '#8ff0e4', roots: 80, antler: 40, antlerTint: '#cfd6c4', shrub: 2,
   home: { p: V(690, 36, -110), yaw: -0.1 }, cover: { root: '#3f7a5c', tip: '#b5d68c', flower: '#e6f4ff', h: 0.7, n: 230, flowers: 1 },
   flats: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r + 3, y: 12.75, f: 12 }, { x: 0, z: 84, r: 5, y: 10.6, f: 9 }], bowls: [{ x: LAKE.x, z: LAKE.z, r: LAKE.r, depth: 7.5 }],
-  paths: [[[-51, 46], [-24, 44], [0, 34], [24, 44], [51, 46]], [[0, 34], [0, 24]], [[0, 34], [4, 60], [0, 98]]],
+  paths: [[[-51, 46], [-24, 44], [0, 34], [24, 44], [51, 46]], [[0, 34], [0, 24]], [[0, 34], [4, 60], [0, 112]]],
   plants: [{ kind: 'willow', variants: [0, 1], n: 95, s: [0.85, 1.6], gap: 8 }, { kind: 'reed', variants: [0], n: 260, s: [0.8, 1.5], gap: 1.1, where: (x, z) => { const d = Math.hypot(x - LAKE.x, z - LAKE.z); return d < LAKE.r + 9 && noise2(x / 7, z / 7, 3) > -0.1; } }],
   dress(b, fix, wood, lamps) {
     const g = { fix, wood, lamps }, k = b.kine, y = (x: number, z: number) => k.top(x, z); 
@@ -58,7 +63,7 @@ export const HOLLOW = { x: 0, z: -22, r: 7.4, h: 46 };
 const hush: BeastSpec = {
   id: 'hush', name: 'Hush', notes: NAMES.hush, len: 336, wide: 156, high: 22, deep: 74, seed: 13, relief: 7, hide: '#2f3f52', belly: '#74808c', moss: '#2f6a5c', moss2: '#4f8a6a', path: '#6f7a68', song: '#7fd0ff', roots: 110, antler: 62, antlerTint: '#a9b0b0', shrub: 5,
   home: { p: V(-430, -176, -330), yaw: 0.05 }, cover: { root: '#1f4f4a', tip: '#6fb795', flower: '#bff3ff', h: 0.8, n: 190, flowers: 2 },
-  flats: [{ x: HOLLOW.x, z: HOLLOW.z, r: 13, y: 22, f: 14 }, { x: 0, z: 92, r: 5, y: 15.5, f: 9 }, { x: -42, z: -62, r: 5, y: 13, f: 9 }], paths: [[[-13, -22], [-26, -44], [-42, -62]], [[-58, 50], [-30, 42], [-6, 14], [0, -8]], [[58, 50], [30, 42], [6, 14], [0, -8]], [[0, 24], [-3, 60], [0, 92], [0, 106]]],
+  flats: [{ x: HOLLOW.x, z: HOLLOW.z, r: 13, y: 22, f: 14 }, { x: 0, z: 92, r: 5, y: 15.5, f: 9 }, { x: -42, z: -62, r: 5, y: 13, f: 9 }], paths: [[[-13, -22], [-26, -44], [-42, -62]], [[-58, 50], [-30, 42], [-6, 14], [0, -8]], [[58, 50], [30, 42], [6, 14], [0, -8]], [[0, 24], [-3, 60], [0, 92], [0, 124]]],
   plants: [{ kind: 'giant', variants: [0, 1], n: 34, s: [0.75, 1.15], gap: 21 }, { kind: 'shrub', variants: [1], n: 90, s: [1.6, 3.2], gap: 5 }],
   dress(b, fix, wood, lamps) {
     const g = { fix, wood, lamps }, k = b.kine, { x, z, r, h } = HOLLOW, y0 = k.top(x, z), bark = (p: Vector3, n: Vector3, o: Color) => { o.set('#544c55').lerp(new Color('#2f2b38'), 0.5 + 0.5 * Math.sin(Math.atan2(p.x - x, p.z - z) * 22 + 2.5 * noise2(p.y / 6, p.x, 2))); o.lerp(new Color('#4a8a74'), 0.6 * smooth(0.1, 0.5, noise2(p.x / 2 + p.z, p.y / 5, 8)) * Math.exp(-(p.y - y0) / 26)); void n; };
@@ -79,7 +84,7 @@ export const MAST = { x: 0, z: -14, h: 52 };
 const vane: BeastSpec = {
   id: 'vane', name: 'Vane', notes: NAMES.vane, len: 262, wide: 108, high: 13, deep: 36, seed: 17, relief: 4, hide: '#6a5f86', belly: '#d8cfe0', moss: '#a9a1a8', moss2: '#d6c4b4', path: '#c4b2b0', song: '#ff9a8a', roots: 40, antler: 54, antlerTint: '#f2ece0', shrub: 1.5,
   home: { p: V(290, 236, 560), yaw: -0.3 }, cover: { root: '#8f8796', tip: '#f0dccb', flower: '#ffb4a8', h: 0.6, n: 190, flowers: 2 },
-  flats: [{ x: MAST.x, z: MAST.z, r: 13, y: 13, f: 10 }, { x: 0, z: 82, r: 5, y: 9.4, f: 8 }], paths: [[[-41, 39], [-20, 32], [0, 14], [20, 32], [41, 39]], [[0, 14], [0, -14]], [[0, 14], [3, 48], [0, 82], [0, 86]], [[0, -14], [0, -60]]],
+  flats: [{ x: MAST.x, z: MAST.z, r: 13, y: 13, f: 10 }, { x: 0, z: 82, r: 5, y: 9.4, f: 8 }], paths: [[[-41, 39], [-20, 32], [0, 14], [20, 32], [41, 39]], [[0, 14], [0, -14]], [[0, 14], [3, 48], [0, 82], [0, 96]], [[0, -14], [0, -60]]],
   plants: [{ kind: 'sail', variants: [0, 1, 2], n: 120, s: [0.7, 1.15], gap: 7.5 }],
   dress(b, fix, wood, lamps) {
     const g = { fix, wood, lamps }, k = b.kine, y = k.top(MAST.x, MAST.z), c = V(MAST.x, y, MAST.z); fix.tube([c.clone().add(V(0, -2, 0)), c.clone().add(V(0, 3, 0)), c.clone().add(V(0.4, MAST.h * 0.5, 0)), c.clone().add(V(0, MAST.h, 0))], [2.6, 1.7, 1.2, 0.3], BONE, 12); wood.tube([c, c.clone().add(V(0, 14, 0))], [1.9, 1.5], '#fff', 9, false);
