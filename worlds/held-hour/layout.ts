@@ -107,7 +107,7 @@ export const inLower = (x: number, z: number) => Math.hypot(x - BOWL.x, z - BOWL
 /** The slip of sand in the waist, sloping from the upper level to the lower one. */
 export function sandAt(x: number, z: number, h: number): number | null {
   if (inUpper(x, z)) { const lip = 1 - smooth(-128, -70, z); const n = Math.hypot(x - NAVE.x, z - NAVE.z); return sandU(h) - 1.5 + dune(x, z) * smooth(NAVE.r, NAVE.r + 10, n) - lip * lip * Math.max(0, sandU(h) + 44) * 0.9; }
-  if (inLower(x, z)) { const r = Math.hypot(x - BOWL.x, z - BOWL.z), cone = 9 * run(h) * Math.max(0, 1 - Math.hypot(x + 132, z + 262) / 70); return sandL(h) + dune(x, z) * 0.7 * smooth(172, 130, r) + cone; }
+  if (inLower(x, z)) { const r = Math.hypot(x - BOWL.x, z - BOWL.z), cone = 9 * run(h) * Math.max(0, 1 - Math.hypot(x + 132, z + 262) / 70); return sandL(h) + dune(x, z) * 0.7 * smooth(172, 130, r) + cone - 42 * (1 - smooth(5, 60, Math.abs(z - BOWL.z))); } // the pendulum keeps its own cut clear
   return null;
 }
 

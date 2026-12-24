@@ -46,7 +46,7 @@ export default defineWorld({
         { vec3 q = vHw; float r = length(q.xz-vec2(${BOWL.x.toFixed(1)},${BOWL.z.toFixed(1)})), al = r < 270. ? atan(q.z-(${BOWL.z.toFixed(1)}), q.x-(${BOWL.x.toFixed(1)}))*216. : q.z; vec2 c = vec2(al/7., q.y/6.4), id = floor(c), f = (fract(c)-.5)*vec2(7.,6.4);
           float pick = step(.66, hhH(id*1.7+3.)*.6 + .55*hhN(id*.23)) * step(6., q.y) * step(q.y, 84.) * smoothstep(.45,.6,vHs)  * max(step(r, 270.), step(-250., -abs(q.z+130.))); f.x += (hhH(id)-.5)*2.6;
           float w = step(abs(f.x), .62) * step(-.9, f.y) * step(f.y + f.x*f.x*1.4, 1.); float frame = step(abs(f.x), .95) * step(-1.2, f.y) * step(f.y + f.x*f.x*.9, 1.45);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.72,.55), pick*(frame-w)*.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09,.05,.08), pick*w); totalEmissiveRadiance += vec3(1.5,.82,.34)*pick*w*uLampH*(.6+.6*hhH(id+9.)); }`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.72,.55), pick*(frame-w)*.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09,.05,.08), pick*w); totalEmissiveRadiance += vec3(.95,.5,.2)*pick*w*uLampH*(.6+.6*hhH(id+9.)); }`);
     }; rockMat.customProgramCacheKey = () => 'hh-rock';
     ctx.stream.terrain({ height: ground, color: groundColor, minX: -800, maxX: 480, minZ: -960, maxZ: 800, tile: 160, cell: ctx.quality === 'high' ? 2.5 : 4, view: 1000, material: rockMat });
     await ctx.breathe(); await buildLine(w); buildPlatform(ctx as never, arrival, 'left', { color: '#d59a75', edge: '#efe4cc', width: 7.4 });
@@ -73,7 +73,7 @@ export default defineWorld({
       wasRiding = riding;
       if (leaving >= 0 || (riding && lineS > L)) { const s = lineS - L; swing = HELD_ANGLE * Math.cos(((s - 45 - GAP_S) / 560) * Math.PI * 2); marks.doors(smooth(GAP_S - 60, GAP_S + 90, s)); }
       else if (free) { swingT += dt; const k = smooth(0, 6, swingT); swing = HELD_ANGLE * Math.cos((swingT / 38) * Math.PI * 2 * k); } else swing = HELD_ANGLE;
-      bars.update(); H.update(dt); music.frame(); sky(); sand.update(time); marks.update(); for (const p of parts) p.update?.(dt, time); if (!riding && leaving < 0) marks.doors(0);
+      bars.update(); H.update(dt); music.frame(); sky(); sand.update(time); marks.update(); for (const p of parts) p.update?.(dt, time); bars.settle(); if (!riding && leaving < 0) marks.doors(0);
     };
     (ctx as unknown as { hh: HH }).hh = w; // for shoot.mjs and critics
     const g = (x: number, z: number, up = 0.1): [number, number, number] => [x, ground(x, z) + up, z];

@@ -3,7 +3,7 @@ import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, 
 import { at, fbm3, merge, paint } from '../../src/core';
 import type { Hours } from './hours';
 
-export const BRASS = '#c8963e', DARKBRASS = '#8a5f2c', IVORY = '#efe4cc', STEEL = '#2450d8', IRON = '#4a4350', ROSE = '#c96a4b', VERDIGRIS = '#5f9a8a';
+export const BRASS = '#bf8f4a', DARKBRASS = '#8a5f2c', IVORY = '#efe4cc', STEEL = '#2450d8', IRON = '#4a4350', ROSE = '#c96a4b', VERDIGRIS = '#5f9a8a';
 export const brassMat = (o: object = {}) => new MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.55, ...o });
 export const blueMat = () => new MeshStandardMaterial({ color: STEEL, metalness: 0.75, roughness: 0.25, emissive: '#10309a', emissiveIntensity: 0.4 });
 

@@ -107,7 +107,7 @@ export const isDay = (h: number) => h > 4.75 && h < 20.05;
 
 // ------------------------------------------------------------ the bar
 export const BLUE = '#2450d8';
-export interface Bar { group: Group; arm: Group; centre: () => Vector3; r: number; label?: string }
+export interface Bar { group: Group; arm: Group; centre: () => Vector3; r: number; heavy?: boolean }
 let dialTex: ReturnType<typeof drawTexture> | null = null;
 /** The enamel floor dial shared by all bars: twenty-four ticks and four small pictures of the day. */
 function dialTexture() {
@@ -130,7 +130,7 @@ export class Bars {
   readonly list: Bar[] = []; private a0 = 0; private grabbed = 0; onGrab?: (b: Bar) => void; onLetGo?: (b: Bar) => void;
   constructor(private ctx: WorldContext, private H: Hours) { dialTex = ctx.track(dialTexture()); }
   /** A bar at a place, or riding on an object. r is the radius the walker takes. */
-  add(p: Vector3 | [number, number, number], o: { r?: number; parent?: Group; solid?: (x: Group) => void } = {}): Bar {
+  add(p: Vector3 | [number, number, number], o: { r?: number; parent?: Group; /** Slow going: something large is geared to it. */ heavy?: boolean; solid?: (x: Group) => void } = {}): Bar {
     const { ctx, H } = this, r = o.r ?? 4.3, G = new Group(); if (Array.isArray(p)) G.position.set(...p); else G.position.copy(p); (o.parent ?? ctx.scene).add(G);
     const plate = new Mesh(new CylinderGeometry(r + 0.9, r + 1.1, 0.22, 48), matte('#a9713c')); plate.position.y = -0.03; plate.receiveShadow = true;
     const enamel = new Mesh(new RingGeometry(0.4, r + 0.62, 64), new MeshLambertMaterial({ map: dialTex! })); enamel.rotation.x = -Math.PI / 2; enamel.position.y = 0.09; enamel.receiveShadow = true; enamel.userData.noCollide = true;
@@ -139,7 +139,7 @@ export class Bars {
     const a = new Mesh(hand, steel); a.castShadow = true; a.userData.noCollide = true; arm.add(a);
     const brass = new MeshStandardMaterial({ color: '#c9973f', metalness: 0.75, roughness: 0.35 }), post = new Mesh(merge([at(new CylinderGeometry(0.24, 0.5, 0.9, 14), 0, 0.45, 0), at(new TorusGeometry(0.42, 0.09, 8, 20), 0, 0.2, 0, 0, 1, Math.PI / 2), at(new SphereGeometry(0.3, 14, 10), 0, 1.24, 0)]), brass); post.castShadow = true;
     const ruby = new Mesh(new SphereGeometry(0.13, 10, 8), glow('#ff3b4a', 1.6)); ruby.position.y = 1.52; ruby.userData.noCollide = true; G.add(plate, enamel, post, arm, ruby); if (o.solid) o.solid(G); else ctx.solid(G, { tag: 'metal', moving: !!o.parent });
-    const v = new Vector3(), bar: Bar = { group: G, arm, r, centre: () => G.getWorldPosition(v) }; this.list.push(bar);
+    const v = new Vector3(), bar: Bar = { group: G, arm, r, heavy: o.heavy, centre: () => G.getWorldPosition(v) }; this.list.push(bar);
     const tip = new Vector3(); ctx.interact({ at: tip, radius: 3.4, label: () => (H.held === bar ? 'Let go of the hour' : 'Take hold of the hour'), use: () => this.toggle(bar), enabled: () => { if (H.held && H.held !== bar) return false;
       if (H.held === bar) { ctx.player.forward(tip).multiplyScalar(1.5).add(ctx.camera.position); return true; } this.tip(bar, tip); return true; } });
     return bar;
@@ -147,11 +147,13 @@ export class Bars {
   private angle(h: number) { return (h / 24) * Math.PI * 2; }
   private tip(b: Bar, out: Vector3) { const a = this.angle(this.H.h); return out.copy(b.centre()).add(new Vector3(Math.sin(a) * (b.r - 0.4), 1.1, -Math.cos(a) * (b.r - 0.4))); }
   toggle(b: Bar) { const { ctx, H } = this; if (H.held === b) { H.held = null; const t = ctx.player.tuning; t.walk = 4.6; t.sprint = 8.6; this.onLetGo?.(b); return; }
-    H.held = b; this.a0 = this.angle(H.h); this.grabbed = ctx.time; const t = ctx.player.tuning; t.walk = 3; t.sprint = 5.4; const c = b.centre(), p = ctx.player; p.position.set(c.x + Math.sin(this.a0) * b.r, Math.max(p.position.y, c.y + 0.1), c.z - Math.cos(this.a0) * b.r); p.velocity.set(0, 0, 0); this.onGrab?.(b); }
+    H.held = b; this.a0 = this.angle(H.h); this.grabbed = ctx.time; const t = ctx.player.tuning; t.walk = b.heavy ? 1.1 : 3; t.sprint = b.heavy ? 2 : 5.4; const c = b.centre(), p = ctx.player; p.position.set(c.x + Math.sin(this.a0) * b.r, Math.max(p.position.y, c.y + 0.1), c.z - Math.cos(this.a0) * b.r); p.velocity.set(0, 0, 0); this.onGrab?.(b); }
+  /** After everything has moved: whoever holds a bar stands where the bar now is. */
+  settle() { const b = this.H.held; if (b && !this.ctx.player.aboard) { b.group.updateWorldMatrix(true, false); const y = b.centre().y + 0.09, p = this.ctx.player; if (Math.abs(p.position.y - y) < 30) { p.position.y = y; if (p.velocity.y < 0) p.velocity.y = 0; } } }
   update() {
     const { H, ctx } = this, b = H.held;
     if (b) {
-      const c = b.centre(), p = ctx.player.position, dx = p.x - c.x, dz = p.z - c.z; if (Math.hypot(dx, dz) > b.r + 6 || Math.abs(p.y - c.y) > 6 || ctx.player.aboard) { this.toggle(b); }
+      const c = b.centre(), p = ctx.player.position, dx = p.x - c.x, dz = p.z - c.z; if (Math.hypot(dx, dz) > b.r + 6 || Math.abs(p.y - c.y) > 25 || ctx.player.aboard) { this.toggle(b); }
       else { const a = Math.atan2(dx, -dz), d = clamp(mod(a - this.a0 + Math.PI, Math.PI * 2) - Math.PI, -0.2, 0.2); this.a0 += d; H.t += (d / (Math.PI * 2)) * 24; p.x = c.x + Math.sin(this.a0) * b.r; p.z = c.z - Math.cos(this.a0) * b.r; }
     }
     const ang = -this.angle(H.h); for (const k of this.list) k.arm.rotation.y = ang;

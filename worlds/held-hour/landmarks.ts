@@ -1,14 +1,15 @@
 /** The four things you can see from anywhere: the pendulum, the beam it hangs from, the great face, and its hand. */
-import { BoxGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshLambertMaterial, MeshStandardMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
 import { at, clamp, drawTexture, glow, lerp, matte, merge, mottle, paint, painted, rng, smooth } from '../../src/core';
-import { BOWL, DOOR, FACE, HALL } from './layout';
+import { BOWL, DOOR, FACE, ground, HALL } from './layout';
 import type { HH } from './kit';
 import { BRASS, blueMat, brassMat, column, DARKBRASS, gear, handGeo, IVORY, ROSE, stairs, wheels } from './parts';
 
 export const ROD = 244, HELD_ANGLE = 0.75, BOB_R = 17;
 export const LIFT = { x: BOWL.x + 222, z: BOWL.z, r: 6.4, top: 203 };
+const LIFT_Y0 = ground(LIFT.x, LIFT.z) + 0.28;
 /** Height of the noon lift by the hour: on the ledge until six, at the beam by noon, down again by six. */
-export const liftY = (h: number) => lerp(0.5, LIFT.top, smooth(6.2, 11.6, h) * (1 - smooth(12.6, 17.8, h)));
+export const liftY = (h: number) => lerp(LIFT_Y0, LIFT.top, smooth(6.2, 11.6, h) * (1 - smooth(12.6, 17.8, h)));
 export interface Landmarks { pendulum: Group; bobRoom: Group; hand: Group; doors: (open: number) => void; update(): void; lift: Group }
 
 export async function buildLandmarks(w: HH): Promise<Landmarks> {
@@ -22,13 +23,15 @@ export async function buildLandmarks(w: HH): Promise<Landmarks> {
   const prof = [[7.2, 4.4], [11, 4.1], [14, 3.2], [16, 1.9], [17, 0.6], [17, -0.6], [16, -1.9], [14, -3.2], [11, -4.1], [7.2, -4.4]].map(([a, b]) => new Vector2(a, b));
   const engraved = (p: Vector3, _n: Vector3, c: { set(s: string): { multiplyScalar(k: number): unknown } }) => { const r = Math.hypot(p.x, p.y), a = Math.atan2(p.y, p.x); c.set(r > 15.4 ? DARKBRASS : BRASS).multiplyScalar(0.86 + 0.16 * Math.sin(a * 24 + r * 1.5) * Math.sin(a * 24 - r * 1.5)); };
   const lens = paint(new LatheGeometry(prof, 72).rotateX(Math.PI / 2), engraved as never), ringG = paint(new TorusGeometry(7.2, 0.55, 8, 48).translate(0, 0, 4.3), IVORY), ring2 = paint(new TorusGeometry(7.2, 0.55, 8, 48).translate(0, 0, -4.3), IVORY);
-  const bobM = new Mesh(merge([lens, ringG, ring2]), new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.46, side: 2 })); bobM.castShadow = true; bob.add(bobM);
+  const bobM = new Mesh(lens, new MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.46, side: 2 })); bobM.castShadow = true; bob.add(bobM);
   const room = new Group(); bob.add(room);
-  const shell = new Mesh(merge([paint(new CylinderGeometry(7, 7, 8.4, 36, 1, true).rotateX(Math.PI / 2), '#6d3b34'), paint(at(new BoxGeometry(12.6, 0.3, 8.4), 0, -3.1, 0), '#8a5a3a')]), painted({ side: 2 })); room.add(shell);
+  const shell = new Mesh(merge([paint(new CylinderGeometry(7, 7, 8.4, 36, 1, true).rotateX(Math.PI / 2), '#b0705a'), paint(at(new BoxGeometry(12.6, 0.3, 8.4), 0, -3.1, 0), '#a8744e')]), painted({ side: 2, emissive: '#3a1c14' })); room.add(shell);
   const panes = new Mesh(new CircleGeometry(7, 40).translate(0, 0, -4.2), new MeshStandardMaterial({ color: '#e8d8b0', transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.2, side: 2, depthWrite: false })); room.add(panes);
-  const fit: BufferGeometry[] = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI; fit.push(paint(at(new BoxGeometry(14, 0.16, 0.16), 0, 0, -4.15, 0, 1, 0, a), BRASS)); } fit.push(paint(at(new BoxGeometry(3.4, 0.25, 1.1), -3.8, -2.1, -2.2), '#a9713c'), paint(at(new BoxGeometry(0.2, 0.9, 0.9), -5.2, -2.6, -2.2), '#a9713c'), paint(at(new BoxGeometry(0.2, 0.9, 0.9), -2.4, -2.6, -2.2), '#a9713c'), paint(at(new CylinderGeometry(0.5, 0.6, 0.35, 16), 3.2, -2.8, -1.5), '#b4533f'), paint(at(new CylinderGeometry(0.5, 0.5, 0.35, 16), 4.6, -2.8, -0.4), '#b4533f'), paint(at(new TorusGeometry(6.6, 0.3, 8, 40), 0, 0, 3.6), BRASS));
+  const fit: BufferGeometry[] = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI; fit.push(paint(at(new BoxGeometry(14, 0.16, 0.16), 0, 0, -4.15, 0, 1, 0, a), BRASS)); } fit.push(ringG, ring2, ...Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2 + 0.26; return paint(at(new BoxGeometry(0.14, 0.5, 8.2), Math.cos(a) * 6.8, Math.sin(a) * 6.8, 0, 0, 1, 0, a), BRASS); }), paint(at(new CylinderGeometry(2.6, 2.6, 0.05, 40), 0.4, -2.92, 0.6), '#5f9a8a'), paint(at(new CylinderGeometry(2.2, 2.2, 0.06, 40), 0.4, -2.91, 0.6), '#efe4cc'), paint(at(new CylinderGeometry(0.5, 0.5, 0.08, 24), 0.4, -2.9, 0.6), '#c96a4b'), paint(at(new BoxGeometry(3.4, 0.25, 1.1), -3.8, -2.1, -2.2), '#a9713c'), paint(at(new BoxGeometry(0.2, 0.9, 0.9), -5.2, -2.6, -2.2), '#a9713c'), paint(at(new BoxGeometry(0.2, 0.9, 0.9), -2.4, -2.6, -2.2), '#a9713c'), paint(at(new CylinderGeometry(0.5, 0.6, 0.35, 16), 3.2, -2.8, -1.5), '#b4533f'), paint(at(new CylinderGeometry(0.5, 0.5, 0.35, 16), 4.6, -2.8, -0.4), '#b4533f'), paint(at(new TorusGeometry(6.6, 0.3, 8, 40), 0, 0, 3.6), BRASS));
   const fitM = new Mesh(merge(fit), brass); room.add(fitM); const lampB = new Mesh(new SphereGeometry(0.35, 12, 8), glow('#ffcf80', 2)); lampB.position.set(0, 4.6, 0); lampB.userData.noCollide = true; room.add(lampB);
-  ctx.physics.add(room, { moving: true, tag: 'wood' });
+  // The room swings at up to 30 m/s, so it carries its passenger itself, in the same frame it moves.
+  const cage = ctx.physics.add(room, { moving: true, tag: 'wood' }).colliders, still = new Matrix4(); still.copy = () => still; still.premultiply = () => still; for (const c of cage) c.delta = still;
+  const was = new Vector3(), now = new Vector3(), carry = () => { room.updateWorldMatrix(true, true); now.setFromMatrixPosition(room.matrixWorld); const p = ctx.player.position, x = p.x - was.x, y = p.y - was.y, z = p.z - was.z; if (!ctx.player.aboard && now.distanceToSquared(was) > 1e-9 && x * x + y * y < 49 && y > -3.6 && Math.abs(z) < 4.5) p.add(now).sub(was); was.copy(now); for (const c of cage) { c.matrix.copy(c.object!.matrixWorld); c.inverse.copy(c.matrix).invert(); c.bvh.getBoundingBox(c.box).applyMatrix4(c.matrix); } };
   // ------------------------------------------------ gantry
   const beamParts: BufferGeometry[] = [], y0 = BOWL.pivotY + 6, x0 = BOWL.x - 236, x1 = BOWL.x + 236;
   for (const z of [-4, 4]) for (const y of [0, 11]) beamParts.push(paint(at(new BoxGeometry(x1 - x0, 1.1, 1.1), BOWL.x, y0 + y - 5, BOWL.z + z), y ? BRASS : DARKBRASS));
@@ -44,7 +47,7 @@ export async function buildLandmarks(w: HH): Promise<Landmarks> {
   const by = LIFT.top - 6; ctx.add(wheels(H, wheelG, [{ at: [BOWL.x, by, BOWL.z + 6.4], rate: 6 }, { at: [BOWL.x, by, BOWL.z - 6.4], rate: -6 }, { at: [x0 + 14, by + 4, BOWL.z + 6.4], rate: 5 }, { at: [x1 - 14, by - 2, BOWL.z + 6.4], rate: -5 }], brassMat()), wheels(H, smallG, [{ at: [BOWL.x + 18.2, by + 4, BOWL.z + 6.4], rate: -13 }, { at: [BOWL.x - 18.2, by + 4, BOWL.z + 6.4], rate: -13 }, { at: [x0 + 32, by, BOWL.z + 6.4], rate: -11 }, { at: [x1 - 32, by, BOWL.z + 6.4], rate: 11 }], brassMat())); await ctx.breathe();
   // The noon lift, with a bar on it: walk the hour to noon and it climbs to the beam.
   const lift = new Group(); lift.position.set(LIFT.x, liftY(H.h), LIFT.z); ctx.add(lift);
-  const pan = new Mesh(merge([paint(at(new CylinderGeometry(LIFT.r, LIFT.r - 0.5, 0.7, 40), 0, -0.35, 0), '#a9713c'), paint(at(new TorusGeometry(LIFT.r - 0.1, 0.16, 6, 48), 0, 0.02, 0, 0, 1, Math.PI / 2), BRASS), paint(at(new CylinderGeometry(3.4, 0.5, 3.2, 20), 0, -2.2, 0), DARKBRASS)]), brass); pan.castShadow = pan.receiveShadow = true; lift.add(pan); ctx.physics.add(pan, { moving: true, tag: 'metal' }); w.bars.add([0, 0.12, 0], { r: 4.1, parent: lift });
+  const pan = new Mesh(merge([paint(at(new CylinderGeometry(LIFT.r, LIFT.r - 0.5, 0.7, 40), 0, -0.35, 0), '#a9713c'), paint(at(new TorusGeometry(LIFT.r - 0.1, 0.16, 6, 48), 0, 0.02, 0, 0, 1, Math.PI / 2), BRASS), paint(at(new CylinderGeometry(3.4, 0.5, 3.2, 20), 0, -2.2, 0), DARKBRASS)]), brass); pan.castShadow = pan.receiveShadow = true; lift.add(pan); ctx.physics.add(pan, { moving: true, tag: 'metal' }); w.bars.add([0, 0.12, 0], { r: 4.1, parent: lift, heavy: true });
   const chain = new Mesh(merge([-1, 1].flatMap((s) => [paint(at(new CylinderGeometry(0.16, 0.16, 208, 6), LIFT.x + 7, 104, LIFT.z + s * 3), BRASS), paint(at(new CylinderGeometry(0.1, 0.1, 208, 6), LIFT.x + 7, 104, LIFT.z + s * 2.2), DARKBRASS)])), brass); ctx.add(chain);
   // ------------------------------------------------ the great face
   const X = FACE.x, Y = FACE.y, Z = FACE.z, Rr = FACE.r, dw = DOOR.w / 2 + 0.6, tex = ctx.track(drawTexture(1024, 1024, faceTexture));
@@ -65,9 +68,9 @@ export async function buildLandmarks(w: HH): Promise<Landmarks> {
   const cap = new Mesh(merge([paint(at(new TorusGeometry(5.8, 0.8, 8, 48), 0, 0, -2.6), BRASS), paint(at(new CylinderGeometry(3.2, 3.6, 1.2, 28), 0, 0, 2.6, 0, 1, Math.PI / 2), BRASS)]), brass); cap.userData.noCollide = true; hand.add(cap);
   const dialGlow = dialMat, bp = new Vector3();
   const update = () => {
-    const h = H.h; pend.rotation.z = w.swing(); room.rotation.z = -pend.rotation.z; hand.rotation.z = -((h - 12) / 24) * Math.PI * 2; lift.position.y = liftY(h);
+    const h = H.h; pend.rotation.z = w.swing(); room.rotation.z = -pend.rotation.z; carry(); hand.rotation.z = -((h - 12) / 24) * Math.PI * 2; lift.position.y = liftY(h);
     dialGlow.emissiveIntensity = 0.62 * Math.max(smooth(19, 20.6, h), 1 - smooth(4.5, 6, h)); w.bob(bp);
-  }; update();
+  }; update(); was.copy(now);
   void HALL; void clamp; void matte; void RingGeometry; void stairs;
   return { pendulum: pend, bobRoom: room, hand, doors, update, lift };
 }

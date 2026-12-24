@@ -15,7 +15,7 @@ export function buildFinale(w: HH, marks: Landmarks) {
   ctx.interact({ at: new Vector3(BOWL.x + 3.4, y + 1.4, BOWL.z + 0.9), radius: 3.2, label: 'Loosen the stay', enabled: () => !w.loosened('beam'), use: () => { w.loosen('beam'); ctx.audio.hit({ cutoff: 220, filter: 'lowpass', dur: 0.8, gain: 0.6, reverb: 0.8 }); ctx.audio.fm(82, { dur: 5, ratio: 1.41, index: 3, gain: 0.2, reverb: 0.8 }); } });
   // ------------------------------------------------ the jetty to the bob
   const bx = BOWL.x + Math.sin(0.75) * 244, by = BOWL.pivotY - Math.cos(0.75) * 244, fl = by - 2.93, foot = new Vector3(14, 0, -322); foot.y = ground(foot.x, foot.z);
-  const st = stairs(foot, new Vector3(bx + 1.6, fl, -340.5), 3.6, IVORY, 0.36), land: BufferGeometry[] = [paint(at(new BoxGeometry(4.4, 0.5, 15.6), bx, fl - 0.25, -347.7 + 0.4), '#d99a75'), paint(at(new BoxGeometry(4.8, 0.3, 0.3), bx, fl - 0.1, -355), BRASS)];
+  const st = stairs(foot, new Vector3(bx + 1.6, fl, -340.5), 5, IVORY, 0.36), land: BufferGeometry[] = [paint(at(new BoxGeometry(5, 0.5, 15.6), bx, fl - 0.25, -347.7 + 0.4), '#d99a75'), paint(at(new BoxGeometry(4.8, 0.3, 0.3), bx, fl - 0.1, -355), BRASS)];
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) land.push(paint(at(new CylinderGeometry(0.07, 0.1, 1.1, 6), bx + s * 2.1, fl + 0.55, -342.5 - i * 4), DARKBRASS)); for (const z of [-343, -352]) land.push(paint(at(new CylinderGeometry(0.7, 1.3, 26, 8), bx, fl - 13.3, z), '#c96a4b'));
   const jetty = new Mesh(merge([st, ...land]), brass); jetty.castShadow = jetty.receiveShadow = true; ctx.solid(jetty, { tag: 'stone' });
   // The latch that holds the bob up there.
@@ -25,7 +25,7 @@ export function buildFinale(w: HH, marks: Landmarks) {
   const lampM = glow('#ffc070', 2.4), full = lampM.color.clone(), lamps = new InstancedMesh(new SphereGeometry(0.24, 8, 6), lampM as MeshBasicMaterial, places.length), posts = new InstancedMesh(new CylinderGeometry(0.04, 0.07, 1, 5).translate(0, -0.6, 0), painted({ vertexColors: false, color: DARKBRASS }), places.length); places.forEach((m, i) => { lamps.setMatrixAt(i, m); posts.setMatrixAt(i, m); }); lamps.computeBoundingSphere(); posts.computeBoundingSphere(); ctx.add(lamps); ctx.add(posts);
   let ride = 0, starred = ctx.hasSecret('stars'); const b = new Vector3();
   const tour: TourStop[] = [
-    { name: 'pendulum room', at: [bx, fl + 0.1, -358.5], look: [bx - 100, fl + 26, -480], path: [[14, foot.y, -319], [bx + 1.6, fl, -341.5], [bx, fl, -350]] },
+    { name: 'pendulum room', at: [bx, fl + 0.1, -358.5], look: [bx - 100, fl + 26, -480], path: [[24, foot.y, -310], [15, foot.y, -320.5], [bx + 1.6, fl, -341.5], [bx, fl, -350]] },
     { name: 'lift', at: [LIFT.x - 4, y + 0.2, LIFT.z], look: [-170, 60, -588], via: 'jump', before: () => H.set(12) }, { name: 'beam', at: [BOWL.x + 12, y + 0.1, BOWL.z], look: [-60, 20, 60], via: 'jump', before: () => H.set(18.83) },
   ];
   return { tour, update(dt: number) {
