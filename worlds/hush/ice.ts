@@ -37,7 +37,7 @@ export function iceMat(o: { inner?: number; rim?: number; seam?: number; key?: s
   const m = hushed(new MeshLambertMaterial({ vertexColors: true, ...rest }), 'ice' + (rest.transparent ? 't' : ''), `
   float n = hNoise(vH * .33), n2 = hNoise(vH * vec3(1.7, .6, 1.7) + n * 2.), n3 = hNoise(vH * 5.1); float gate = smoothstep(.5, .78, hNoise(vH * .61 + 11.));
   float crack = smoothstep(.022, .0, abs(n2 - .5)) * gate * smoothstep(60., 6., length(vViewPosition)); float lay = fract(vH.y * .9 + n * 2.4); crack += smoothstep(.0, .5, lay) * smoothstep(1., .55, lay) * .22 * n3;
-  float deep = pow(clamp(dot(normal, hV), 0., 1.), 1.4); vec3 base = diffuseColor.rgb;
+  float deep = pow(clamp(dot(normal, hV), 0., 1.), 1.4); vec3 base = diffuseColor.rgb; outgoingLight -= base * lam * hI.w; outgoingLight *= mix(vec3(1.), mix(vec3(.30, .56, .78), vec3(.80, .60, .62), hDawn * .7), deep * (.45 + .5 * n));
   outgoingLight += base * hI.x * (.3 + 1.1 * deep * n * (.75 + .5 * n3)) + mix(base, vec3(.8, .95, 1.), .55) * hF * hI.y * mix(vec3(.34, .5, .62), vec3(1., .62, .42), hDawn) + vec3(.55, .85, 1.) * crack * hI.z * .3 * (.4 + hI.x);
   outgoingLight += (mix(vec3(.35, .9, 1.), base * 2., .4)) * pul * 1.5;`, u, 'uniform vec4 hI;') as MeshLambertMaterial & { u: typeof u };
   m.u = u; return m;

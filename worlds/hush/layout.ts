@@ -32,8 +32,19 @@ export function pit(x: number, z: number): { t: number; d: number; r: number } |
   const w = 12, a = (Math.atan2(dz, dx) / (Math.PI * 2) + 1) % 1, t = (PIT.r - r) / w, u = t - a, n = Math.floor(u), f = u - n;
   const max = PIT.depth, lvl = (n + a + smooth(0.9, 1, f)) * PIT.step * 1.14; return { t, d: clamp(lvl, 0, max), r };
 }
+export const HOUSES: [number, number, number, number, number, number, number, number][] = [
+  // x, z, facing, w, d, h, roof, open
+  [-38, 17, 0, 7, 8, 3.0, 4.6, 1], [-60, 15, 0.08, 6.4, 7, 3.4, 5.4, 0], [-82, 18, -0.06, 8, 8.5, 3.1, 5.6, 1], [-106, 14, 0.1, 6.6, 7.4, 3.6, 5.2, 0], [-47, 53, 3.14, 6.8, 7.4, 3.3, 5.0, 0], [-70, 55, 3.05, 7.6, 8.4, 3.0, 5.8, 1], [-94, 53, 3.2, 6.4, 7, 3.4, 4.8, 0], [-118, 57, 3.0, 7.2, 8, 3.3, 5.4, 0],
+  [-44, -14, 0.5, 6.2, 7, 3, 4.8, 0], [-70, -20, 0.2, 7, 7.6, 3.3, 5.6, 0], [-98, -18, -0.2, 6.6, 7.2, 3.1, 5, 0], [-128, -14, 0.7, 7.4, 8, 3.2, 5.8, 1], [-42, 92, 2.7, 6.6, 7.4, 3.2, 5.2, 0], [-68, 96, 3.3, 7.2, 8, 3.1, 5.6, 0], [-98, 92, 3.0, 6.4, 7, 3.5, 4.9, 1], [-126, 98, 2.8, 7, 7.6, 3, 5.4, 0], [-58, 128, 3.0, 6.4, 7, 3.2, 5, 0], [-90, 130, 3.4, 7, 7.8, 3.1, 5.6, 0], [-150, -30, 1.2, 6.4, 7.2, 3.3, 5.2, 0], [-168, 88, 2.2, 6.8, 7.4, 3.2, 5.4, 0], [30, 66, -1.4, 6.6, 7.2, 3.1, 5.0, 1], [38, 96, -1.7, 6.2, 7, 3.2, 4.8, 0],
+];
 export const STAIR = { a: -0.35 };
+/** The ground, with a level yard for every house in the town. */
 export function height(x: number, z: number): number {
+  let h = land(x, z); if (x > -186 && x < 56 && z > -48 && z < 148) for (let i = 0; i < HOUSES.length; i++) { const p = HOUSES[i], dx = x - p[0], dz = z - p[1], d2 = dx * dx + dz * dz; if (d2 < 169) { yards[i] ??= land(p[0], p[1]); h += (yards[i] - h) * (1 - smooth(6.4, 13, Math.sqrt(d2))); } } return h;
+}
+const yards: number[] = [];
+export const pad = land;
+function land(x: number, z: number): number {
   let h = 6 + 9 * fbm2(x / 210, z / 210, 3, 7) + 1.6 * fbm2(x / 34, z / 34, 2, 3) + 0.28 * noise2(x / 5 + z / 14, z / 3.4, 5);
   // Mountains hold the valley, and keep clear of the train's two roads through the air.
   const far = Math.hypot((x + 40) / 1.0, (z + 60) / 1.12), m = smooth(400, 760, far);

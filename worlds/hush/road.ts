@@ -1,5 +1,5 @@
 /** The train's own road: its whistle, and later its leaving song, freezing just ahead of the wheels. */
-import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { at, buildTrack, merge, paint, Rail, rng, type WorldContext } from '../../src/core';
 import { inn, out } from './layout';
 import { iceMat } from './ice';
@@ -9,7 +9,7 @@ const box = (w: number, h: number, d: number, x: number, y: number, c: string) =
 /** Coming in: a wave of ribs under two bright rails. Going out: the five lines of a stave. */
 const inRib = () => merge([box(0.09, 0.12, 2.3, -0.72, -0.06, '#e6fbff'), box(0.09, 0.12, 2.3, 0.72, -0.06, '#e6fbff'), box(3.4, 0.16, 0.5, 0, -0.26, '#5cc0e8'), ...[-1, 1].flatMap((s) => [paint(at(new BoxGeometry(0.16, 1.5, 0.42), s * 2.0, 0.12, 0, 0, 1, 0, -s * 0.7), '#3f93d8'), paint(at(new BoxGeometry(0.08, 1.1, 0.2), s * 2.75, 0.8, 0, 0, 1, 0, -s * 0.35), '#c6f4ff')])]);
 const outRib = () => merge([box(0.09, 0.12, 2.3, -0.72, -0.06, '#fff0cf'), box(0.09, 0.12, 2.3, 0.72, -0.06, '#fff0cf'), box(2.4, 0.12, 0.4, 0, -0.24, '#f0a860'), ...[-2, -1, 0, 1, 2].map((i) => box(0.07, 0.07, 2.3, i * 1.5, -0.45, '#ffd28a'))]);
-const note = () => merge([paint(at(new CylinderGeometry(0.62, 0.62, 0.34, 9), 0, 0, 0, 0, [1, 1, 0.72], 0, 0.3), '#ffe2ac'), paint(at(new BoxGeometry(0.12, 2.9, 0.12), 0.55, 1.5, 0), '#ffc27a')]);
+const note = () => { const l: BufferGeometry[] = []; for (let i = 0; i < 9; i++) { const u = i / 8, r = 0.12 + 0.75 * Math.abs(Math.sin(u * 9.2)) * Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.05)); l.push(paint(at(new ConeGeometry(r, 0.42, 7), 0, (u - 0.5) * 4.4, 0), i % 2 ? '#ffe9c4' : '#f59a52')); } l.push(paint(at(new CylinderGeometry(0.05, 0.05, 4.8, 5), 0, 0, 0), '#ffd9a0')); return merge(l); };
 const hoop = () => { const l: BufferGeometry[] = [paint(new TorusGeometry(8.6, 0.16, 5, 48), '#aef0ff')]; for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, h = 0.4 + 2.6 * Math.abs(Math.sin(a * 4) * Math.sin(a * 7 + 1)); l.push(paint(at(new BoxGeometry(0.1, h, 0.34), Math.cos(a) * (8.7 + h / 2), Math.sin(a) * (8.7 + h / 2), 0, 0, 1, 0, a - Math.PI / 2), i % 2 ? '#5ab8ea' : '#d6f8ff')); } return merge(l); };
 
 export function buildRoad(ctx: WorldContext) {
@@ -26,4 +26,3 @@ export function buildRoad(ctx: WorldContext) {
   const whistle = () => { const a = ctx.audio, t = a.now, to = a.sfx; [311, 370, 466, 554].forEach((f, i) => { a.note(f, { at: t + i * 0.012, dur: 1.9, attack: 0.1, type: 'sawtooth', cutoff: 1500, gain: 0.09, release: 1.4, glide: f * 0.985, to, reverb: 0.9 }); }); crackle(a, t + 0.4, to, 14, 0.05); };
   return { get s() { return s; }, stop: L, update(moving: boolean) { const n = find(); s = n; uS.value = s; if (moving) { const k = s < L ? Math.floor((s - 40) / 620) : -1; if (k !== whistled) { if (k >= 0 && s < L - 200) whistle(); whistled = k; } } } };
 }
-void BufferAttribute; void Color; void Mesh;

@@ -1,19 +1,20 @@
 /** The mechanic: your voice freezes into a road, and its ring of light finds other voices. */
-import { BoxGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
-import { at, clamp, merge, midi, paint, smooth, type Collider, type WorldContext } from '../../src/core';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { clamp, midi, smooth, type Collider, type WorldContext } from '../../src/core';
 import { iceMat, PULSES, pulseU } from './ice';
 import { callSound, crackle } from './sound';
 
 const RIBS = 36, GAP = 0.78, LIFE = 19, WIDTH = 2.5;
-interface Road { mesh: InstancedMesh; on: boolean; age: number; len: number; from: Vector3; dir: Vector3; q: Quaternion; c: Collider | null; note: number; lit: Float32Array; last: number; hold: number }
+interface Road { mesh: InstancedMesh; on: boolean; age: number; len: number; from: Vector3; dir: Vector3; q: Quaternion; c: Collider | null; note: number; lit: Float32Array; last: number; hold: number; hue: number }
 export interface Call { at: Vector3; dir: Vector3; radius: number; max: number; id: number; far: boolean }
 const PENTA = [0, 2, 3, 5, 7, 10];
 
-/** A rib is one swing of a sound wave: a walkable plate, and wings that rise and fall. */
+/** A rib is one swing of a sound wave: a bow of ice, broad where you tread and drawn out to a blade at each tip. */
 function rib(): BufferGeometry {
-  const deck = at(new BoxGeometry(2, 0.12, 0.62), 0, -0.08, 0), p: BufferGeometry[] = [paint(deck, '#a5e6f2')];
-  for (const k of [-1, 1]) { p.push(paint(at(new BoxGeometry(0.1, 0.8, 0.34), k * 1.12, 0.12, 0, 0, 1, 0, -k * 0.5), '#5cc4e8'), paint(at(new BoxGeometry(0.06, 0.55, 0.16), k * 1.42, 0.56, 0, 0, 1, 0, -k * 0.28), '#c8f2ff'), paint(at(new BoxGeometry(0.5, 0.1, 0.2), k * 0.6, -0.3, 0, 0, 1, 0, k * 0.5), '#2f86c8')); }
-  return merge(p);
+  const n = 16, P: number[] = [], C: number[] = [], I: number[] = [], c = new Color(), a = new Color('#5aa4dc'), b = new Color('#f4fdff');
+  for (let i = 0; i <= n; i++) { const x = (i / n) * 2 - 1, k = Math.abs(x), out = Math.max(0, k - 0.5) / 0.5, X = x * (1.9 + 0.25 * out), y = 0.95 * Math.pow(out, 1.7), d = 0.34 * (1 - Math.pow(out, 1.25) * 0.88), t = 0.1 * (1 - out * 0.75), lean = 0.32 * out * out; for (const [dy, dz] of [[0, -d], [0, d], [-t, d * 0.8], [-t - 0.1 * (1 - out), 0], [-t, -d * 0.8]]) { P.push(X, y + dy, dz - lean); c.copy(a).lerp(b, 0.25 + 0.75 * out); if (dy < 0) c.multiplyScalar(0.7); C.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const p = i * 5 + j, q = i * 5 + ((j + 1) % 5); I.push(p, q, q + 5, p, q + 5, p + 5); }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); const f = g.toNonIndexed(); g.dispose(); f.computeVertexNormals(); return f;
 }
 export class Caller {
   roads: Road[] = []; private live: Call[] = []; private slot = 0; private cool = 0; private n = 0; calls = 0; onCall: ((c: Call) => void)[] = []; onFront: ((c: Call, from: number) => void)[] = [];
@@ -21,8 +22,8 @@ export class Caller {
   claims: ((p: Vector3, dir: Vector3) => boolean)[] = [];
   private box = new BoxGeometry(1, 1, 1); private M = new Matrix4(); private P = new Vector3(); private S = new Vector3(); private Q = new Quaternion(); private col = new Color(); private btn: HTMLElement | null = null; lastNote = 62;
   constructor(private ctx: WorldContext, private root = 62) {
-    const geo = ctx.stream.share(rib()), mat = ctx.stream.share(iceMat({ inner: 0.62, rim: 1.25, seam: 0.4, flatShading: true })); ctx.track(this.box);
-    for (let i = 0; i < 6; i++) { const mesh = new InstancedMesh(geo, mat, RIBS); mesh.frustumCulled = false; mesh.visible = false; mesh.castShadow = false; for (let k = 0; k < RIBS; k++) mesh.setColorAt(k, this.col.set('#fff')); ctx.add(mesh); this.roads.push({ mesh, on: false, age: 0, len: 0, from: new Vector3(), dir: new Vector3(), q: new Quaternion(), c: null, note: 0, lit: new Float32Array(RIBS), last: -1, hold: 0 }); }
+    const geo = ctx.stream.share(rib()), mat = ctx.stream.share(iceMat({ inner: 0.7, rim: 1.0, seam: 0.3, flatShading: true })); ctx.track(this.box);
+    for (let i = 0; i < 6; i++) { const mesh = new InstancedMesh(geo, mat, RIBS); mesh.frustumCulled = false; mesh.visible = false; mesh.castShadow = false; for (let k = 0; k < RIBS; k++) mesh.setColorAt(k, this.col.set('#fff')); ctx.add(mesh); this.roads.push({ mesh, on: false, age: 0, len: 0, from: new Vector3(), dir: new Vector3(), q: new Quaternion(), c: null, note: 0, lit: new Float32Array(RIBS), last: -1, hold: 0, hue: 0 }); }
     const b = document.createElement('button'); b.className = 'round'; b.setAttribute('aria-label', 'Call out'); b.style.cssText = 'position:absolute;right:calc(108px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:70px;height:70px;pointer-events:auto;display:none';
     b.innerHTML = '<svg viewBox="0 0 24 24" style="width:36px;height:36px"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg>'; b.onpointerdown = (e) => { e.preventDefault(); ctx.game.input.press('alt'); }; ctx.hud.root.appendChild(b); ctx.track(() => b.remove()); this.btn = b;
   }
@@ -39,14 +40,14 @@ export class Caller {
     const flat = new Vector3(look.x, 0, look.z); if (flat.lengthSq() < 1e-4) flat.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)); flat.normalize(); if (p.grounded && a < 0 && this.ctx.physics.ground(p.position.clone().addScaledVector(flat, 1.6), p.up, 0.5, 0.7)) a = 0;
     r.dir.copy(flat).multiplyScalar(Math.cos(a)).setY(Math.sin(a)); r.from.copy(p.position).addScaledVector(flat, -0.7); r.from.y += p.grounded ? 0.02 : -0.12; const right = new Vector3().crossVectors(flat, new Vector3(0, 1, 0)), up = new Vector3().crossVectors(right, r.dir); r.q.setFromRotationMatrix(this.M.makeBasis(right, up, r.dir.clone().negate()));
     let len = RIBS * GAP; const h = this.ctx.physics.raycast(p.position.clone().setY(p.position.y + 1.1), r.dir, len); if (h) len = Math.max(2.4, h.distance + 0.3);
-    r.len = len; r.on = true; r.age = 0; r.hold = 0; r.note = this.lastNote; r.last = -1; r.lit.fill(1); r.mesh.visible = true;
+    r.len = len; r.on = true; r.age = 0; r.hold = 0; r.hue = clamp((pitch + 0.5) / 1.1) * 0.5; r.note = this.lastNote; r.last = -1; r.lit.fill(1); r.mesh.visible = true;
     const mid = r.from.clone().addScaledVector(r.dir, len / 2).addScaledVector(up, -0.16); r.c = this.ctx.physics.addGeometry(this.box, new Matrix4().compose(mid, r.q, new Vector3(WIDTH, 0.3, len)), { tag: 'glass' }); this.pose(r);
   }
   private drop(r: Road) { if (r.c) { this.ctx.physics.remove(r.c); r.c = null; } r.on = false; r.mesh.visible = false; }
   private pose(r: Road) {
     const n = Math.min(RIBS, Math.ceil(r.len / GAP)); for (let k = 0; k < RIBS; k++) {
       const f = (k + 0.5) * GAP, grow = k < n ? smooth(0, 0.22, r.age - k * 0.016) : 0, over = 1 + 0.5 * Math.sin(Math.min(1, Math.max(0, (r.age - k * 0.016) / 0.5)) * Math.PI), fall = Math.max(0, r.age - (LIFE - 2.2) - k * 0.055), wave = Math.abs(Math.sin(k * 0.42 + r.note)), g = grow * (1 - smooth(0.5, 1.5, fall));
-      this.P.copy(r.from).addScaledVector(r.dir, f); this.P.y -= 4.5 * fall * fall; this.S.set(1 + wave * 0.32, g * over * (0.7 + wave * 1.5), g); if (g <= 0) this.S.setScalar(0); r.mesh.setMatrixAt(k, this.M.compose(this.P, r.q, this.S)); const L = r.lit[k]; r.mesh.setColorAt(k, this.col.setRGB(0.75 + L * 1.6, 0.85 + L * 1.5, 0.95 + L * 1.3));
+      this.P.copy(r.from).addScaledVector(r.dir, f); this.P.y -= 4.5 * fall * fall; this.S.set(1 + wave * 0.32, g * over * (0.55 + wave * 0.75), g); if (g <= 0) this.S.setScalar(0); r.mesh.setMatrixAt(k, this.M.compose(this.P, r.q, this.S)); const L = r.lit[k]; r.mesh.setColorAt(k, this.col.setHSL(0.56 - r.hue * 0.62 + (r.hue > 0.7 ? 1 : 0), 0.8, 0.66).multiplyScalar(1.25 + L * 1.9));
     } r.mesh.instanceMatrix.needsUpdate = true; r.mesh.instanceColor!.needsUpdate = true;
   }
   update(dt: number) {

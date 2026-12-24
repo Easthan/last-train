@@ -1,7 +1,7 @@
 /** The Halt, the street, and the Song House: warm light in very old timber. */
 import { BoxGeometry, Color, Mesh, MeshBasicMaterial, Object3D, TorusGeometry, Vector3 } from 'three';
 import { at, fbm2, merge, paint, rng, type WorldContext } from '../../src/core';
-import { HALL, height } from './layout';
+import { HALL, HOUSES, height, pad } from './layout';
 import { iceMat, plainMat } from './ice';
 import { gableEnd, Kit } from './parts';
 import { waveform, type Voices } from './voices';
@@ -38,11 +38,6 @@ export function house(o: HouseOpts): Kit {
   }
   return k;
 }
-const HOUSES: [number, number, number, number, number, number, number, number][] = [
-  // x, z, facing, w, d, h, roof, open
-  [-38, 17, 0, 7, 8, 3.0, 4.6, 1], [-60, 15, 0.08, 6.4, 7, 3.4, 5.4, 0], [-82, 18, -0.06, 8, 8.5, 3.1, 5.6, 1], [-106, 14, 0.1, 6.6, 7.4, 3.6, 5.2, 0], [-47, 53, 3.14, 6.8, 7.4, 3.3, 5.0, 0], [-70, 55, 3.05, 7.6, 8.4, 3.0, 5.8, 1], [-94, 53, 3.2, 6.4, 7, 3.4, 4.8, 0], [-118, 57, 3.0, 7.2, 8, 3.3, 5.4, 0],
-  [-44, -14, 0.5, 6.2, 7, 3, 4.8, 0], [-70, -20, 0.2, 7, 7.6, 3.3, 5.6, 0], [-98, -18, -0.2, 6.6, 7.2, 3.1, 5, 0], [-128, -14, 0.7, 7.4, 8, 3.2, 5.8, 1], [-42, 92, 2.7, 6.6, 7.4, 3.2, 5.2, 0], [-68, 96, 3.3, 7.2, 8, 3.1, 5.6, 0], [-98, 92, 3.0, 6.4, 7, 3.5, 4.9, 1], [-126, 98, 2.8, 7, 7.6, 3, 5.4, 0], [-58, 128, 3.0, 6.4, 7, 3.2, 5, 0], [-90, 130, 3.4, 7, 7.8, 3.1, 5.6, 0], [-150, -30, 1.2, 6.4, 7.2, 3.3, 5.2, 0], [-168, 88, 2.2, 6.8, 7.4, 3.2, 5.4, 0], [30, 66, -1.4, 6.6, 7.2, 3.1, 5.0, 1], [38, 96, -1.7, 6.2, 7, 3.2, 4.8, 0],
-];
 export const houseSpots = HOUSES.map(([x, z, , w, d]) => ({ x, z, r: Math.max(w, d) * 0.85 }));
 
 export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
@@ -65,7 +60,7 @@ export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
     const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'stone' }); ctx.add<Object3D>(l, f); }
 
   // The Song House. The town built it round the note it sang.
-  { const y = floorY(HALL.x, HALL.z), k = new Kit(), W = 17, D = 30, H = 9, R = 17, wd = '#7a4a40', dk = '#4c3438', lt = '#b57c50'; k.box(W + 2, 5, D + 2, 0, -4.8, 0, STONE); for (let i = 0; i < 4; i++) k.box(7 - i * 0.6, 0.24, 1, 0, -0.76 + i * 0.24, D / 2 + 3.4 - i * 0.72, STONE);
+  { const y = 24.8, k = new Kit(), W = 17, D = 30, H = 9, R = 17, wd = '#7a4a40', dk = '#4c3438', lt = '#b57c50'; k.box(W + 2, 5, D + 2, 0, -4.8, 0, STONE); for (let i = 0; i < 4; i++) k.box(7 - i * 0.6, 0.24, 1, 0, -0.76 + i * 0.24, D / 2 + 3.4 - i * 0.72, STONE);
     k.box(0.5, H, D, -W / 2, 0.2, 0, wd).box(0.5, H, D, W / 2, 0.2, 0, wd).box(W, H, 0.5, 0, 0.2, -D / 2, wd); k.box(6.6, H, 0.5, -5.2, 0.2, D / 2, wd).box(6.6, H, 0.5, 5.2, 0.2, D / 2, wd).box(3.8, H - 5, 0.5, 0, 5.2, D / 2, wd); for (const z of [-D / 2, D / 2]) k.add(at(gableEnd(W, R, 0.5, wd), 0, H + 0.2, z));
     const an = Math.atan2(R, W / 2), sl = Math.hypot(W / 2, R) + 1.8; for (const s of [-1, 1]) { k.solid.push(paint(at(new BoxGeometry(sl, 0.3, D + 3), s * (W / 4 + 0.35), H + R / 2 - 0.4, 0, 0, 1, 0, -s * an), dk), paint(at(new BoxGeometry(sl + 0.2, 0.55, D + 3.4), s * (W / 4 + 0.72), H + R / 2 - 0.2, 0, 0, 1, 0, -s * an), SNOW)); }
     for (let i = 0; i < 6; i++) { const z = -D / 2 + 2.5 + i * 5; for (const s of [-1, 1]) { k.box(0.55, H, 0.55, s * (W / 2 - 0.6), 0.2, z, lt).box(0.38, 0.4, 0.38, s * (W / 2 - 0.62), H * 0.45, z + 0.5, '#ffb45e', { lit: true }); k.loose.push(paint(at(new BoxGeometry(0.42, 11, 0.42), s * 4.4, H + 5.4, z, 0, 1, 0, s * 0.46), lt)); if (Math.abs(z) < D / 2 - 1) { k.box(0.1, 3.4, 1.5, s * (W / 2 + 0.28), 2.6, z + 2.4, new Color('#ffb255').multiplyScalar(1.5), { lit: true }).box(0.1, 3.4, 1.5, s * (W / 2 - 0.3), 2.6, z + 2.4, new Color('#31507c'), { lit: true }); } } k.box(W - 1, 0.4, 0.4, 0, H + 1.4, z, lt, { loose: true }).box(W * 0.5, 0.34, 0.34, 0, H + 8, z, lt, { loose: true }); }
@@ -86,7 +81,7 @@ export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
     ['t6', -100, 28, 'ask', '“Is the sun a long way off, or just late?”'], ['t7', -38, 17, 'kettle', 'A kettle. It was taken off the stove a moment too late.'], ['t8', -82, 18, 'lullaby', 'Four notes, sung to someone nearly asleep.'], ['t9', -70, 55, 'glass', '“To the last winter!” It was not.'], ['t10', -128, -14, 'snore', 'A good night’s sleep.'],
     ['t11', -98, 92, 'sneeze', 'A sneeze, and nobody there to bless it. Bless you.'], ['t12', -56, 74, 'fiddle', 'Half a tune. The other half is in the quarry.'], ['t13', -86, -2, 'child', 'Two children, being told to come in.'], ['t14', -112, 38, 'steps', 'Footsteps, going up to the Song House.'], ['t15', 30, 66, 'whisper', '“Don’t tell her I sold the boat.”'], ['t16', -132, 26, 'accordion', 'Three chords, warming up.'], ['t17', -17.4, 54, 'bell', 'The bell for a train that was on time.'],
   ]; talk.forEach(([id, x, z, s, text]) => { const inside = [-38, -82, -70, -128, -98, 30, -17.4].includes(x) && s !== 'steps'; voices.add(id, [x, (inside ? (x === -17.4 ? 0.62 : floorY(x, z)) : height(x, z)) + (inside ? 2.0 : 1.75), z], s, text, { s: inside ? 0.62 : 0.95 }); });
-  return { hallY: floorY(HALL.x, HALL.z), windows: lit };
+  return { hallY: 24.8, windows: lit };
 }
-/** Houses stand on the highest ground under them, so no hill comes through the floor. */
-export function floorY(x: number, z: number) { let m = -99; for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) m = Math.max(m, height(x + a, z + b)); return m + 0.06; }
+/** Every house has a level yard cut for it (see layout). */
+export const floorY = (x: number, z: number) => pad(x, z) + 0.12;
