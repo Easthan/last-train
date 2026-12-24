@@ -24,7 +24,7 @@ const MAIN = /* glsl */ `
     // villages along the water; they light one after another as the star goes over
     float shore = smoothstep(0.62, 0.48, e) * (1.0 - wet), hood = smoothstep(0.50, 0.66, kn(vec3(p * 1.9 + 30.0, 5.0)) * 0.6 + kn(vec3(p * 5.0, 9.0)) * 0.4);
     vec2 cell = p * 105.0 + (kn(vec3(p * 20.0, 1.0)) - 0.5) * 6.0, ci = floor(cell); float h = kh(vec3(ci, 1.0)), awake = smoothstep(0.0, 0.06, uWake * 1.1 - 0.1 - kn(vec3(p * 2.4, 6.0)) * 0.85);
-    float lamp = step(0.52, h) * smoothstep(0.34, 0.05, length(fract(cell) - 0.3 - 0.4 * vec2(h, fract(h * 9.0)))); lamp = mix(0.045, lamp, smoothstep(0.012, 0.003, foot));
+    float lamp = step(0.52, h) * smoothstep(0.34, 0.05, length(fract(cell) - 0.3 - 0.4 * vec2(h, fract(h * 9.0)))); float dusk = 1.0 - smoothstep(-0.2, 0.7, dot(normalize(vec3(d.x, 0.0, d.z)), kSunDir)); lamp = mix(0.045 + dusk * 0.5 * pow(kn(vec3(p * 34.0, 8.0)), 3.0), lamp, smoothstep(0.012, 0.003, foot));
     o += vec3(1.0, 0.58, 0.22) * hood * shore * awake * (lamp * 5.5 + 0.05 * kn(vec3(p * 30.0, 2.0)));
     for (int i = 0; i < 4; i++) { float q = length(p - uHit[i].xy), k = uHit[i].z; if (k > 0.0) o += (vec3(1.0, 0.85, 0.7) * exp(-q * q * 70.0) * exp(-k * 1.6) * 5.0 + vec3(1.0, 0.45, 0.25) * exp(-pow(max(abs(q - k * 0.16), 0.0) * 16.0, 2.0)) * exp(-k * 0.8) * 0.8); }
     // cloud wisps far beneath the wheels
@@ -102,12 +102,12 @@ const def: PassageDef = {
       now.heat.value = bump(0.17, 0.3, 0.5, 0.9, t.u); now.cold.value = smooth(0.03, 0.1, t.u);
       for (const { g, t: tl, o, side, i } of flock7) {
         // they come up out of the dark as points, ride beside the windows, then outrun the train and go down to the horizon
-        const come = 1 - smooth(-0.03, 0.12 + i * 0.012, t.u), leave = Math.max(0, t.u - (i === 0 ? 0.49 : 0.475 + i * 0.012)), f = tr.at(t.s - 26); vel.copy(f.fwd);
+        const come = 1 - smooth(-0.03, 0.12 + i * 0.012, t.u), leave = Math.max(0, t.u - (i === 0 ? 9 : 0.475 + i * 0.012)), f = tr.at(t.s - 26); vel.copy(f.fwd);
         P.copy(f.p).addScaledVector(f.right, side * (o[0] + 12 * Math.sin(t.time * 0.35 + i * 2) + come * 900)).addScaledVector(f.up, o[1] + 5 * Math.sin(t.time * 0.5 + i) + come * (500 + 90 * i)).addScaledVector(f.fwd, o[2] - come * 2600);
         if (leave > 0) { D.set(face.x * 0.9, -0.24 - i * 0.012, face.z * 0.9).addScaledVector(f.right, side * 0.34).normalize(); P.addScaledVector(D, leave * leave * 210000 + leave * 1500); vel.lerp(D, Math.min(1, leave * 20)).normalize(); }
-        const far = P.distanceTo(t.pos), gone = smooth(5600, 3600, far) * smooth(0.02, 0.05, t.u) * (i === 0 && leave > 0 ? 1 - smooth(0, 0.012, t.u - HATCH / L) : 1);
+        const far = P.distanceTo(t.pos), gone = smooth(5600, 3600, far) * smooth(0.02, 0.05, t.u) * (i === 0 ? 1 - smooth(0, 0.01, t.u - HATCH / L) : 1);
         Q.setFromUnitVectors(Z, vel.clone().negate()); g.position.copy(P); g.quaternion.copy(Q); g.rotateZ(t.time * (0.2 + i * 0.05)); g.scale.setScalar(Math.max(0.001, o[3] * gone)); g.visible = gone > 0.01;
-        tl.position.copy(P).addScaledVector(vel, o[3] * 0.4); tl.quaternion.copy(Q); const hot = now.heat.value; tl.scale.set(o[3] * (0.9 + hot * 0.4) * gone + 0.001, o[3] * (0.9 + hot * 0.4) * gone + 0.001, (240 + o[3] * 24) * (1 + hot * 0.5) * Math.max(0.05, gone)); tl.visible = g.visible;
+        tl.position.copy(P).addScaledVector(vel, o[3] * 0.4); tl.quaternion.copy(Q); const hot = now.heat.value; tl.scale.set(o[3] * (0.9 + hot * 0.4) * gone + 0.001, o[3] * (0.9 + hot * 0.4) * gone + 0.001, (240 + o[3] * 24) * (1 + hot * 0.5) * Math.max(0.05, gone) * (i ? 1 : 1 - 0.96 * smooth(0.49, 0.56, t.u))); tl.visible = g.visible;
       }
     });
 
@@ -134,7 +134,7 @@ const def: PassageDef = {
       });
       // shreds that tear loose and are left behind
       const shred: Pose[] = []; for (let i = 0; i < 70; i++) { const s = r.range(F1 - 260, F1 + 420), a = r() * 6.28; shred.push({ p: tr.off(s, Math.cos(a) * r.range(9, 34), 2 + Math.sin(a) * r.range(8, 26)), q: tr.at(s).quat, s: [r.range(1, 3), r.range(1, 3), r.range(12, 60)] }); }
-      const sm = sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: 'none', uniforms: un, head: 'varying vec2 vF; varying float vH; uniform float uS, uTear;', vertex: 'vF = position.xz; vH = fract(instanceMatrix[3].x * 0.37); vec3 q = position; q.y += sin(q.z * 9.0 + kTime * 5.0 + vH * 9.0) * 0.5; wp = (modelMatrix * instanceMatrix * vec4(q, 1.0)).xyz;', fragment: 'float n = kn(vec3(vF * vec2(3.0, 7.0), kTime * 2.0 + vH * 20.0)); col = vec4(mix(vec3(1.0, 0.35, 0.08), vec3(0.6, 0.25, 1.0), vH) * 1.6, smoothstep(0.35, 0.8, n) * smoothstep(1.0, 0.2, abs(vF.x)) * smoothstep(0.0, 0.3, vF.y) * smoothstep(1.0, 0.5, vF.y) * uTear * (1.0 - smoothstep(0.75, 1.0, uTear)) * 3.0);' });
+      const sm = sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: 'none', uniforms: un, head: 'varying vec2 vF; varying float vH; uniform float uS, uTear;', vertex: 'vF = position.xz; vH = fract(instanceMatrix[3].x * 0.37); vec3 q = position; q.y += sin(q.z * 9.0 + kTime * 5.0 + vH * 9.0) * 0.5; wp = (modelMatrix * instanceMatrix * vec4(q, 1.0)).xyz;', fragment: 'float n = kn(vec3(vF * vec2(3.0, 7.0), kTime * 2.0 + vH * 20.0)); col = vec4(mix(vec3(1.0, 0.35, 0.08), vec3(0.6, 0.25, 1.0), vH) * 0.9, smoothstep(0.35, 0.8, n) * smoothstep(1.0, 0.2, abs(vF.x)) * smoothstep(0.0, 0.3, vF.y) * smoothstep(1.0, 0.5, vF.y) * uTear * (1.0 - smoothstep(0.75, 1.0, uTear)) * 1.5);' });
       sp.scatter(sheet(3, 10, (u, v, o) => o.set((u - 0.5) * 2, 0, v)), sm, shred).forEach((x) => { x.frustumCulled = false; sp.onTick(() => { x.visible = un.uTear.value > 0.01 && un.uTear.value < 0.99; }); });
       sp.onTick((_, t) => { un.uS.value = t.s; un.uFireA.value = smooth(F0, F0 + 620, t.s) * (1 - smooth(F1 + 60, F1 + 240, t.s)); un.uTear.value = smooth(F1 - 60, F1 + 230, t.s); un.uHue.value = smooth(F0 + 500, F1 - 100, t.s); });
     }
