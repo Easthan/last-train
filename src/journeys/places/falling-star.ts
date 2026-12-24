@@ -85,7 +85,7 @@ const def: PassageDef = {
     const now = { heat: { value: 0 }, cold: { value: 1 } };
     const rock = sky.matte({}, { rim: 0.3, grain: 0.7, grainSize: 3, head: 'uniform float uHeat;', uniforms: { uHeat: now.heat }, fragment: `{ float n = kfbm(vKPos * 1.6), front = smoothstep(0.35, -0.9, vKPos.z + n * 0.8 - 0.3); float cr = pow(1.0 - abs(kn(vKPos * 2.6) * 2.0 - 1.0), 12.0);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.03, 0.03), uHeat * 0.6) + mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.85, 0.6), front * uHeat) * (front * 1.6 + cr * 1.4) * uHeat + vec3(0.1, 0.5, 0.7) * cr * (1.0 - uHeat); }` });
-    const cg = [0, 1, 2].map((k) => { const g = warp(new IcosahedronGeometry(1, 9), (p) => { const n = p.clone(); p.multiplyScalar(0.75 + 0.4 * fbm(n.x * 1.5 + k * 7, n.y * 1.5, n.z * 1.5, 4)); p.x *= 0.8; p.y *= 0.75; const a = noise3(n.x * 3 + k, n.y * 3, n.z * 3); if (a > 0.62) p.multiplyScalar(1 - (a - 0.62) * 0.9); }); return new Shape().add(g, {}, (p, n) => col('#5c5a6c', '#e4ecf6', noise3(p.x * 2, p.y * 2, p.z * 2) * 0.7 + 0.35 * n.y)).build(); });
+    const cg: BufferGeometry[] = []; for (const k of [0, 1, 2]) { cg.push((() => { const g = warp(new IcosahedronGeometry(1, 9), (p) => { const n = p.clone(); p.multiplyScalar(0.75 + 0.4 * fbm(n.x * 1.5 + k * 7, n.y * 1.5, n.z * 1.5, 4)); p.x *= 0.8; p.y *= 0.75; const a = noise3(n.x * 3 + k, n.y * 3, n.z * 3); if (a > 0.62) p.multiplyScalar(1 - (a - 0.62) * 0.9); }); return new Shape().add(g, {}, (p, n) => col('#5c5a6c', '#e4ecf6', noise3(p.x * 2, p.y * 2, p.z * 2) * 0.7 + 0.35 * n.y)).build(); })()); await ctx.breathe(); }
     // tails: three crossed ribbons, streaming back along +Z
     const tail = (() => { const s = new Shape(); for (let i = 0; i < 3; i++) s.add(sheet(6, 48, (u, v, o) => o.set((u - 0.5) * 2, 0, v)), { r: [0, 0, (i * Math.PI) / 3] }); return s.build(); })();
     const tm = sky.shader({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: 'none', head: 'varying vec2 vF; varying float vS; uniform float uHeat, uOn;', uniforms: { uHeat: now.heat, uOn: now.cold },
@@ -111,6 +111,7 @@ const def: PassageDef = {
       }
     });
 
+    await ctx.breathe();
     // The fire. A sleeve woven along the line, visible only where the train is: orange licks, violet sheets, white threads, torn open at the end.
     {
       const seg = low ? 190 : 300, ring = low ? 24 : 40, n = (seg + 1) * (ring + 1), pos = new Float32Array(n * 3), at = new Float32Array(n * 3), idx: number[] = []; const a0 = F0 - 160, a1 = F1 + 260;
@@ -168,7 +169,7 @@ const def: PassageDef = {
     const cm = cloudMat(sp, { lit: '#ffb48e', shade: '#54487e', glow: 0.7 });
     for (let k = 0; k < 2; k++) { const list: Pose[] = []; for (let i = 0; i < (low ? 26 : 44); i++) { const s = r.range(3100, L), a = r() * 6.28, d = 90 + 1300 * r(), z = r.range(40, 110), p = tr.at(s).p.clone().add(new Vector3(Math.cos(a) * d, 0, Math.sin(a) * d)); p.y = tr.end.y - r.range(20, 130) - d * 0.02; if (tr.dist(p) < z * 1.7 + 12) continue; list.push({ p, s: [z * 1.5, z * 0.85, z * 1.2], r: [0, r() * 6, 0] }); }
       for (const m of sp.scatter(cloudGeo(ctx.seed + k, low ? 5 : 8), cm, list)) sp.onTick((_, t) => { const u = smooth(0.6, 0.82, t.u); m.visible = u > 0.01; m.position.y = -(1 - u) * (1 - u) * 1400; m.updateMatrixWorld(); }); await ctx.breathe(); }
-    const veil: Puff[] = []; for (let s = L * 0.82; s < L; s += 18) for (let j = 0; j < 2; j++) veil.push({ p: tr.off(s, r.sign() * r.range(18, 46), r.range(-20, 14)), size: r.range(16, 32), a: 0.2 + 0.4 * smooth(L * 0.82, L * 0.94, s) }); puffs(sp, veil, { s: L, reach: 1000, color: '#ffe6dc', shade: '#9a94c0' });
+    const veil: Puff[] = []; for (let s = L * 0.82; s < L * 0.95; s += 18) for (let j = 0; j < 2; j++) veil.push({ p: tr.off(s, r.sign() * r.range(18, 46), r.range(-20, 14)), size: r.range(16, 32), a: 0.2 + 0.4 * bump(L * 0.82, L * 0.9, L * 0.92, L * 0.955, s) }); puffs(sp, veil, { s: L, reach: 1000, color: '#ffe6dc', shade: '#9a94c0' });
     motes(sp, { count: low ? 260 : 520, size: 0.07, color: '#ffb45a', color2: '#fff2d8', box: 50, add: true, opacity: (u) => bump(0.14, 0.3, 0.45, 0.52, u), drift: [0, 1, 0] });
 
     Score.for(sp, { root: 49, scale: [0, 2, 4, 5, 7, 9, 11], chords: [5, 3, 0, 4, 5, 1], tempo: 76, tune: [[4, 4], [7, 2], [6, 2], [4, 3], [2, 1], [3, 4], [1, 2], [0, 6], [null, 4]], echo: 0.6,
