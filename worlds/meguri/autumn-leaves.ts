@@ -34,10 +34,10 @@ export function makeSong(s: Stage, gate: Vector3, dir: Vector3, open: (on: boole
       float glow = .0;
       if (uStair >= 0.) { float k = (uStair - 1.2 - aSeed.x*${FORM.toFixed(1)} - r2*1.1)/1.5; float e = clamp(k,0.,1.); e = e*e*(3.-2.*e); float f = uStair - ${HOLD.toFixed(1)} - aSeed.x*${FALL.toFixed(1)} - r3*.8;
         vec3 fly = pos; float sw = (1.-e)*e*4.; fly.xz += vec2(sin(r1*30.+uStair*3.), cos(r2*30.+uStair*3.))*sw*5.; vec3 to = aGoal; to.y += .035*sin(uT*2.2+aSeed.x*90.) + uTire*.22*sin(uT*13.+r1*60.)*aSeed.z;
-        pos = mix(fly, to, e); vec3 lie = vec3(-1.5708+(r2-.5)*.34+(aSeed.z)*(.5+.35*sin(uT*1.6+r1*20.)), aSeed.w, r3*6.28); lie += uTire*.25*sin(uT*11.+vec3(r1,r2,r3)*50.); spin = mix(spin, lie, step(.98,e)+(1.-step(.98,e))*e*e); size = max(size, step(.0,k)*mix(.55,(aSeed.z>.5?.62:1.08)*uBig,e)); glow = e;
+        pos = mix(fly, to, e); vec3 lie = vec3(-1.5708+(r2-.5)*.34+(aSeed.z)*(.5+.35*sin(uT*1.6+r1*20.)), aSeed.w, r3*6.28); lie += uTire*.25*sin(uT*11.+vec3(r1,r2,r3)*50.); spin = mix(spin, lie, step(.98,e)+(1.-step(.98,e))*e*e); size = max(size, step(.0,k)*mix(.55,(aSeed.z>.5?.62:0.9)*uBig,e)); glow = e;
         if (f > 0.) { pos.y -= f*(1.4+r1) + f*f*.5; pos.xz += vec2(sin(f*2.+r1*20.),cos(f*1.7+r2*20.))*f*.9; spin += f*vec3(2.,1.4,1.7)*r2*2.; size *= 1.-smoothstep(5.,8.,f); glow *= 1.-smoothstep(0.,2.5,f); } }
       vec3 transformed = lr(spin)*(position*size) + pos;
-      vec3 cA = mix(vec3(.62,.05,.03), vec3(.95,.24,.04), r2), cB = mix(vec3(1.0,.36,.05), vec3(1.5,.86,.22), r3); float pulse = .5+.5*sin(uT*1.4 - aSeed.x*70.);
+      vec3 cA = mix(vec3(.62,.05,.03), vec3(.95,.24,.04), r2), cB = mix(vec3(.72,.12,.03), vec3(1.05,.50,.10), r3); float pulse = .5+.5*sin(uT*1.4 - aSeed.x*70.);
       vLeaf = mix(cA, cB*(.72+.5*pulse), glow) + glow*aSeed.z*vec3(.75,.36,.06)*(.6+.8*pulse); vLeaf *= .82+.3*color.r + position.z*2.;`);
     h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\n#ifndef USE_COLOR\nattribute vec3 color;\n#endif'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <color_fragment>', 'diffuseColor.rgb = vLeaf;'); }; m.customProgramCacheKey = () => 'meg-song';
   im.material = m; im.frustumCulled = false; im.visible = false; im.name = 'bell leaves'; s.add(im);
