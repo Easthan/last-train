@@ -61,7 +61,7 @@ void main(){ vP=position.xy; vec4 mvPosition=modelViewMatrix*vec4(position,1.); 
 /** One shader for every veil and halo, switched by `kind`, so there is one program to warm. */
 const FRAG = /* glsl */ `
 #define TRAIN_MID 0.
-uniform float time, veil, near, kind, sweep, radius; uniform vec3 tint;
+uniform float time, veil, near, kind, sweep, radius, sill; uniform vec3 tint;
 varying vec2 vP; varying vec3 vV; varying vec3 vN;
 #include <common>
 #include <fog_pars_fragment>
@@ -86,7 +86,7 @@ void main(){
     c=mix(tint*.5,vec3(.85,1.,1.),clamp(w*.7+ca*.8,0.,1.));
   }else if(kind<3.5){     // cloud: a soft collar that hides the edge of the opening from any distance
     float w=fbm(vP*2.6+vec2(time*.05,-time*.03)), q=r+(w-.45)*.75;
-    float inner=smoothstep(mix(.55,.8,near),1.,max(q,r*r)), outer=1.-smoothstep(1.02,1.75,q+max(0.,r-1.25)*1.3);
+    float inner=smoothstep(mix(.55,.8,near),1.,max(q,r*r)), outer=1.-smoothstep(1.12,1.88,r+(w-.45)*.9*smoothstep(1.,1.25,r));
     al=max(r<1.?veil:0.,inner*outer); c=tint*mix(.8,1.04,smoothstep(.25,.65,w+vP.y*.12));
   }else if(kind<4.5){     // mirror: silver shards that turn clear one by one
     vec2 g=vP*4.; vec2 id=floor(g+vec2(n2(g*1.3),n2(g*1.3+9.))*1.2);
@@ -96,6 +96,7 @@ void main(){
   }else{                  // iris: blades
     float w=fbm(vec2(a*3.,time*.3)); al=veil; c=tint*(.1+.25*w);
   }
+  if(vP.y<sill) discard;
   if(r>1.&&(kind<2.5||kind>3.5)) discard;
   al=clamp(al,0.,1.);
   if(sweep>0.){          // light tracing the carriage walls where the doorway cuts through them
@@ -283,6 +284,12 @@ export class Gate {
   readonly kind: GateKind;
   /** 0 shut, 1 fully open. */
   open = 0;
+  /**
+   * Where the opening stops at the bottom, in metres above the rail (negative is
+   * below). Used where there is ground under the line, so nobody sees beneath it.
+   */
+  private sillY = -Infinity;
+  private bars: Mesh[] = [];
   /** 1 hides the other side, 0 is clear. */
   veil = 1;
   private uniforms = {
@@ -293,6 +300,7 @@ export class Gate {
     kind: { value: 0 },
     sweep: { value: 0 },
     radius: { value: 1 },
+    sill: { value: -9 },
     tint: { value: new Color() },
     ...UniformsUtils.clone(UniformsLib.fog),
   };
@@ -343,6 +351,16 @@ export class Gate {
     veil.position.z = (side ? -1 : 1) * 0.004;
     veil.renderOrder = 5;
     hub.add(veil);
+
+    if (this.kind !== 'cloud' && this.kind !== 'tunnel') {
+      const bar = new Mesh(
+        new BoxGeometry(1, 0.03, 0.06),
+        new MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: 1.6 }),
+      );
+      bar.visible = false;
+      this.bars.push(bar);
+      hub.add(bar);
+    }
 
     if (this.kind === 'ring' || this.kind === 'mirror' || this.kind === 'water') {
       const halo = new Mesh(
@@ -444,6 +462,24 @@ export class Gate {
       }
       hub.add(drops);
       this.spin.push(drops);
+    }
+  }
+
+  get sill(): number {
+    return this.sillY;
+  }
+  setSill(y: number): void {
+    if (this.kind === 'cloud' || this.kind === 'tunnel') return;
+    const c = (y - TRAIN_CENTER_Y) / this.radius;
+    if (c < -0.97) return;
+    this.sillY = y;
+    this.uniforms.sill.value = c;
+    // A lit threshold across the ring.
+    const half = Math.sqrt(1 - c * c);
+    for (const b of this.bars) {
+      b.visible = true;
+      b.position.y = c;
+      b.scale.set(half * 2, 1, 1);
     }
   }
 

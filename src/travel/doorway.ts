@@ -38,6 +38,8 @@ export interface Doorway {
   centerY: number;
   /** Opening radius right now, in metres. 0 is shut. */
   radius: number;
+  /** Metres above the rail where the opening stops at the bottom; -Infinity for a full circle. */
+  sill: number;
   /** Scene seen through it. */
   scene: Scene;
   /** Active space -> that scene. */
@@ -46,6 +48,7 @@ export interface Doorway {
   draw: (camera: PerspectiveCamera) => void;
 }
 
+const CUT = 'varying float vS;void main(){if(vS<0.0)discard;gl_FragColor=vec4(0.0);}';
 const SIDES = 48;
 
 /** Unit disc at z=0 (index group 0) with a tube reaching to z=1, capped. */
@@ -97,7 +100,6 @@ export class DoorwayRenderer {
   private fill: Mesh;
   /** One per doorway: the opening's own depth, for the space we are in. */
   private plugs: Mesh[] = [];
-  private plugMat: ShaderMaterial;
   private fillColor = { value: new Color() };
   private cam = new PerspectiveCamera();
   private crop = { value: new Matrix4() };
@@ -129,10 +131,10 @@ export class DoorwayRenderer {
       new Mesh(
         openingGeometry(),
         new ShaderMaterial({
-          uniforms: { crop: this.crop },
+          uniforms: { crop: this.crop, sill: { value: -9 } },
           vertexShader:
-            'uniform mat4 crop;void main(){gl_Position=crop*modelMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}',
-          fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
+            'uniform mat4 crop;uniform float sill;varying float vS;void main(){vS=position.y-sill;gl_Position=crop*modelMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}',
+          fragmentShader: CUT,
           colorWrite: false,
           depthFunc: AlwaysDepth,
           side: DoubleSide,
@@ -152,13 +154,17 @@ export class DoorwayRenderer {
       ),
       -1e9,
     );
-    this.plugMat = new ShaderMaterial({
-      vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader: 'void main(){gl_FragColor=vec4(0.0);}',
-      colorWrite: false,
-      side: DoubleSide,
-    });
-    for (let i = 0; i < 2; i++) this.plugs.push(prep(new Mesh(this.punch.geometry, this.plugMat), -3e9));
+    for (let i = 0; i < 2; i++) {
+      const mat = new ShaderMaterial({
+        uniforms: { sill: { value: -9 } },
+        vertexShader:
+          'uniform float sill;varying float vS;void main(){vS=position.y-sill;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader: CUT,
+        colorWrite: false,
+        side: DoubleSide,
+      });
+      this.plugs.push(prep(new Mesh(this.punch.geometry, mat), -3e9));
+    }
     this.cam.matrixAutoUpdate = false;
     this.cam.matrixWorldAutoUpdate = false;
   }
@@ -271,6 +277,7 @@ export class DoorwayRenderer {
     _c.set(0, d.centerY, 0).applyMatrix4(d.frame);
     const side = _v.subVectors(_eye, _c).dot(_n);
     const deep = Math.abs(side) < 2 ? 1.5 : 0.001;
+    (m.material as ShaderMaterial).uniforms.sill.value = (d.sill - d.centerY) / d.radius;
     m.matrix
       .makeScale(d.radius, d.radius, side > 0 ? -deep : deep)
       .premultiply(_m.makeTranslation(0, d.centerY, 0))

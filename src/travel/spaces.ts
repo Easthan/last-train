@@ -81,6 +81,19 @@ export function worldSpace(game: Game, w: WorldSpace): GameSpace {
     tick: (dt, focus) => w.update(dt, focus),
     draw: (cam, shadows) => game.renderSpace(w, cam, { shadows }),
     settle: (at) => w.stream.settle(at),
+    floorAt(s) {
+      // Lowest ground a few metres either side, just past the doorway.
+      const f = this.path.pose(s + 1);
+      const down = new Vector3(0, -1, 0).transformDirection(f);
+      let low: number | undefined;
+      for (const x of [-11, -6, 6, 11]) {
+        const hit = w.physics.raycast(new Vector3(x, 12, 0).applyMatrix4(f), down, 40);
+        if (!hit) return undefined;
+        const y = 12 - hit.distance;
+        low = low === undefined ? y : Math.min(low, y);
+      }
+      return low;
+    },
     free: () => game.unloadWorld(w),
   };
 }

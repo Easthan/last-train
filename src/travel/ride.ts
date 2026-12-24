@@ -38,6 +38,8 @@ export interface RideSpace {
   update?(dt: number, nose: number, speed: number, camera: PerspectiveCamera, seconds: number): void;
   /** Draw into the bound target without clearing. */
   draw(camera: PerspectiveCamera, shadows: boolean): void;
+  /** Ground beside the line there, in metres above the rail (so negative), if there is any. */
+  floorAt?(s: number): number | undefined;
   /** Make ready whatever streams in around a point on the line, before it is seen. */
   settle?(at: Vector3): Promise<void>;
   free(): Promise<void> | void;
@@ -322,6 +324,8 @@ export class Ride {
       leg.path.pose(leg.from, gate.sides[1].matrix);
       prev.leg.scene.add(gate.sides[0]);
       leg.scene.add(gate.sides[1]);
+      const floor = space.floorAt?.(leg.from);
+      if (floor !== undefined) gate.setSill(floor);
       gate.update(this.time, 0);
       for (const s of gate.sides) s.updateMatrixWorld(true);
     }
@@ -549,6 +553,7 @@ export class Ride {
         frame: fr,
         centerY: TRAIN_CENTER_Y,
         radius: ap * 0.995,
+        sill: Math.max(-1e4, gate.sill),
         scene: other.space.scene,
         toOther: new Matrix4().multiplyMatrices(other.leg.fromRoute, here.leg.toRoute),
         draw: (cam) => {
