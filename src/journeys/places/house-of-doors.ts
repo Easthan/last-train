@@ -217,12 +217,13 @@ const def: PassageDef = {
       const uO = { value: 0 }, uN = { value: 0 }, lm = sky.matte({ color: '#d8432c' }, { rim: 0.2, grain: 0.35, grainSize: 5, grainY: 4, uniforms: { uO }, head: 'uniform float uO;', vertex: leafVertex });
       const lf = new Mesh(leafG, lm); lf.scale.set(Z, Z, Z); lf.frustumCulled = false; g.add(lf);
       const kind = { land: 8, sky: 8, sea: 1, deep: 6, space: 5, under: 7, void: 4 }[ends.exit];
+      const AIR = ends.exit === 'space' ? `vec3 e = normalize(vKRay); col.rgb = uFlat; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 90.0 : 210.0; vec3 g = e * sc, id = floor(g); float r = kh(id + float(i) * 31.0); float m = smoothstep(0.42, 0.0, length(fract(g) - 0.5)) * step(0.955, r); float tw = 0.7 + 0.3 * sin(kTime * (1.0 + r * 3.0) + r * 400.0); col.rgb += mix(vec3(1.0, 0.85, 0.7), vec3(0.7, 0.85, 1.0), fract(r * 77.0)) * m * tw * (i == 0 ? 1.5 : 0.7); }` : 'col.rgb = uFlat;';
       const vm = sky.shader({ side: DoubleSide, fog: 'none', uniforms: { uN, uFlat: { value: new Color(flat) } }, head: 'varying vec3 vL, vE; uniform float uN; uniform vec3 uFlat;', vertex: 'vL = position; vE = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;',
-        fragment: `vec3 d = vL - vE; vec2 a = d.xy / max(0.05, -d.z); col.rgb = mix(glimpse(${kind}.0, 0.31, vL.xy, a, kTime), uFlat, uN);` });
+        fragment: `vec3 d = vL - vE; vec2 a = d.xy / max(0.05, -d.z); { ${AIR} } col.rgb = mix(glimpse(${kind}.0, 0.31, vL.xy, a, kTime), col.rgb, uN);` });
       vm.fragmentShader = vm.fragmentShader.replace('void main()', GLIMPSE + '\nvoid main()');
       const view = new Mesh(holeG, vm); view.scale.set(Z, Z, Z); g.add(view); ctx.nextWorldView?.(view);
       // Past the door there is only the next world's own air.
-      const airM = sky.shader({ side: BackSide, fog: 'none', uniforms: { uFlat: { value: new Color(flat) } }, head: 'uniform vec3 uFlat;', vertex: '', fragment: ends.exit === 'space' ? `vec3 d = normalize(vKRay); col.rgb = uFlat; for (int i = 0; i < 2; i++) { float sc = i == 0 ? 90.0 : 210.0; vec3 g = d * sc, id = floor(g); float r = kh(id + float(i) * 31.0); float m = smoothstep(0.42, 0.0, length(fract(g) - 0.5)) * step(0.955, r); float tw = 0.7 + 0.3 * sin(kTime * (1.0 + r * 3.0) + r * 400.0); col.rgb += mix(vec3(1.0, 0.85, 0.7), vec3(0.7, 0.85, 1.0), fract(r * 77.0)) * m * tw * (i == 0 ? 1.5 : 0.7); }` : 'col.rgb = uFlat;' });
+      const airM = sky.shader({ side: BackSide, fog: 'none', uniforms: { uFlat: { value: new Color(flat) } }, head: 'uniform vec3 uFlat;', vertex: '', fragment: AIR });
       const air = new Mesh(new CylinderGeometry(Z * 0.49, Z * 0.49, 700, 20, 1, true).rotateX(Math.PI / 2), airM), cap = new Mesh(new PlaneGeometry(Z, Z), airM); air.position.set(0, Z * 0.2, -350.4); cap.position.set(0, Z * 0.2, -700); cap.rotation.y = Math.PI; air.renderOrder = -5; g.add(air, cap);
       sp.onTick((_, t) => { uO.value = smooth(DOOR - 430, DOOR - 170, t.s); uN.value = smooth(DOOR - 75, DOOR - 4, t.s); });
     }
@@ -232,7 +233,7 @@ const def: PassageDef = {
       const GLOW = ['#ffb070', '#5aa0e0', '#c9f0a8', '#ff5a9c', '#c4ecff', '#a070d8', '#40d0c8', '#ff7a30', '#bfe8ff'], a = K.doors.filter((d) => d.m.elements[1] ** 2 + d.m.elements[5] ** 2 > 900), D4 = new Float32Array(a.length * 4 + 4), C3 = new Float32Array(a.length * 3 + 3), ig = new InstancedBufferGeometry(), c = new Color();
       ig.index = g.index; ig.setAttribute('position', g.getAttribute('position')); const im = new InstancedMesh(ig, m, a.length + 1);
       a.forEach((d, i) => { D4[i * 4] = d.at; c.set(GLOW[d.kind]).toArray(C3, i * 3); im.setMatrixAt(i, mul(d.m, T(0, 0.03, 0.1), S(1, 1, 1.9))); });
-      D4[a.length * 4] = DOOR - 190; c.set(ends.exit === 'land' || ends.exit === 'sky' || ends.exit === 'sea' ? '#fff0d0' : GLOW[{ deep: 6, space: 5, under: 7, void: 4 }[ends.exit]]).toArray(C3, a.length * 3); im.setMatrixAt(a.length, mul(endM, T(0, 0.8, 0), S(Z, 1, 230)));
+      D4[a.length * 4] = DOOR - 190; c.set(ends.exit === 'land' || ends.exit === 'sky' || ends.exit === 'sea' ? '#fff0d0' : GLOW[{ deep: 6, space: 5, under: 7, void: 4 }[ends.exit]]).toArray(C3, a.length * 3); im.setMatrixAt(a.length, mul(endM, T(0, -13.5, 0), S(Z, 1, 230)));
       ig.setAttribute('aD', new InstancedBufferAttribute(D4, 4)); ig.setAttribute('aC', new InstancedBufferAttribute(C3, 3)); im.frustumCulled = false; sp.add(im, [N0, DOOR], 700);
     }
     // The keepers. Each opens a door, and bows as the train goes by.
