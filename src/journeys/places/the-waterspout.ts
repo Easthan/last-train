@@ -1,7 +1,7 @@
 // The Waterspout: a storm has stolen a lighthouse. The train rides down the inside of the storm while the pieces come home.
 import { BufferGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { bump, clamp, col, fbm, lerp, motes, noise2, noise3, PassageDef, Pose, Puff, puffs, rng, Score, sea, seam, Shape, sheet, smooth, Space, Track, tube, warp } from '../kit';
-import { water } from './parts/deepwater';
+import { shafts, shoals, Water, water } from './parts/deepwater';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 
@@ -46,7 +46,7 @@ const def: PassageDef = {
       weather: [{ u: 0 }, { u: u(200), rain: 0.7 }, { u: u(sIn - 60), rain: 1, spray: 0.4 }, { u: u(sIn), rain: 1, spray: 1 }, { u: u(sIn + 120), spray: 0.15 }, { u: u(sOut - 60), spray: 0.3 }, { u: u(sOut), spray: 1, rain: 0.6 }, { u: u(sOut + 130), spray: 0.1 }, ...(out === 'deep' ? [{ u: u(dive - 40), spray: 0.4 }, { u: u(dive + 30), bubbles: 1 }, { u: 1, bubbles: 0.2 }] : [{ u: 1 }])],
     });
     const sky = sp.sky, along = (s: number) => V(-Math.sin(s), 0, Math.cos(s));
-    if (out === 'deep') water(sp, { y: Y, a: dive - 130, b: dive + 160, cross: dive + 6, foam: 0.6, amp: 1.6, deep: '#0a2238', shallow: '#2f7f8a', bubbles: 1,
+    let surf: Water | null = null; if (out === 'deep') surf = water(sp, { y: Y, a: dive - 130, b: dive + 160, cross: dive + 6, foam: 0.6, amp: 1.6, deep: '#0a2238', shallow: '#2f7f8a', bubbles: 1,
       below: [{ u: 0, top: '#1f7f92', horizon: '#0a4258', bottom: '#03141f', glow: '#7fe8e0', glowSize: 4, glowAmount: 0.3, sun: [0.2, 1, 0.1], sunColor: '#a8f0e8', sunLight: 1.1, disc: 0, hemi: 0.8, hemiSky: '#4fc0c8', hemiGround: '#0a2c3a', fog: 0.007, stars: 0, clouds: 0, mist: 0, aurora: 0 }, { u: u(dive + 260) }, seam('deep', 0.975), seam('deep', 1)] });
     else sea(sp, { y: Y, deep: '#0a1a34', shallow: '#2a6076', rough: 1.1, scale: 0.5, foam: 0 });
     await ctx.breathe();
@@ -108,7 +108,7 @@ const def: PassageDef = {
         vertex: `{ float a = atan(position.z, position.x); float n = sin(a * 3.0 + position.y * 0.05 + kTime * ${(3 * -OM).toFixed(2)}) * 2.5; wp.xz += normalize(position.xz) * n; }`,
         fragment: `
           vec3 Q = normalize(vKRay); float dist = length(vKRay); vec3 d = vW - uC; float a = atan(d.z, d.x), y = vW.y - ${Y.toFixed(1)}, rr = length(d.xz);
-          if (dist < 26.0 && dist < 10.0 + 18.0 * kn(vW * 0.35 + vec3(0.0, kTime * 3.0, 0.0))) discard;
+          float hole = smoothstep(9.0, 34.0, dist + 14.0 * (kn(vW * 0.3 + vec3(0.0, kTime * 3.0, 0.0)) - 0.5)); if (hole < 0.01) discard;
           vec3 o = vec3(d.xz / rr, 0.0); vec3 inN = -o.xzy * vec3(1.0, 0.0, 1.0); inN = vec3(-o.x, 0.0, -o.y); bool inside = dot(inN, -Q) > 0.0; vec3 N = inside ? inN : -inN;
           float w = kTime * ${OM.toFixed(3)}; float ca = cos(a - w), sa = sin(a - w), cb = cos(a - w * 1.5), sb = sin(a - w * 1.5);
           float hel = y - ${(hand * 1).toFixed(1)} * 9.0 * sin(a * 2.0 - w * 2.0);
@@ -127,7 +127,7 @@ const def: PassageDef = {
           c += vec3(0.65, 0.42, 0.18) * uLamp * 0.10 * (0.4 + thin) * exp(-pow((vW.y - ${(IY + 40).toFixed(1)}) / 90.0, 2.0));
           c *= mix(0.55, 1.0, smoothstep(0.0, 140.0, y)); c = mix(c, vec3(0.30, 0.46, 0.52), 0.5 * exp(-y / 9.0)); if (!inside) c += vec3(1.0, 0.66, 0.28) * uLamp * (0.35 + 0.9 * thin) * exp(-pow((vW.y - ${(IY + 80).toFixed(1)}) / 60.0, 2.0)) * (0.35 + 0.9 * pow(bm, 6.0)) * pow(max(dot(N, -Q), 0.0), 1.5);
           if (inside) c *= 0.72; float al = 1.0 - smoothstep(0.95, 1.2, uCalm * 1.12 + y / ${H.toFixed(1)} + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.4); if (al < 0.01) discard;
-          col = vec4(c, al);` });
+          col = vec4(c, al * hole);` });
       const w = sp.mesh(g, m, { p: [C.x, 0, C.z] }); w.frustumCulled = false;
     }
     await ctx.breathe();
@@ -175,11 +175,11 @@ const def: PassageDef = {
     }
     await ctx.breathe();
 
-    let galleon!: BufferGeometry, trawler!: BufferGeometry;
+    const things: BufferGeometry[] = []; let galleon!: BufferGeometry, trawler!: BufferGeometry;
     // Everything the storm took, sailing round and round on the wall as if the wall were the sea.
     const swirl = (g: ReturnType<Shape['build']>, list: { a: number; y: number; w?: number; s: number; k?: number; tilt?: number; bob?: number }[]) => {
       const m = new InstancedMesh(g, paintM, list.length), q = new Quaternion(), M4 = new Matrix4(), p = V(), up = V(), f = V(), rt = V(); m.frustumCulled = false; sp.add(m, [sIn, sOut], 30);
-      sp.onTick((_, t) => { if (!m.visible) return; list.forEach((o, i) => { const a = o.a + (t.s / 46) * (o.w ?? 0.3) * -hand, c = Math.cos(a), s = Math.sin(a), y = o.y + 2.5 * Math.sin(t.time * 0.6 + i * 2), k = (o.k ?? wallR(y) - 5) + Math.sin(t.time * 0.9 + i) * 1.2; p.set(C.x + c * k, y, C.z + s * k); up.set(-c, o.tilt ?? 0.45, -s).normalize(); f.set(-s, 0, c).multiplyScalar(-hand); f.y = 0.16 * Math.sin(t.time * 0.8 + i * 1.7) * (o.bob ?? 1); rt.crossVectors(f, up).normalize(); f.crossVectors(up, rt); M4.makeBasis(rt, up, f.clone().negate()); q.setFromRotationMatrix(M4); m.setMatrixAt(i, M4.compose(p, q, rt.setScalar(o.s))); }); m.instanceMatrix.needsUpdate = true; });
+      sp.onTick((_, t) => { if (!m.visible) return; list.forEach((o, i) => { const a = o.a + (t.s / 46) * (o.w ?? 0.3) * -hand, c = Math.cos(a), s = Math.sin(a), y = o.y + 2.5 * Math.sin(t.time * 0.6 + i * 2), k = (o.k ?? wallR(y) - 5) + Math.sin(t.time * 0.9 + i) * 1.2; p.set(C.x + c * k, y, C.z + s * k); up.set(-c, o.tilt ?? 0.45, -s).normalize(); f.set(-s, 0, c).multiplyScalar(-hand); f.y = 0.16 * Math.sin(t.time * 0.8 + i * 1.7) * (o.bob ?? 1); rt.crossVectors(f, up).normalize(); f.crossVectors(up, rt); M4.makeBasis(rt, up, f.clone().negate()); q.setFromRotationMatrix(M4); m.setMatrixAt(i, M4.compose(p, q, rt.setScalar(o.s * smooth(11, 24, tr.dist(p))))); }); m.instanceMatrix.needsUpdate = true; });
       return m;
     };
     // angle and height of the train in the wall's frame, so that company is always at the window
@@ -194,7 +194,7 @@ const def: PassageDef = {
       trawler = s.build(); swirl(trawler, [{ ...byWin(sIn + span * 0.33, 0.18, 3), s: 0.95 }, { ...byWin(sIn + span * 0.62, 0.2, 4), s: 0.95 }, { ...byWin(sIn + span * 0.1, 0.3, 5), s: 1 }, { ...byWin(sIn + span * 0.6, 2.6, 40), s: 1.1 }]); }
     { // small thefts: buoys, barrels, a wardrobe, bathtubs, a street lamp still lit, a piano
       const kit: Shape[] = [new Shape().cone(1.6, 3.6, { p: [0, 1.8, 0] }, '#e0503a', 10).cyl(1.7, 1.2, 1.2, {}, '#f3e6cc', 10).ball(0.5, { p: [0, 4, 0] }, () => new Color(3, 1.2, 0.5), 1), new Shape().box(2.6, 5, 1.6, {}, '#8a5638').box(1.1, 4.2, 0.1, { p: [-0.6, 0, 0.82] }, '#b87a4c').box(1.1, 4.2, 0.1, { p: [0.9, 0, 1.2], r: [0, 0.7, 0] }, '#b87a4c').box(0.6, 2.4, 0.4, { p: [0.4, 0, 1.6] }, '#5fa3b8'), new Shape().box(4.6, 1, 3.2, { p: [0, 0.4, 0] }, '#1c1c28').box(4.4, 0.2, 0.9, { p: [0, 0.6, 1.9] }, '#fbf6ea').box(4.6, 0.14, 3.2, { p: [-0.6, 2, -0.6], r: [0.7, 0, 0] }, '#2a2a3a').cyl(0.2, 0.2, 2, { p: [-1.8, -1, 1] }, '#1c1c28', 5).cyl(0.2, 0.2, 2, { p: [1.8, -1, 1] }, '#1c1c28', 5).cyl(0.2, 0.2, 2, { p: [0, -1, -1.2] }, '#1c1c28', 5)];
-      kit.forEach((k, j) => swirl(k.build(), Array.from({ length: j === 2 ? 1 : low ? 4 : 7 }, (_, i) => ({ ...byWin(sIn + span * (j === 2 ? 0.5 : 0.1 + ((i * 0.37 + j * 0.2) % 0.8)), r.range(0, 0.6), r.range(-14, 14), r.range(0.26, 0.36)), k: r.range(136, 146), s: r.range(0.9, 1.5), tilt: r.range(-0.5, 1.4), bob: 3 })))); }
+      kit.forEach((k, j) => swirl((things[j] = k.build()), Array.from({ length: j === 2 ? 1 : low ? 4 : 7 }, (_, i) => ({ ...byWin(sIn + span * (j === 2 ? 0.5 : 0.1 + ((i * 0.37 + j * 0.2) % 0.8)), r.range(0, 0.6), r.range(-14, 14), r.range(0.26, 0.36)), k: r.range(136, 146), s: r.range(0.9, 1.5), tilt: r.range(-0.5, 1.4), bob: 3 })))); }
     // Set down again: the ships sail home over a quiet sea with their lamps lit.
     if (out !== 'deep') { const from = sOut + 110, to = out === 'under' ? L - 420 : L - 120, g: Puff[] = [], bob: { m: Mesh; p: Vector3; q: number; s0: number; f: Vector3 }[] = [];
       for (let s = from, i = 0; s < to; s += 105, i++) { const k = i % 4 === 3 ? -hand : hand, d = r.range(48, 95) + tr.at(s).p.y * 0 + Math.max(0, tr.at(s).p.y - Y - 20) * 0.35, f = tr.at(s), p = tr.offFlat(s, k * d, 0); if (Math.hypot(p.x - C.x, p.z - C.z) < R0 + 40 || tr.dist(p.setY(Y + 6)) < 34) continue; p.y = Y + 1.2; const m = sp.mesh(i % 2 ? trawler : galleon, paintM, { s: 1.15 }, s, 420); bob.push({ m, p, q: Math.atan2(-f.fwd.x, -f.fwd.z) + r.range(-0.4, 0.4), s0: s, f: V(f.fwd.x, 0, f.fwd.z) }); g.push({ p: p.clone().add(V(0, 7, 0)), size: 13, a: 0.9, color: '#ffb35c' }, { p: p.clone().add(V(0, -2, 0)), size: 9, a: 0.5, color: '#ff9a4a', stretch: 1.6 }); }
@@ -202,9 +202,9 @@ const def: PassageDef = {
       sp.onTick((_, t) => bob.forEach((b, i) => { if (!b.m.visible) return; b.m.position.copy(b.p).addScaledVector(b.f, (t.s - b.s0) * 0.03); b.m.position.y += 0.5 * Math.sin(t.time * 0.8 + i); b.m.rotation.set(0.05 * Math.sin(t.time * 0.7 + i), b.q, 0.07 * Math.sin(t.time * 0.9 + i * 2)); })); }
     // Rivers of fish in the wall.
     { const s = new Shape(); s.add(sheet(6, 6, (a, v, o) => { const t = a * 6.2832, w = Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.05)) ** 0.8; o.set(Math.cos(t) * 0.45 * w, Math.sin(t) * 0.95 * w, (v - 0.5) * 4.6); }), {}, (p) => col('#f6fbf4', '#3f8f9a', smooth(-0.5, 0.6, p.y))).add(sheet(1, 1, (a, v, o) => o.set(0, (a - 0.5) * (0.4 + v * 2.2), 1.9 + v * 1.3 + Math.abs(a - 0.5) * 0.6)), {}, '#ff9a5a').add(sheet(1, 1, (a, v, o) => o.set(0, 0.8 + v * 0.8 * (1 - a), -0.8 + a * 1.8)), {}, '#ff9a5a');
-      const N = low ? 220 : 480, shoalS = { value: 0 }, g = s.build(), A = new Float32Array(N * 4), im = new InstancedMesh(g, sky.matte({ side: 2 }, { rim: 0.5, glowVertex: 0.1, uniforms: { uS: shoalS }, head: 'attribute vec4 aO; uniform float uS;', vertex: `{ float t = kTime * 5.0 * aO.w + aO.x * 40.0; vec3 q = transformed * (0.6 + 0.7 * fract(aO.x * 7.7)); q.x += sin(t + q.z * 0.9) * 0.28 * (q.z + 2.4) * 0.5; float a = aO.x + uS * ${(0.32 * -hand).toFixed(3)}; float y = aO.y + 5.0 * sin(a * 3.0 + aO.w * 9.0) + sin(t * 0.2) * 1.5; float k = aO.z; vec3 c = vec3(cos(a), 0.0, sin(a)); vec3 f = vec3(-c.z, 0.0, c.x) * ${(-hand).toFixed(1)}; transformed = c * (k + q.x) + f * -q.z + vec3(0.0, y + q.y, 0.0); }` }), N), I4 = new Matrix4();
+      const N = low ? 220 : 480, shoalS = { value: 0 }, near0 = V(), g = s.build(), A = new Float32Array(N * 4), im = new InstancedMesh(g, sky.matte({ side: 2 }, { rim: 0.5, glowVertex: 0.1, uniforms: { uS: shoalS, uT: { value: near0 } }, head: 'attribute vec4 aO; uniform float uS; uniform vec3 uT;', vertex: `{ float t = kTime * 5.0 * aO.w + aO.x * 40.0; vec3 q = transformed * (0.6 + 0.7 * fract(aO.x * 7.7)); q.x += sin(t + q.z * 0.9) * 0.28 * (q.z + 2.4) * 0.5; float a = aO.x + uS * ${(0.32 * -hand).toFixed(3)}; float y = aO.y + 5.0 * sin(a * 3.0 + aO.w * 9.0) + sin(t * 0.2) * 1.5; float k = aO.z; vec3 c = vec3(cos(a), 0.0, sin(a)); vec3 f = vec3(-c.z, 0.0, c.x) * ${(-hand).toFixed(1)}; transformed = c * k + vec3(0.0, y, 0.0); float ds = distance((modelMatrix * vec4(transformed, 1.0)).xz, uT.xz); q *= smoothstep(9.0, 20.0, ds); transformed += c * q.x + f * -q.z + vec3(0.0, q.y, 0.0); }` }), N), I4 = new Matrix4();
       for (let i = 0; i < N; i++) { const b = byWin(sIn + span * (0.12 + 0.76 * ((i % 7) / 6)), r.range(-0.1, 0.45), 0, 0.32); A.set([b.a + r.range(-0.05, 0.05), b.y + r.range(-9, 11) + (i % 3) * 3, r.range(132, 150), r.range(0.95, 1.05)], i * 4); im.setMatrixAt(i, I4); }
-      g.setAttribute('aO', new InstancedBufferAttribute(A, 4)); im.position.set(C.x, 0, C.z); im.frustumCulled = false; sp.add(im, [sIn, sOut], 20); sp.onTick((_, t) => { shoalS.value = t.s / 46; }); }
+      g.setAttribute('aO', new InstancedBufferAttribute(A, 4)); im.position.set(C.x, 0, C.z); im.frustumCulled = false; sp.add(im, [sIn, sOut], 20); sp.onTick((_, t) => { shoalS.value = t.s / 46; near0.copy(tr.at(t.s - 35).p); }); }
     await ctx.breathe();
     // The keeper rows home. Look for the lantern in the bow.
     { const s = new Shape(); hull(s, 3.6, 1.3, 1.3, '#3f7f86', '#f3e6cc'); s.cyl(0.35, 0.6, 1.5, { p: [0, 0.9, 0.4] }, '#e8b83a', 8).ball(0.36, { p: [0, 1.95, 0.4] }, '#e8b894', 1).cone(0.62, 0.7, { p: [0, 2.35, 0.4] }, '#e8b83a', 10).beam(V(0.4, 1, 0.2), V(3.6, -0.3, -0.6), 0.12, '#b98a5a').beam(V(-0.4, 1, 0.2), V(-3.6, -0.3, -0.6), 0.12, '#b98a5a').cyl(0.05, 0.05, 2, { p: [0, 1, -3] }, '#5a3a2c', 4).ball(0.4, { p: [0, 2.1, -3] }, () => new Color(3.4, 1.9, 0.7), 1);
@@ -226,6 +226,14 @@ const def: PassageDef = {
       puffs(sp, list, { shade: '#4a6a80' }); 
       const scud: Puff[] = []; for (let s = 110; s < sIn; s += 34) scud.push({ p: tr.off(s, r.sign() * r.range(20, 42), r.range(-16, 14)), size: r.range(12, 24), a: 0.34, stretch: 1.7, color: '#8a84b0' }); puffs(sp, scud, { shade: '#2c2c50', s: [0, sIn], reach: 200 }); }
 
+    if (out === 'deep' && surf) { // what the storm dropped comes down quietly, lamps still burning
+      const g: Puff[] = [], fall = (geo: BufferGeometry, s0: number, x: number, y: number, z: number, big: boolean) => { const p = tr.offFlat(s0, x, y), m = sp.mesh(geo, paintM, { s: z }, [dive, L], 60), q = r.range(0, 6); p.y = Math.min(p.y, Y - 16); if (big) g.push({ p: p.clone().add(V(0, 5, 0)), size: 20, a: 0.9, color: '#ffb35c' }); sp.onTick((_, t) => { m.position.copy(p); m.position.y -= (t.s - s0) * 0.03; m.rotation.set(0.16 * Math.sin(t.time * 0.4 + q) - (big ? 0.12 : 0.5), q + t.time * (big ? 0.02 : 0.12), 0.2 * Math.sin(t.time * 0.3 + q * 2)); }); };
+      fall(galleon, dive + 250, hand * 48, 6, 1.5, true); fall(trawler, dive + 330, -hand * 44, 4, 1.5, true); fall(things[2], dive + 230, -hand * 17, 5, 1.6, false); fall(things[1], dive + 390, hand * 19, 6, 1.3, false); fall(things[0], dive + 440, -hand * 20, 3, 1.5, false); fall(galleon, dive + 520, -hand * 80, -6, 1.6, true);
+      puffs(sp, g, { add: true, halo: true, near: 0.05, drift: 0, s: [dive, L], reach: 60 });
+      const fish = new Shape().add(sheet(4, 3, (a, v, q) => { const t = a * 6.2832, w = Math.sin(Math.PI * Math.min(1, v * 0.93 + 0.03)) ** 0.8; q.set(Math.cos(t) * 0.14 * w, Math.sin(t) * 0.34 * w, v * 2 - 1); })).add(sheet(1, 1, (a, v, q) => q.set(0, (a - 0.5) * (0.2 + v * 0.95), 0.85 + v * 0.5 + Math.abs(a - 0.5) * 0.3))).build();
+      shoals(sp, { geo: fish, a: '#e8fbf4', b: '#2d8f98', s: [dive, L], speed: 10, glow: 0.12, schools: Array.from({ length: 6 }, (_, i) => ({ p: tr.offFlat(dive + 170 + i * 75, (i % 2 ? 1 : -1) * 34, i % 3 * 5), r: 15, h: 9, n: low ? 70 : 150, dir: i % 2 ? 1 : -1, size: 1.3 })) });
+      shafts(sp, surf, Array.from({ length: 16 }, (_, i) => ({ p: tr.offFlat(dive + 90 + i * 32, (i % 2 ? 1 : -1) * r.range(26, 70), 0).setY(Y - 1), len: r.range(60, 110), wide: r.range(3, 8), a: r.range(0.3, 0.7) })), { dir: [0.25, -1, 0.15], color: '#7fe8dc', s: [dive, L], opacity: (x) => 0.5 * bump(u(dive + 20), u(dive + 120), 0.93, 0.985, x) });
+    }
     if (out === 'under') { // a sea cave in a black headland
       const m0 = L - 300, f = tr.at(m0), rock = sky.matte({ side: 2 }, { rim: 0.2, grain: 0.7, grainSize: 6, grainY: 0.4 }), rc = (p: Vector3) => col('#3a3444', '#8a7080', noise3(p.x * 0.05, p.y * 0.12, p.z * 0.05)).multiplyScalar(0.8 + 0.3 * noise3(p.x * 0.3, p.y * 0.3, p.z * 0.3));
       sp.mesh(paintG(sheet(64, 30, (a, v, o) => { const t = a * 6.2832, k = 8.5 + v ** 1.7 * 330, x = Math.cos(t) * k, y = 3 + Math.sin(t) * k * (0.72 - 0.25 * v), n = fbm(x * 0.02, y * 0.03, 3, 4); o.set(x, y, 14 - v * 150 * (0.4 + 0.6 * v) * 0.0 + n * 42 * smooth(0, 0.25, v) - 12 * v + 95 * smooth(0.45, 1, v) * -1); }), rc), rock, { p: f.p, q: f.quat });
@@ -239,7 +247,7 @@ const def: PassageDef = {
     return sp;
   },
 };
-const DARK = { top: '#0c0a10', horizon: '#0f0c12', bottom: '#080709', glowAmount: 0, disc: 0, mist: 0, stars: 0, clouds: 0, fog: 0.012, hemi: 0.7, hemiSky: '#7fa8b0', hemiGround: '#3a3440', sunLight: 0.2 };
+const DARK = { top: '#0c0a10', horizon: '#0f0c12', bottom: '#080709', glowAmount: 0, disc: 0, mist: 0, stars: 0, clouds: 0, fog: 0.012, hemi: 1.7, hemiSky: '#6fb0b8', hemiGround: '#4a4060', sunLight: 0.2 };
 const paintG = (g: ReturnType<typeof sheet>, c: (p: Vector3, n: Vector3) => Color) => new Shape().add(g, {}, c).build();
 /** A thunderhead: lumps grown on lumps, so every edge is a round billow and every crease is dark. */
 function tower(seed: number, det: number) {
