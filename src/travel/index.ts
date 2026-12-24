@@ -1,25 +1,364 @@
-/** First working ride between two worlds. The travel team replaces this with the real journeys. */
-import { Matrix4, type PerspectiveCamera, type WebGLRenderer } from 'three';
-import type { Game, TravelSystem } from '../core/types';
+/**
+ * The travel system: createTravel(game) runs every ride. The parts:
+ *
+ *   path.ts     a rail in any direction, with a full frame at every metre
+ *   route.ts    spaces chained rigidly, gate to gate, into one line
+ *   ride.ts     building ahead, freeing behind, speed, gates, skipping
+ *   doorway.ts  drawing the next space live through a gate
+ *   gates.ts    what the gates look like;  sound.ts  what they sound like
+ *   track.ts    track for the places between worlds
+ *   spaces.ts   worlds and places, wrapped so the ride can run either
+ */
+import { Matrix4 } from 'three';
+import type { Light, Object3D, PerspectiveCamera, WebGLRenderer } from 'three';
+import { Space } from '../core/space';
+import type { AudioScope } from '../core/audio';
 import type { WorldSpace } from '../core/space';
-import { dockMatrix, placeTrain, worldLine } from '../core/trainspace';
-import { clamp } from '../core/rng';
-export function createTravel(game: Game): TravelSystem {
-  let state: TravelSystem['state'] = 'docked', here!: WorldSpace, line!: ReturnType<typeof worldLine>, s = 0, v = 0, dest: string | null = null, next: WorldSpace | null = null, door = 0, shut = 0;
-  const enter = (w: WorldSpace) => { here = w; line = worldLine(w.arrival, w.departure); w.scene.add(game.train.root); w.audio.level(1, 3); w.startMusic(); };
-  const dock = () => { state = 'docked'; v = 0; s = line.stop; placeTrain(game.train.cars, line, s); game.attachDock(here, dockMatrix(line, s, new Matrix4())); here.instance.onArrive?.(); game.save.data.world = here.id; game.save.data.visited[here.id] = (game.save.data.visited[here.id] ?? 0) + 1; game.save.touch(); game.hud.caption(here.meta.name, here.meta.tagline); };
-  return {
-    get state() { return state; }, get space() { return here; }, get destination() { return dest; },
-    dockAt(w) { enter(w); dock(); door = 1; game.train.setDoors(w.instance.track.platform, 1); }, arriveAt(w) { enter(w); state = 'arriving'; s = 0; v = line.speed(0); door = 0; },
-    depart(id) { if (state !== 'docked') return; state = 'departing'; dest = id; next = null; shut = 1; here.playDeparture(); game.loadWorld(id).then((w) => { next = w; }, (e) => { console.error(e); game.hud.note('The line ahead is closed. Turning back.'); void game.loadWorld(here.id).then((w) => { next = w; }); }); },
-    get canSkip() { return state !== 'docked' && shut <= 0 && !!(state === 'arriving' || next) && !!game.save.data.visited[dest ?? here.id]; },
-    skip() { if (state === 'arriving') s = Math.max(s, line.stop - 60); else if (next) s = line.length; },
-    update(dt) {
-      const side = here.instance.track.platform; if (state === 'docked') { door = Math.min(1, door + dt / 1.6); game.train.setDoors(side, door); }
-      else if (shut > 0) { shut -= dt / 1.8; door = Math.max(0, shut); game.train.setDoors(side, door); if (shut <= 0) { if (!game.insideDocked) { shut = 0; state = 'docked'; dest = null; } else { game.detachDock(here); here.instance.onDepart?.(); } } }
-      else { const left = line.stop - s, want = state === 'arriving' ? Math.min(line.speed(s), Math.sqrt(Math.max(0.02, 2 * 1.5 * left))) : line.speed(Math.min(s, line.length)); v += clamp(want - v, -4 * dt, 2.2 * dt); s += v * dt; game.save.data.km += (v * dt) / 1000; if (state === 'arriving' && left < 0.06) dock(); else if (state === 'departing' && s >= line.length && next) { const old = here; const n = next; enter(n); if (old !== n) game.unloadWorld(old); next = null; dest = null; state = 'arriving'; s = 0; } }
-      placeTrain(game.train.cars, line, s); game.train.update(dt, { speed: v, accel: 0, pitch: 0, roll: 0, medium: here.meta.arrivalMedium, env: here.env, docked: state === 'docked' }); for (const w of game.loaded.values()) if (w === here) w.update(dt, game.focus);
-    },
-    render(_r: WebGLRenderer, camera: PerspectiveCamera) { game.renderSpace(here, camera); },
-  };
+import { TRAIN_LENGTH, dockMatrix, placeTrain } from '../core/trainspace';
+import type { Game, TrainMotion, TravelSystem, WorldMeta } from '../core/types';
+import { Ride } from './ride';
+import type { SpaceSource } from './ride';
+import { placeSpace, worldSpace } from './spaces';
+import type { GameSpace, JourneyPlace } from './spaces';
+import { gateCrossing, gateOpening } from './sound';
+import { warm } from './stream';
+import type { Medium } from '../core/types';
+
+interface PlaceDef {
+  id: string;
+  title: string;
+  create(ctx: PlaceContext): Promise<JourneyPlace>;
+}
+interface PlaceContext {
+  seed: number;
+  quality: 'low' | 'high';
+  from: WorldMeta;
+  to: WorldMeta;
+  renderer: WebGLRenderer;
+  breathe(): Promise<void>;
+  audio: { ctx: AudioContext; out: AudioNode } | null;
+}
+type JourneyWorld = WorldMeta & { travel: { leaves: Medium; enters: Medium } };
+interface Journeys {
+  planJourney?(
+    from: JourneyWorld,
+    to: JourneyWorld,
+    seed: number,
+    seen: string[],
+  ): { id: string; title: string; spaces: PlaceDef[] };
+}
+const journeys = import.meta.glob<Journeys>('../journeys/index.ts');
+
+const forJourney = (m: WorldMeta): JourneyWorld => ({
+  ...m,
+  travel: { leaves: m.departureMedium, enters: m.arrivalMedium },
+});
+
+const DOOR_SECONDS = 1.8;
+
+export class Travel implements TravelSystem {
+  destination: string | null = null;
+  readonly ride: Ride;
+  private doors = 0;
+  /** The traveller has asked to leave and the doors are closing. */
+  private leaving = false;
+  private from: string | null = null;
+  private places: string[] = [];
+  private knownRide = false;
+  private planner: Journeys | null = null;
+  private motion: TrainMotion;
+  private sound: AudioScope | null = null;
+  private lastSpeed = 0;
+  private strikes = 0;
+
+  constructor(private game: Game) {
+    const { train } = game;
+    this.ride = new Ride(
+      game.renderer,
+      {
+        length: TRAIN_LENGTH,
+        eyeBack: () => (game.player.aboard ? game.player.position.z : TRAIN_LENGTH / 2),
+        place: (route, leg, nose) => {
+          if (train.root.parent !== leg.scene) leg.scene.add(train.root);
+          placeTrain(train.cars, route.sampler(leg), nose);
+          train.root.updateMatrixWorld(true);
+        },
+      },
+      () => game.breathe(),
+      {
+        cross: (a, b, kind) => this.crossed(a as GameSpace, b as GameSpace, kind),
+        gateOpens: (kind) => gateOpening(this.fx.ac, this.fx.sfx, kind),
+        dock: () => this.docked(),
+      },
+      () => game.post.target,
+    );
+    this.ride.withTrain = (space, run) => this.withTrain(space as GameSpace, run);
+    this.motion = {
+      speed: 0,
+      accel: 0,
+      pitch: 0,
+      roll: 0,
+      medium: 'land',
+      env: null as never,
+      docked: true,
+    };
+    void journeys['../journeys/index.ts']?.().then(
+      (m) => (this.planner = m),
+      (e) => console.error('[travel] journeys did not load', e),
+    );
+  }
+
+  private get fx(): AudioScope {
+    return (this.sound ??= this.game.audio.scope(0.1));
+  }
+  get state() {
+    return this.leaving ? ('departing' as const) : this.ride.phase;
+  }
+  private get here(): GameSpace {
+    return this.ride.space as GameSpace;
+  }
+  get space(): Space {
+    // Before the first world is in place there is nothing to be in.
+    return this.ride.stages.length ? this.here.core : (undefined as never);
+  }
+
+  // ---- worlds ------------------------------------------------------------
+
+  dockAt(w: WorldSpace): void {
+    this.enterWorld(w, false);
+    this.docked();
+    this.doors = 1;
+    this.setDoors(w);
+  }
+  arriveAt(w: WorldSpace): void {
+    this.enterWorld(w, true);
+    this.doors = 0;
+    this.setDoors(w);
+  }
+  private enterWorld(w: WorldSpace, rolling: boolean) {
+    this.leaving = false;
+    this.destination = null;
+    this.ride.begin(worldSpace(this.game, w), rolling);
+    const { stage } = this.ride;
+    this.game.train.root.removeFromParent();
+    w.scene.add(this.game.train.root);
+    placeTrain(this.game.train.cars, this.ride.route.sampler(stage.leg), this.ride.nose);
+    w.audio.level(1, 3);
+    w.startMusic();
+  }
+
+  private docked() {
+    const { game } = this;
+    const w = this.here.world!;
+    const { save } = game;
+    const { stage } = this.ride;
+    placeTrain(game.train.cars, this.ride.route.sampler(stage.leg), this.ride.nose);
+    game.attachDock(w, dockMatrix(stage.leg.path, stage.space.stop!, new Matrix4()));
+    w.instance.onArrive?.();
+    if (this.from && this.from !== w.id) {
+      const k = `${this.from}>${w.id}`;
+      save.data.journeys[k] = (save.data.journeys[k] ?? 0) + 1;
+    }
+    this.from = null;
+    this.destination = null;
+    save.data.world = w.id;
+    save.data.visited[w.id] = (save.data.visited[w.id] ?? 0) + 1;
+    save.touch();
+    game.hud.caption(w.meta.name, w.meta.tagline);
+  }
+
+  // ---- leaving -----------------------------------------------------------
+
+  depart(id: string): void {
+    const { game } = this;
+    const w = this.ride.docked && !this.leaving ? this.here.world : undefined;
+    const to = game.worlds.find((m) => m.id === id);
+    if (!w || !to || id === w.id) return;
+    this.leaving = true;
+    this.destination = id;
+    this.from = w.id;
+    this.strikes = 0;
+    const { save } = game;
+    const seen = save.get<string[]>('places', []);
+    const times = save.data.journeys[`${w.id}>${id}`] ?? 0;
+    let defs: PlaceDef[] = [];
+    try {
+      // A new seed each time, so the same pair of worlds is not the same ride twice.
+      const seed = Math.floor(Math.random() * 1e9);
+      const plan = this.planner?.planJourney?.(forJourney(w.meta), forJourney(to), seed, seen);
+      defs = plan?.spaces ?? [];
+      this.places = defs.map((d) => d.id);
+      const chain: SpaceSource[] = defs.map((d) => this.placeSource(d, w.meta, to, seed));
+      chain.push(this.worldSource(id));
+      this.ride.prepare(chain);
+    } catch (e) {
+      console.error('[travel] no plan for this journey', e);
+      this.places = [];
+      this.ride.prepare([this.worldSource(id)]);
+    }
+    this.knownRide = times > 0 || (defs.length > 0 && defs.every((d) => seen.includes(d.id)));
+    w.playDeparture();
+  }
+
+  private worldSource(id: string): SpaceSource {
+    const { game } = this;
+    return {
+      id,
+      isWorld: true,
+      create: async (breathe) => {
+        // Going back where we came from: let the old copy go first.
+        while (game.loaded.has(id)) {
+          await new Promise((r) => setTimeout(r, 50));
+          await breathe();
+        }
+        let w: WorldSpace;
+        try {
+          w = await game.loadWorld(id);
+        } catch (e) {
+          if (++this.strikes < 2 || !this.from) throw e;
+          console.error(`[travel] ${id} would not open`, e);
+          game.hud.note('The line ahead is closed. Turning back.');
+          this.destination = this.from;
+          return this.worldSource(this.from).create(breathe);
+        }
+        w.audio.level(0, 0.05);
+        return worldSpace(game, w);
+      },
+    };
+  }
+
+  private placeSource(d: PlaceDef, from: WorldMeta, to: WorldMeta, seed: number): SpaceSource {
+    const { game } = this;
+    return {
+      id: d.id,
+      isWorld: false,
+      create: async (breathe) => {
+        const core = new Space(game, d.id);
+        core.audio.level(0, 0.05);
+        try {
+          const place = await d.create({
+            seed,
+            quality: game.quality,
+            from,
+            to,
+            renderer: game.renderer,
+            breathe,
+            audio: { ctx: core.audio.ac, out: core.audio.music },
+          });
+          core.env.updateReflections(game.renderer, true);
+          return placeSpace(game, d.id, place, core);
+        } catch (e) {
+          core.dispose();
+          throw e;
+        }
+      },
+    };
+  }
+
+  /** While a space is readied, it holds copies of the train's lamps, so its shaders are the final ones. */
+  private async withTrain(space: GameSpace, run: () => Promise<void>): Promise<void> {
+    const { game } = this;
+    const { scene } = space;
+    const lamps: Object3D[] = [];
+    game.train.root.traverse((o) => {
+      if ((o as Light).isLight && o.visible) lamps.push(o.clone(false));
+    });
+    if (lamps.length) scene.add(...lamps);
+    try {
+      await run();
+      await warm(
+        game.renderer,
+        scene,
+        game.camera,
+        () => game.breathe(),
+        game.post.target,
+        () => space.core.disposed,
+        game.train.root,
+      );
+    } finally {
+      scene.remove(...lamps);
+    }
+  }
+
+  // ---- on the way --------------------------------------------------------
+
+  private crossed(a: GameSpace, b: GameSpace, kind: Parameters<typeof gateCrossing>[2]) {
+    const { save } = this.game;
+    a.core.audio.level(0, 1.6);
+    b.core.audio.level(1, 1.6);
+    b.world?.startMusic();
+    gateCrossing(this.fx.ac, this.fx.sfx, kind, this.ride.speed);
+    if (!a.isWorld) {
+      const seen = save.get<string[]>('places', []);
+      if (!seen.includes(a.id)) save.set('places', [...seen, a.id]);
+    }
+  }
+
+  get canSkip(): boolean {
+    if (this.leaving || !this.knownRide || !this.ride.canSkipNow) return false;
+    return !(this.destination === this.from);
+  }
+  skip(): void {
+    if (this.canSkip && this.ride.skip()) this.game.hud.note('A gate is opening on the line ahead.');
+  }
+
+  private setDoors(w: WorldSpace) {
+    this.game.train.setDoors(w.instance.track.platform, this.doors);
+  }
+
+  update(dt: number): void {
+    const { game, ride } = this;
+    if (!ride.stages.length) return;
+    const w = this.here.world;
+    if (w && ride.docked) {
+      if (!this.leaving) {
+        if (this.doors < 1) {
+          this.doors = Math.min(1, this.doors + dt / 1.6);
+          this.setDoors(w);
+        }
+      } else {
+        this.doors = Math.max(0, this.doors - dt / DOOR_SECONDS);
+        this.setDoors(w);
+        if (this.doors === 0) {
+          this.leaving = false;
+          if (game.insideDocked) {
+            game.detachDock(w);
+            w.instance.onDepart?.();
+            ride.depart();
+          } else {
+            // They stepped off at the last moment.
+            ride.abandon();
+            this.destination = this.from = null;
+          }
+        }
+      }
+    }
+    ride.update(dt, game.camera, game.focus);
+    game.save.data.km += (ride.speed * dt) / 1000;
+    this.moveTrain(dt);
+  }
+
+  private moveTrain(dt: number) {
+    const { ride, motion } = this;
+    const here = this.here;
+    const mid = this.game.train.cars[2] ?? this.game.train.cars[0];
+    const e = mid.matrix.elements;
+    motion.speed = ride.speed;
+    motion.accel = dt > 0 ? (ride.speed - this.lastSpeed) / dt : 0;
+    this.lastSpeed = ride.speed;
+    motion.pitch = Math.asin(Math.max(-1, Math.min(1, -e[9])));
+    motion.roll = Math.atan2(e[1], e[5]);
+    motion.medium = here.medium(ride.localNose);
+    motion.env = here.core.env;
+    motion.docked = ride.docked && !this.leaving;
+    this.game.train.update(dt, motion);
+  }
+
+  render(_renderer: WebGLRenderer, camera: PerspectiveCamera): void {
+    this.ride.render(camera);
+  }
+}
+
+export function createTravel(game: Game): Travel {
+  return new Travel(game);
 }

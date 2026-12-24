@@ -1,9 +1,4 @@
-/**
- * Building and freeing spaces while the train is moving, without a dropped frame.
- *
- * Builders call `await breathe()` between chunks. Work runs only until the
- * frame's budget is spent, then waits for the next `tick`.
- */
+/** Readying and freeing spaces while the train is moving, a breath at a time. */
 import {
   Material,
   Mesh,
@@ -14,41 +9,6 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { Camera, Object3D, WebGLRenderer } from 'three';
-
-export class Slicer {
-  private deadline = 0;
-  private waiting: (() => void)[] = [];
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private lastTick = 0;
-
-  /** Call once per frame, after the frame's own work. */
-  tick(budgetMs: number): void {
-    this.lastTick = performance.now();
-    this.deadline = this.lastTick + budgetMs;
-    this.release();
-  }
-
-  private release() {
-    const w = this.waiting;
-    if (!w.length) return;
-    // One at a time: each continues in a microtask and may use up the budget.
-    w.shift()!();
-    if (w.length) queueMicrotask(() => performance.now() < this.deadline && this.release());
-  }
-
-  readonly breathe = (): Promise<void> => {
-    if (performance.now() < this.deadline) return Promise.resolve();
-    // A hidden tab stops animation frames; keep building slowly regardless.
-    this.timer ??= setInterval(() => {
-      if (performance.now() - this.lastTick > 400) this.tick(12);
-    }, 200);
-    return new Promise((r) => this.waiting.push(r));
-  };
-
-  dispose() {
-    if (this.timer) clearInterval(this.timer);
-  }
-}
 
 function materialsOf(o: Object3D): Material[] {
   const m = (o as Mesh).material as Material | Material[] | undefined;

@@ -13,10 +13,9 @@ import type { Doorway } from './doorway';
 import { DoorwayRenderer } from './doorway';
 import { Gate, TRAIN_CENTER_Y } from './gates';
 import type { GateStyle } from './gates';
-import type { RailPath } from './path';
+import type { PathLike } from './path';
 import { Route } from './route';
 import type { Leg } from './route';
-import type { Slicer } from './stream';
 import { warm } from './stream';
 import { Track } from './track';
 import type { TrackStyle } from './track';
@@ -26,15 +25,21 @@ export interface RideSpace {
   id: string;
   isWorld: boolean;
   scene: Scene;
-  path: RailPath;
+  path: PathLike;
   /** Worlds: metres along `path` where the nose stops. */
   stop?: number;
   gate?: GateStyle;
   trackStyle?: TrackStyle | false;
   /** Holding stretch in metres along `path`. */
   loop?: [number, number];
-  /** nose is in metres along this space's path and may lie outside of it. */
-  update(dt: number, nose: number, speed: number, camera: PerspectiveCamera, seconds: number): void;
+  /** Game time passing. `focus` is where the player is, or the doorway if they are beyond it. */
+  tick?(dt: number, focus: Vector3): void;
+  /** Just before drawing. nose is in metres along this space's path and may lie outside of it. */
+  update?(dt: number, nose: number, speed: number, camera: PerspectiveCamera, seconds: number): void;
+  /** Draw into the bound target without clearing. */
+  draw(camera: PerspectiveCamera, shadows: boolean): void;
+  /** Make ready whatever streams in around a point on the line, before it is seen. */
+  settle?(at: Vector3): Promise<void>;
   free(): Promise<void> | void;
 }
 
@@ -86,7 +91,6 @@ const JERK = 0.9;
 
 const _eye = new Vector3();
 const _p = new Vector3();
-const _m = new Matrix4();
 
 export class Ride {
   readonly route = new Route();
@@ -111,21 +115,50 @@ export class Ride {
   constructor(
     private renderer: WebGLRenderer,
     private train: TrainLike,
-    private slicer: Slicer,
+    private breathe: () => Promise<void>,
     private events: RideEvents = {},
     /** Buffer the game draws into, so shaders are compiled for it. */
     private target: () => WebGLRenderTarget | null = () => null,
   ) {}
 
-  /** Start docked in a world. */
-  async begin(space: RideSpace): Promise<void> {
-    const track = await this.layTrack(space);
-    this.push(space, track, null, 0);
-    this.nose = space.stop ?? 0;
-    this.stopAt = this.nose;
+  /** Put the train in a world at once: at its platform, or `rolling` in from its gate. */
+  begin(space: RideSpace, rolling = false): void {
+    this.reset();
+    depthTestSkies(space.scene);
+    this.push(space, null, null, 0);
+    this.stopAt = space.stop ?? 0;
+    this.nose = rolling ? Math.min(this.train.length + 5, this.stopAt) : this.stopAt;
+    this.speed = rolling ? space.path.speed(this.nose) : 0;
     this.active = 0;
-    this.phase = 'docked';
-    this.enter();
+    this.phase = rolling ? 'arriving' : 'docked';
+  }
+
+  /** Forget everything without freeing the first world, which the owner still holds. */
+  private reset() {
+    this.abandon();
+    for (const s of this.stages.splice(0)) s.gate?.dispose();
+    this.route.legs.length = 0;
+    this.accel = this.speed = 0;
+    this.skipping = false;
+  }
+
+  /** Drop every space ahead of the first: the traveller got off before the doors shut. */
+  abandon() {
+    this.queue = [];
+    if (this.building) this.building.cancelled = true;
+    for (const b of [this.ready, this.quick]) if (b) this.scrap(b);
+    this.ready = this.quick = null;
+    if (this.stages.length > 1) {
+      const cut = this.stages.splice(1);
+      this.route.cutAfter(this.stages[0].leg, this.stages[0].leg.to);
+      cut.forEach((s) => this.scrap(s));
+    }
+    if (this.stages.length) this.stopAt = this.nose;
+  }
+  private scrap(b: { space: RideSpace; track: Track | null; gate: Gate | null }) {
+    b.gate?.dispose();
+    b.track?.dispose();
+    void b.space.free();
   }
 
   get stage(): Stage {
@@ -142,15 +175,20 @@ export class Ride {
     return this.route.local(this.stage.leg, this.nose);
   }
 
-  /** Leave for a chain of spaces; the last must be a world. */
-  depart(chain: SpaceSource[]): boolean {
+  /** Start building a chain of spaces to ride through; the last must be a world. */
+  prepare(chain: SpaceSource[]): boolean {
     if (this.phase !== 'docked' || this.stages.length !== 1) return false;
     this.queue = [...chain];
-    this.stopAt = Infinity;
     this.skipping = false;
-    this.setPhase('departing');
     this.pump();
     return true;
+  }
+  /** Pull out. */
+  depart(): void {
+    if (this.phase !== 'docked') return;
+    const last = this.stages[this.stages.length - 1];
+    if (!last.space.isWorld || this.stages.length === 1) this.stopAt = Infinity;
+    this.setPhase('departing');
   }
 
   get canSkipNow(): boolean {
@@ -178,8 +216,8 @@ export class Ride {
         if (s.space.isWorld)
           this.quick = { space: s.space, track: s.track, gate: quickGate(s.space) };
         else {
-          s.track?.dispose();
-          void s.space.free();
+          this.scrap(s);
+          continue;
         }
         s.gate?.dispose();
       }
@@ -189,11 +227,7 @@ export class Ride {
     if (this.building && !this.building.source.isWorld) this.building.cancelled = true;
     if (this.ready) {
       if (this.ready.space.isWorld) this.quick = this.ready;
-      else {
-        this.ready.track?.dispose();
-        this.ready.gate.dispose();
-        void this.ready.space.free();
-      }
+      else this.scrap(this.ready);
       this.ready = null;
     }
     this.pump();
@@ -230,7 +264,7 @@ export class Ride {
   }
 
   private async build(job: { source: SpaceSource; cancelled: boolean }) {
-    const { breathe } = this.slicer;
+    const breathe = this.breathe;
     await breathe();
     if (!this.masked && this.camera) {
       this.masked = true;
@@ -240,6 +274,8 @@ export class Ride {
     const space = await job.source.create(breathe);
     if (job.cancelled) return void space.free();
     const track = await this.layTrack(space);
+    // Whatever streams must stand at the gate, not only at the station.
+    await space.settle?.(space.path.point(40));
     // Warm with the train inside, for true light counts, on a frame of its own.
     await this.withTrain(space, async () => {
       this.sideCam ??= this.camera!.clone();
@@ -263,7 +299,10 @@ export class Ride {
       track?.dispose();
       return void space.free();
     }
-    if (this.skipping && space.isWorld) this.quick = { space, track, gate };
+    if (this.skipping && space.isWorld) {
+      await space.settle?.(space.path.point((space.stop ?? space.path.length) - 420));
+      this.quick = { space, track, gate };
+    }
     else this.ready = { space, track, gate };
   }
 
@@ -273,7 +312,7 @@ export class Ride {
   private async layTrack(space: RideSpace): Promise<Track | null> {
     depthTestSkies(space.scene);
     if (space.trackStyle === false) return null;
-    const t = await Track.create(space.path, space.trackStyle ?? {}, this.slicer.breathe);
+    const t = await Track.create(space.path, space.trackStyle ?? {}, this.breathe);
     space.scene.add(t.group);
     return t;
   }
@@ -298,18 +337,31 @@ export class Ride {
 
   private camera: PerspectiveCamera | null = null;
 
-  update(dt: number, camera: PerspectiveCamera): void {
+  /** The gate between the active stage and stage i. */
+  private doorAt(i: number): Gate | null {
+    return (i > this.active ? this.stages[i] : this.stage).gate;
+  }
+
+  /** `focus`: where the player is, in the active space. Rewritten when the eye crosses. */
+  update(dt: number, camera: PerspectiveCamera, focus: Vector3): void {
     dt = Math.min(dt, 0.1);
     this.time += dt;
     this.camera = camera;
     this.join();
     if (this.phase !== 'docked') this.drive(dt);
     this.runGates(dt);
-    this.enter();
+    this.enter(focus);
     this.retire();
     const st = this.stage;
     st.seconds += dt;
     this.train.place(this.route, st.leg, this.nose);
+    this.stages.forEach((s, i) => {
+      const seen = i === this.active || (Math.abs(i - this.active) === 1 && (this.doorAt(i)?.open ?? 0) > 0);
+      if (!seen || !s.space.tick) return;
+      // Beyond a doorway the eye is nowhere sensible in that space: look after the doorway itself.
+      if (i === this.active) s.space.tick(dt, focus);
+      else s.space.tick(dt, s.leg.path.point(i > this.active ? s.leg.from + 40 : s.leg.to - 40, _p));
+    });
     for (const s of this.stages) {
       const n = this.route.local(s.leg, this.nose);
       s.track?.update(this.time, n, n - this.train.length);
@@ -443,12 +495,13 @@ export class Ride {
   }
 
   /** Which space is the eye in? */
-  private enter() {
+  private enter(focus: Vector3) {
     const eye = this.nose - this.train.eyeBack();
     let a = 0;
     while (a < this.stages.length - 1 && eye >= this.route.end(this.stages[a].leg)) a++;
     if (a !== this.active) {
       const from = this.stages[this.active].space;
+      focus.applyMatrix4(this.stages[this.active].leg.toRoute).applyMatrix4(this.stages[a].leg.fromRoute);
       const dir = a > this.active;
       const gate = this.stages[dir ? a : a + 1].gate;
       this.active = a;
@@ -482,9 +535,12 @@ export class Ride {
 
   // ---- drawing ---------------------------------------------------------
 
-  /** Draw the space the eye is in, and its neighbours through their doorways. */
-  render(camera: PerspectiveCamera, dt: number, target: WebGLRenderTarget | null = null): void {
+  /** Draw the space the eye is in, and its neighbours through their doorways, into a cleared target. */
+  render(camera: PerspectiveCamera): void {
     const here = this.stage;
+    const dt = this.time - this.drawnAt;
+    this.drawnAt = this.time;
+    this.frame++;
     camera.updateMatrixWorld();
     _eye.setFromMatrixPosition(camera.matrixWorld);
     const doors: Doorway[] = [];
@@ -492,22 +548,22 @@ export class Ride {
       const ap = gate.aperture;
       if (ap < 0.05 || gate.veil > 0.985) return;
       const fr = gate.sides[side].matrix;
-      _p.setFromMatrixPosition(fr);
-      if (_p.distanceTo(_eye) > 2500) return;
+      if (_p.setFromMatrixPosition(fr).distanceTo(_eye) > 2500) return;
       doors.push({
         frame: fr,
         centerY: TRAIN_CENTER_Y,
         radius: ap * 0.995,
         scene: other.space.scene,
-        toOther: _m
-          .multiplyMatrices(other.leg.fromRoute, here.leg.toRoute)
-          .clone(),
-        before: (cam) => {
+        toOther: new Matrix4().multiplyMatrices(other.leg.fromRoute, here.leg.toRoute),
+        draw: (cam) => {
           const n = this.route.local(other.leg, this.nose);
-          other.space.update(dt, n, this.speed, cam, other.seconds);
+          other.space.update?.(dt, n, this.speed, cam, other.seconds);
           this.train.place(this.route, other.leg, this.nose);
+          // Sun shadows beyond a doorway keep up at half rate.
+          other.space.draw(cam, this.frame % 2 === 0 || this.shadowed !== other);
+          this.shadowed = other;
+          this.train.place(this.route, here.leg, this.nose);
         },
-        after: () => this.train.place(this.route, here.leg, this.nose),
       });
     };
     const next = this.stages[this.active + 1];
@@ -515,9 +571,14 @@ export class Ride {
     const prev = this.stages[this.active - 1];
     if (prev && here.gate) add(prev, here.gate, 1);
 
-    here.space.update(dt, this.localNose, this.speed, camera, here.seconds);
-    this.doorways.render(this.renderer, here.space.scene, camera, doors, target);
+    here.space.update?.(dt, this.localNose, this.speed, camera, here.seconds);
+    this.doorways.render(this.renderer, here.space.scene, camera, doors, this.target(), () =>
+      here.space.draw(camera, true),
+    );
   }
+  private frame = 0;
+  private drawnAt = 0;
+  private shadowed: Stage | null = null;
 
   /** Metres of ride left, and what is known of its whole length. */
   get remaining(): number {
