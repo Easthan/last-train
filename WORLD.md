@@ -48,12 +48,13 @@ Your folder is `worlds/<id>/` and nothing else. It is found automatically; there
 | | |
 |---|---|
 | `ctx.add(obj)`, `ctx.solid(obj, {moving, tag, bounce})` | Put in the scene; solid makes every mesh collide (instanced ones too). `moving: true` follows the object and carries whoever stands on it. `tag` sets footsteps: wood metal stone water glass snow sand carpet earth. `userData.noCollide = true` skips a mesh. |
-| `ctx.physics` | `addHeight(fn)`, `addGeometry(geo, matrix)` for simple stand-ins, `raycast`, `water = (p) => surfaceY or null` (players in it swim). |
-| `ctx.stream.terrain({ height, color, minX… })` | Ground from a height function: levels of detail, streaming and collision done. Use `hole` for caves and shafts. |
-| `ctx.stream.region(at, radius, build)` | A chunk: built when the player is near, freed when far. Use `c.group`, `c.solid(obj)`, `c.onFree(fn)`. `ctx.stream.share(x)` for geometry and materials used by several chunks. |
+| `ctx.physics` | `addHeight(fn)`, `addGeometry(geo, matrix)` for simple stand-ins, `raycast` (solid meshes), `raycastTerrain` (height functions), `water = (p) => surfaceY or null` (players in it swim). |
+| `ctx.stream.terrain({ height, color, minX… })` | Ground from a height function: levels of detail, streaming and collision done. Solid only from above, so rooms and tunnels can lie under it. Use `hole` for the openings. |
+| `ctx.stream.region(at, radius, build)` | A chunk: built when the player is near, freed when far. Use `c.group.add(obj)`, `c.solid(obj)`, `c.onFree(fn)`: only these are freed with the chunk, not `ctx.add`, `ctx.interact` or `ctx.onTick` called inside it (pass their removers to `c.onFree`). `ctx.stream.share(x)` for geometry and materials used by several chunks. |
 | `ctx.env.set / to / zone` | Sky, sun, fog, clouds, stars, aurora, rain, snow, wind, rim, exposure and grade. `to(preset, seconds)` changes over time, `zone(at, radius, feather, preset)` by place. All values are in `EnvPreset`. |
-| `ctx.player` | `position velocity launch() teleport() setFlying() frozen killY`, `tuning` (speed, jump, gravity), `gravityField` (walk on spheres, walls, ceilings). Reset for you on leaving. |
-| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". |
+| `ctx.player` | `position velocity launch() teleport() setFlying() frozen killY`, `tuning` (speed, jump, gravity), `gravityField` (walk on spheres, walls, ceilings). Set `tuning`, `killY` and `gravityField` any time, also in `create`: they belong to your world and start when the player steps out. A jump keeps the speed of a moving platform. |
+| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". Not offered through walls, unless you pass `through: true`. |
+| `ctx.action({ label, use, enabled })` | One extra button for your mechanic: Q, pad Y, or a labelled button on touch. |
 | `ctx.secret(id, title)` | Record a find. `ctx.save.get/set` is your own drawer; `ctx.items` (`giveItem hasItem takeItem`) are objects carried between worlds, run by the train team. |
 | `ctx.audio` | `note fm pluck pad hit bed spot clock file`. All stop by themselves on leaving. `spot(at)` is sound from a place. Schedule music with `clock`, never `setInterval`. |
 | `ctx.hud.note(text)`, `ctx.onTick(fn)`, `ctx.density`, `ctx.quality`, `ctx.rng`, `ctx.time` | One quiet line of text; a per-frame call; 1 on PC and 0.45 on phones; seeded randomness. |
@@ -68,6 +69,7 @@ One game, many worlds: soft light, painted colour, and distance that melts into 
 
 - Three's Lambert, Phong, Standard and Toon materials are already patched with wrapped light, a sky-coloured rim and fog that takes the colour of the sky behind it. Use `matte`/`painted` for nearly everything and `shiny` for what is close and wet, glazed or metal.
 - Your art direction lives in palette, light, shape and grade: set `zenith horizon tint shadowTint saturation bloom` with intent. Pick 3 to 5 colours and let one of them be rare.
+- The final pass adds soft contact shadows (PC), sun shafts and bloom. `shafts` in the env sets how strongly light streams past things in front of the sun. Terrain gets fine shader grain by default; put `grain(material, { scale, amount, bump })` on any other big plain surface.
 - Shape before texture. A strong silhouette against the sky beats detail nobody sees. No default-looking primitives: bevel, taper, bend, displace, vary.
 - Custom `ShaderMaterial` is welcome for water, skies, creatures and magic. For matching fog, set `fog: true`, include the fog chunks, and merge `UniformsLib.fog`. Add effects to built-in materials through `onBeforeCompile`; it works together with the shared style. Give each different patch its own `customProgramCacheKey`.
 - Output is linear and unbounded; the final pass does tone and grade. Brightness above about 1.2 blooms. Do not add tone mapping or your own post-processing.
@@ -97,7 +99,7 @@ Cloud machines have no graphics card, so we count instead. Totals include the tr
 
 ## The check
 
-`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; not being able to step off, walk the tour, stand at each stop, or walk back aboard; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
+`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; anything solid (or the ground) in the train's way; not being able to step off, walk the tour to within 1.6 m of each stop's height, or walk back the same way and board; a prompt that throws when used; an exception in `music`, `onArrive` or `onDepart`; `create` working over 500 ms without a breath, or `update` over 5 ms or 300 KB a frame; chunks that leave things behind when the player goes and returns; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
 
 ## Quality bar
 
