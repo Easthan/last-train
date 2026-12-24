@@ -38,7 +38,7 @@ export function motes(sp: Space, o: { count: number; box?: number; size: number;
 
 export interface Puff { p: Vector3; size: number; a?: number; color?: string; stretch?: number }
 /** Soft billboards lit by the sun, for steam, spray and thin cloud the train flies through. Overdraw is costly: keep big ones few. */
-export function puffs(sp: Space, list: Puff[], o: { color?: string; shade?: string; add?: boolean; s?: number | [number, number]; reach?: number; drift?: number; near?: number } = {}) {
+export function puffs(sp: Space, list: Puff[], o: { color?: string; shade?: string; add?: boolean; s?: number | [number, number]; reach?: number; drift?: number; near?: number; /** A clean round glow for lamps, instead of cloud. */ halo?: boolean } = {}) {
   const g = new InstancedBufferGeometry(), q = new PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.getAttribute('position'));
   const a = new Float32Array(list.length * 4), b = new Float32Array(list.length * 3), c = new Float32Array(list.length * 3), C = new Color();
   list.forEach((l, i) => { a.set([l.p.x, l.p.y, l.p.z, l.size], i * 4); b.set([l.a ?? 0.6, (i * 0.618) % 1, l.stretch ?? 1], i * 3); C.set(l.color ?? o.color ?? '#ffffff').toArray(c, i * 3); });
@@ -58,6 +58,11 @@ export function puffs(sp: Space, list: Puff[], o: { color?: string; shade?: stri
       float l = 0.5 + 0.5 * dot(N, kSunDir); float back = pow(max(dot(normalize(vKRay), kSunDir), 0.0), 6.0) * (1.0 - a * 0.6);
       vec3 col = mix(uShade * vC, vC * (0.75 + 0.35 * kSunColor), l) + kSunColor * back * 0.45;
       col = kApplyFog(col, vKRay, cameraPosition.y); gl_FragColor = vec4(col, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+  if (o.halo) m.fragmentShader = `varying vec2 vU; varying vec3 vKRay, vI, vC, vR, vUp; ${SKY_GLSL}
+    void main(){ float r = length(vU); float a = pow(max(0.0, 1.0 - r), 2.6) * vI.x * (1.0 - kFogAmount(vKRay, cameraPosition.y)); if (a < 0.003) discard; gl_FragColor = vec4(vC * 1.3, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;

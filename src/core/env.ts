@@ -25,6 +25,8 @@ export interface EnvPreset {
   stars: number; aurora: number; auroraColor: ColorRepresentation;
   rain: number; snow: number; windX: number; windZ: number;
   rim: number;
+  /** Light streaming round things that stand before the sun, 0..1. */
+  shafts: number;
   /** Grade, applied to the final picture. */
   exposure: number; contrast: number; saturation: number; tint: ColorRepresentation; shadowTint: ColorRepresentation; bloom: number; vignette: number;
 }
@@ -34,8 +36,8 @@ export const DEFAULT_ENV: EnvPreset = {
   ambient: 1.1, skyLight: '#bcd4f0', groundLight: '#8d8371',
   fog: 0.0011, fogFalloff: 0.006, fogBase: 0, fogMax: 1,
   clouds: 0.35, cloudColor: '#ffffff', cloudShade: '#a9b7c9', cloudScale: 1, cloudSpeed: 1,
-  stars: 0, aurora: 0, auroraColor: '#63f0c0', rain: 0, snow: 0, windX: 2, windZ: 0.6, rim: 0.4,
-  exposure: 1, contrast: 1.03, saturation: 0.95, tint: '#ffffff', shadowTint: '#8088a0', bloom: 0.5, vignette: 0.35,
+  stars: 0, aurora: 0, auroraColor: '#63f0c0', rain: 0, snow: 0, windX: 2, windZ: 0.6, rim: 0.4, shafts: 0.4,
+  exposure: 1, contrast: 1.03, saturation: 0.95, tint: '#ffffff', shadowTint: '#8088a0', bloom: 0.5, vignette: 0.24,
 };
 const COLORS = ['zenith', 'horizon', 'ground', 'sunColor', 'skyLight', 'groundLight', 'cloudColor', 'cloudShade', 'auroraColor', 'tint', 'shadowTint'] as const;
 const NUMS = (Object.keys(DEFAULT_ENV) as (keyof EnvPreset)[]).filter((k) => !(COLORS as readonly string[]).includes(k));
@@ -61,7 +63,8 @@ varying vec3 vDir;
 uniform vec3 uCloudColor, uCloudShade, uAurora; uniform vec4 uCloud; uniform vec4 uSky; uniform vec2 uCloudOff;
 float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<OCT;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
+float fbf(vec2 p){ float a=.5,s=0.; for(int i=0;i<OCT-1;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.55; } return s; }
 void main(){
   vec3 d = normalize(vDir);
   vec3 c = ltSkyColor(d);
@@ -85,12 +88,21 @@ void main(){
   float disk = smoothstep(size - 0.00025 - (1.0 - size) * 0.06, size, sd) * step(0.001, uSky.z);
   c += ltSunColor * disk * uSky.w;
   if (uCloud.x > 0.001 && d.y > 0.005) {
-    vec2 p = d.xz / (d.y + 0.12) * 0.9 * uCloud.y + uCloudOff;
-    float a = fb(p), b = fb(p + ltSunDir.xz * 0.18 + 3.0 * 0.0);
-    float cov = 1.0 - uCloud.x;
-    float m = smoothstep(cov * 0.75, cov * 0.75 + 0.28, a);
-    float lit = clamp(0.5 + (a - b) * 3.0 + 0.3 * pow(max(sd, 0.0), 4.0), 0.0, 1.0);
-    vec3 cc = mix(uCloudShade, uCloudColor, lit) + ltSunColor * ltGlow.x * pow(max(sd, 0.0), 12.0) * (1.0 - m * 0.6);
+    vec2 p = d.xz / (d.y + 0.14) * 0.8 * uCloud.y + uCloudOff;
+    // Billows: big slow shapes, warped, with their edges eaten away by finer ones.
+    vec2 w = vec2(n(p * 0.9 + 7.3), n(p * 0.9 - 3.1)) - 0.5;
+    vec2 q = p + w * 0.9; float big = fb(q * 0.85), fine = fbf(q * 5.2 + big * 1.5);
+    float cov = 1.0 - uCloud.x, lo = cov * 0.66 + 0.13, raw = big + (fine - 0.5) * 0.26;
+    float m = smoothstep(lo, lo + 0.075, raw), thick = smoothstep(lo, lo + 0.36, raw);
+    vec2 toSun = normalize(ltSunDir.xz + 1e-4) * (0.10 + 0.14 * (1.0 - abs(ltSunDir.y)));
+    float shade = fb((q + toSun) * 0.85) + (fine - 0.5) * 0.10;
+    float lit = clamp(0.62 + (big - shade) * 3.4 - thick * 0.38 + (fine - 0.5) * 0.35, 0.0, 1.0);
+    // Thin edges in front of the sun glow.
+    float silver = pow(max(sd, 0.0), 10.0) * (1.0 - thick);
+    vec3 cc = mix(uCloudShade, uCloudColor, lit) + ltSunColor * (ltGlow.x * silver * 1.5);
+    // High wisps, combed by the wind.
+    vec2 h1 = d.xz / (d.y + 0.3) * uCloud.y + uCloudOff * 0.45; h1 = mat2(0.86, 0.5, -0.5, 0.86) * h1; float ci = fb(vec2(h1.x * 0.9, h1.y * 4.6) + fb(h1 * 1.3) * 1.6);
+    float cirrus = smoothstep(0.46, 1.0, ci) * min(uCloud.x * 1.2, 0.5) * smoothstep(0.06, 0.4, d.y); c = mix(c, uCloudColor + ltSunColor * silver * ltGlow.x, cirrus);
     c = mix(c, mix(ltSkyColor(normalize(vec3(d.x, 0.02, d.z))), cc, smoothstep(0.0, 0.28, d.y)), m * smoothstep(0.005, 0.12, d.y));
   }
   gl_FragColor = vec4(c, 1.0);
@@ -120,7 +132,7 @@ export class Env {
     this.base = pack(DEFAULT_ENV); this.cur = this.base.slice(); this.goal = this.base.slice(); this.from = this.base.slice();
     scene.fog = new Fog(0xffffff, 1, 10);
     this.skyMat = new ShaderMaterial({
-      side: BackSide, depthWrite: false, depthTest: true, fog: false,
+      side: BackSide, depthWrite: false, depthTest: true, fog: false, defines: { OCT: quality === 'high' ? 5 : 4 },
       uniforms: { uCloudColor: { value: new Color() }, uCloudShade: { value: new Color() }, uAurora: { value: new Color() }, uCloud: { value: [0, 1, 0, 0] }, uSky: { value: [0, 0, 1, 1] }, uCloudOff: { value: [0, 0] } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.999999; }`,
       fragmentShader: SKY_FRAG,

@@ -8,7 +8,7 @@ const bvhOf = (g: BufferGeometry) => { let b = bvhs.get(g); if (!b) { b = new Me
 export interface Collider {
   bvh: MeshBVH; matrix: Matrix4; inverse: Matrix4; box: Box3; enabled: boolean;
   /** Set for moving colliders: follows this object, and carries whoever stands on it. */
-  object?: Object3D; delta?: Matrix4;
+  object?: Object3D; delta?: Matrix4; /** Which copy, when the moving object is an InstancedMesh. */ instance?: number;
   /** Your own label, e.g. 'wood'. Handed back in hits, used for footstep sound. */
   tag?: string;
   /** Upward kick in m/s for whoever lands on it. */
@@ -16,6 +16,7 @@ export interface Collider {
 }
 export interface GroundHit { y: number; point: Vector3; normal: Vector3; collider: Collider | null }
 
+export type HeightFn = (x: number, z: number) => number | null;
 const CELL = 24;
 const key = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768);
 const _m = new Matrix4(), _b = new Box3(), _ray = new Ray(), _seg = new Line3(), _tri = new Triangle(), _p1 = new Vector3(), _p2 = new Vector3(), _v = new Vector3(), _n = new Vector3();
@@ -25,7 +26,7 @@ export class Physics {
   private grid = new Map<number, Set<Collider>>();
   private loose = new Set<Collider>();
   private cells = new Map<Collider, number[]>();
-  private heights: ((x: number, z: number) => number | null)[] = [];
+  private heights: HeightFn[] = [];
   private mounts: { p: Physics; m: Matrix4; inv: Matrix4 }[] = [];
   /** Height of the water surface at a point, or null for dry. Players in it swim. */
   water: ((p: Vector3) => number | null) | null = null;
@@ -34,6 +35,10 @@ export class Physics {
   addHeight(fn: (x: number, z: number) => number | null): () => void { this.heights.push(fn); return () => { const i = this.heights.indexOf(fn); if (i >= 0) this.heights.splice(i, 1); }; }
   height(x: number, z: number): number | null { let h: number | null = null; for (const f of this.heights) { const y = f(x, z); if (y !== null && (h === null || y > h)) h = y; } return h; }
 
+  /** Every terrain surface at a point, lowest first. */
+  levels(x: number, z: number): number[] { return this.heights.map((f) => f(x, z)).filter((y) => y !== null).sort((a, b) => a - b); }
+  /** The highest terrain a body at this height is on top of. */
+  topAt(p: Vector3): HeightFn | null { let best: HeightFn | null = null, by = -Infinity; for (const f of this.heights) { const y = f(p.x, p.z); if (y !== null && y <= p.y + 0.5 && y > by) { by = y; best = f; } } return best; }
   /** Make a mesh solid where it stands now. InstancedMesh gives one collider per instance. Returns a remover. */
   add(object: Object3D, opts: { moving?: boolean; tag?: string; bounce?: number } = {}): (() => void) & { colliders: Collider[] } {
     const made: Collider[] = [];
@@ -42,7 +47,7 @@ export class Physics {
       const mesh = o as Mesh; if (!mesh.isMesh || mesh.userData.noCollide) return;
       const bvh = bvhOf(mesh.geometry);
       const inst = mesh as InstancedMesh;
-      if (inst.isInstancedMesh) for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, _m); made.push(this.put(bvh, new Matrix4().multiplyMatrices(mesh.matrixWorld, _m), opts)); }
+      if (inst.isInstancedMesh) for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, _m); const c = this.put(bvh, new Matrix4().multiplyMatrices(mesh.matrixWorld, _m), opts, opts.moving ? mesh : undefined); if (opts.moving) c.instance = i; made.push(c); }
       else made.push(this.put(bvh, mesh.matrixWorld.clone(), opts, opts.moving ? mesh : undefined));
     });
     const off = (() => made.forEach((c) => this.remove(c))) as (() => void) & { colliders: Collider[] };
@@ -72,8 +77,9 @@ export class Physics {
   step() {
     for (const c of this.loose) if (c.object) {
       c.object.updateWorldMatrix(true, false);
-      c.delta!.copy(c.inverse).premultiply(c.object.matrixWorld);
-      c.matrix.copy(c.object.matrixWorld); c.inverse.copy(c.matrix).invert(); c.bvh.getBoundingBox(c.box).applyMatrix4(c.matrix);
+      const now = c.instance === undefined ? c.object.matrixWorld : ((c.object as InstancedMesh).getMatrixAt(c.instance, _m), _m.premultiply(c.object.matrixWorld));
+      c.delta!.copy(c.inverse).premultiply(now);
+      c.matrix.copy(now); c.inverse.copy(c.matrix).invert(); c.bvh.getBoundingBox(c.box).applyMatrix4(c.matrix);
     }
   }
   private near(box: Box3, fn: (c: Collider) => void) {
@@ -84,7 +90,12 @@ export class Physics {
     if ((x1 - x0) * (z1 - z0) > 4096) { for (const c of this.cells.keys()) if (c.enabled && c.box.intersectsBox(box)) fn(c); return; }
     for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const s = this.grid.get(key(x, z)); if (s) for (const c of s) if (!seen.has(c)) { seen.add(c); if (c.enabled && c.box.intersectsBox(box)) fn(c); } }
   }
-  /** Nearest surface along a ray. */
+  /** Distance along a ray to terrain given with addHeight, or null. raycast() itself only sees solid meshes. */
+  raycastTerrain(origin: Vector3, dir: Vector3, max: number): number | null {
+    const under = (t: number) => { const h = this.height(origin.x + dir.x * t, origin.z + dir.z * t); return h !== null && origin.y + dir.y * t < h; }; if (under(0)) return 0;
+    for (let a = 0, st = 0.5; a < max; a += st, st = Math.min(8, st * 1.12)) if (under(Math.min(max, a + st))) { let lo = a, hi = Math.min(max, a + st); for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (under(m)) hi = m; else lo = m; } return hi; } return null;
+  }
+  /** Nearest solid mesh along a ray. */
   raycast(origin: Vector3, dir: Vector3, max: number): { distance: number; normal: Vector3; collider: Collider | null } | null {
     let best = max, normal: Vector3 | null = null, hit: Collider | null = null;
     _b.setFromPoints([origin, _v.copy(dir).multiplyScalar(max).add(origin)]).expandByScalar(0.01);
@@ -100,18 +111,16 @@ export class Physics {
     }
     return normal ? { distance: best, normal, collider: hit } : null;
   }
-  /** What is underfoot: looks from `above` metres over `foot` to `below` metres under it. */
-  ground(foot: Vector3, up: Vector3, above: number, below: number): GroundHit | null {
+  /** What is underfoot: looks from `above` metres over `foot` to `below` metres under it. `over`: the terrain the body was on top of a moment ago; if that rose past it, it is lifted. */
+  ground(foot: Vector3, up: Vector3, above: number, below: number, over: HeightFn | null = null): GroundHit | null {
     const o = foot.clone().addScaledVector(up, above);
     const h = this.raycast(o, _v.copy(up).negate().clone(), above + below);
     let res: GroundHit | null = h && { y: 0, point: o.clone().addScaledVector(up, -h.distance), normal: h.normal, collider: h.collider };
-    if (up.y > 0.99) {
-      const y = this.height(foot.x, foot.z);
-      if (y !== null && y <= o.y + 40 && y >= foot.y - below && (!res || y > res.point.y)) {
-        const e = 0.4, gx = (this.height(foot.x + e, foot.z) ?? y) - (this.height(foot.x - e, foot.z) ?? y), gz = (this.height(foot.x, foot.z + e) ?? y) - (this.height(foot.x, foot.z - e) ?? y);
-        // Under a hill counts as standing on it, unless something solid is between (a cave floor).
-        if (!(res && y > foot.y + above)) res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
-      }
+    // Each height function is its own floor: a wave can roll over a sea bed, a hill over a cave.
+    if (up.y > 0.99) for (const f of this.heights) {
+      const y = f(foot.x, foot.z); if (y === null || y > foot.y + (h ? 0.5 : f === over ? 1e4 : 1.5) || y < foot.y - below || (res && y <= res.point.y)) continue;
+      const e = 0.4, gx = (f(foot.x + e, foot.z) ?? y) - (f(foot.x - e, foot.z) ?? y), gz = (f(foot.x, foot.z + e) ?? y) - (f(foot.x, foot.z - e) ?? y);
+      res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
     }
     if (res) res.y = res.point.y;
     return res;

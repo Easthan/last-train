@@ -169,6 +169,7 @@ const def: PassageDef = {
       // hollow: a geode, violet crystal over gold light
       const glowF = `gl_FragColor.rgb += vColor.rgb * vec3(1.0, 0.66, 0.36) * (0.12 + 2.2 * exp(-length(vKPos - uLamp) * 0.028));`, lamp = new Vector3(hand * 62, 4, 0), gu = { uLamp: { value: lamp } };
       const wall = warp(new SphereGeometry(1, 72, 48), (p) => { const n = p.clone().normalize(); p.copy(n).multiplyScalar(HOLLOW * (1 - 0.08 * ridge(n.x * 3 + 2, n.y * 3 + n.z * 3, 3))); });
+      await ctx.breathe();
       sp.mesh(new Shape().add(wall, {}, (p) => col('#3a2358', '#9a5aa8', noise3(p.x * 0.06, p.y * 0.06, p.z * 0.06))).build(), sky.matte({ side: BackSide }, { rim: 0, grain: 0.7, grainSize: 5, head: 'uniform vec3 uLamp;', uniforms: gu, fragment: glowF + cutG }), { p: M, q: f.quat }, S_M, 900);
       const rough = new Shape(), brass = new Shape(), lit = new Shape(), lp: Puff[] = [];
       for (const k of [-1, 1]) rough.add(warp(new RingGeometry(HOLLOW - 12, R0 + 2, 72, 5), (p) => { p.z = 3 * fbm(p.x * 0.05, p.y * 0.05, k, 3); }), { p: [k * (CUT + 1), 0, 0], r: [0, k * -Math.PI / 2, 0] }, (p) => col('#5a4a66', '#d8c4c8', smooth(HOLLOW, R0, Math.hypot(p.y, p.z)) * 0.8 + 0.3 * noise3(p.x, p.y * 0.1, p.z * 0.1)));
@@ -183,6 +184,7 @@ const def: PassageDef = {
       await ctx.breathe();
       // galleries, stairs and lit rooms cut in the far wall
       for (const k of [-1, 1]) for (let a = 0; a < 5; a++) { const y = -52 + a * 25, R1 = Math.sqrt(HOLLOW ** 2 - y * y) * 0.9; for (let i = -11; i <= 11; i++) { const t = i * 0.105, x = k * Math.cos(t) * R1, z = Math.sin(t) * R1; if (Math.abs(x) < CUT + 14) continue; brass.box(4, 0.9, R1 * 0.11, { p: [x, y - 5, z], r: [0, -t * k, 0] }, '#c9974a').box(0.5, 9, 0.5, { p: [x - k * 1.5, y - 1, z] }, '#8a5a34'); if (r() < 0.55) lit.box(0.6, 4.6, 3, { p: [x + k * 3, y - 1, z], r: [0, -t * k, 0] }, r.pick(['#ffb45a', '#ff8a4a', '#8af0e0'])); if (i % 5 === 0) lp.push({ p: new Vector3(x - k * 2, y + 1, z).applyQuaternion(f.quat).add(M), size: 4, a: 0.22, color: '#ff9a4a' }); } }
+      await ctx.breathe();
       const X = lamp.x; brass.cyl(2.6, 7, 72, { p: [X, -46, 0] }, '#a8723f', 14).cyl(16, 20, 5, { p: [X, -84, 0] }, '#8a5a34', 20); for (let i = 0; i < 4; i++) brass.torus(5 - i * 0.5, 1, { p: [X, -74 + i * 17, 0], r: [Math.PI / 2, 0, 0] }, '#e8c07a', 20);
       const bm = sky.matte({}, { rim: 0.5, rimColor: '#ffd9a0', grain: 0.2, head: 'uniform vec3 uLamp;', uniforms: gu, fragment: glowF }), lm = sky.matte({}, { rim: 0, glowVertex: 1.8 });
       sp.mesh(brass.build(), bm, { p: M, q: f.quat }, S_M, 900); sp.mesh(lit.build(), lm, { p: M, q: f.quat }, S_M, 900);

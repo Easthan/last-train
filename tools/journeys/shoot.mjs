@@ -8,7 +8,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const esbuild = require('esbuild'), { chromium } = require('playwright');
+let esbuild; try { esbuild = require('esbuild'); } catch { esbuild = require('/tmp/lab/node_modules/esbuild'); }
+const { chromium } = require('playwright');
 const a = process.argv.slice(2), id = a[0], opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const us = opt('u', '0.02,0.15,0.3,0.45,0.6,0.75,0.9,0.98').split(',').map(Number), views = opt('views', 'L,R,X').split(',');
 const [w, h] = opt('size', '640x360').split('x').map(Number), out = resolve(opt('out', `/tmp/shots/${id}.jpg`));
