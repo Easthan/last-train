@@ -164,7 +164,7 @@ const def: PassageDef = {
       moth.up.copy(n0); moth.lookAt(rest.clone().add(new Vector3(0, -10, 0))); qa.copy(moth.quaternion); moth.up.set(0, 1, 0);
       sp.onTick((dt, t) => {
         const w = smooth(sMoth - 60, sMoth + 30, t.s), g = smooth(sMoth + 5, sMoth + 190, t.s), out = smooth(sWall - 90, sAir + 90, t.s); beat += dt * lerp(1.2, 3.4, g); flap.value = lerp(lerp(1.2, 0.16, w), 0.12 + 0.62 * Math.sin(beat), g);
-        const s = Math.min(L, t.s + lerp(6, 14, out)), f = tr.at(s); p2.copy(f.p); const wx = -f.fwd.z * h, wz = f.fwd.x * h, x = lerp(-58, -(46 + 9 * Math.sin(t.time * 0.4)), out); p2.x += wx * x; p2.z += wz * x; p2.y += lerp(-7, -4, out) + 4 * Math.sin(t.time * 0.7) + 46 * Math.sin(Math.PI * out); moth.position.lerpVectors(rest, p2, g);
+        const s = Math.min(L, t.s + lerp(6, 14, out)), f = tr.at(s); p2.copy(f.p); const wx = -f.fwd.z * h, wz = f.fwd.x * h, x = lerp(-58, -(46 + 9 * Math.sin(t.time * 0.4)), out); p2.x += wx * x; p2.z += wz * x; p2.y += lerp(-7, 5, out) + 4 * Math.sin(t.time * 0.7) + 46 * Math.sin(Math.PI * out); moth.position.lerpVectors(rest, p2, g);
         look.copy(moth.position).sub(f.fwd); moth.lookAt(look.x, look.y + 0.05 * Math.cos(t.time * 0.7), look.z); qb.copy(moth.quaternion); moth.quaternion.slerpQuaternions(qa, qb, g); moth.rotateZ(h * 0.55 * g); }); }
     await ctx.breathe();
 
