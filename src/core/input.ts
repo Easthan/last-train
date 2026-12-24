@@ -9,6 +9,9 @@ export class Input {
   pressed = { jump: false, use: false, map: false, back: false, alt: false };
   /** Which kind of device was last used, for prompts. */
   device: 'keys' | 'touch' | 'pad' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  /** Steps over a panel, from arrow keys or gamepad; works while the game itself is not taking input. */
+  menu = { x: 0, y: 0, ok: false };
+  private menuT = 0;
   sensitivity = 1; invertY = false;
   /** Off while a panel is open. */
   enabled = true;
@@ -78,6 +81,7 @@ export class Input {
       const { dx, dy } = this.stick, m = Math.hypot(dx, dy), dead = 0.12, g = m < dead ? 0 : ((m - dead) / (1 - dead)) / m;
       x = dx * g; y = -dy * g; if (m > 0.93) this.sprint = true;
     }
+    this.menuT -= dt; this.menu = { x: +hit('ArrowRight', 'KeyD') - +hit('ArrowLeft', 'KeyA'), y: +hit('ArrowDown', 'KeyS') - +hit('ArrowUp', 'KeyW'), ok: hit('Enter', 'KeyE') };
     let use = hit('KeyE', 'Enter', 'KeyF', 'ui:use'), map = hit('KeyM', 'Tab', 'ui:map'), back = hit('Escape', 'ui:back'), jp = hit('Space', 'ui:jump'), alt = hit('KeyQ', 'KeyR', 'ui:alt');
     const pad = navigator.getGamepads?.()?.find((p) => p?.connected && p.mapping === 'standard');
     if (pad) {
@@ -86,7 +90,8 @@ export class Input {
       if (ax(0) || ax(1)) { x = ax(0); y = -ax(1); this.use('pad'); }
       const rx = ax(2), ry = ax(3); if (rx || ry) { this.lx += Math.sign(rx) * rx * rx * 2.9 * dt; this.ly += Math.sign(ry) * ry * ry * 2.1 * dt; this.use('pad'); }
       this.jump ||= b[0]; this.sprint ||= b[10] || b[7]; this.down ||= b[6] || b[11];
-      jp ||= p(0); use ||= p(2); back ||= p(1); alt ||= p(3); map ||= p(8) || p(12); if (b.some(Boolean)) this.use('pad');
+      const mx = ax(0) + (b[15] ? 1 : 0) - (b[14] ? 1 : 0), my = ax(1) + (b[13] ? 1 : 0) - (b[12] ? 1 : 0); if (Math.hypot(mx, my) < 0.4) this.menuT = 0; else if (this.menuT <= 0) { this.menuT = 0.28; if (Math.abs(mx) > Math.abs(my)) this.menu.x = Math.sign(mx); else this.menu.y = Math.sign(my); } this.menu.ok ||= p(0) || p(2);
+      jp ||= p(0); use ||= p(2); back ||= p(1); alt ||= p(3); map ||= p(8); if (b.some(Boolean)) this.use('pad');
       this.padPrev = b;
     }
     this.look.x = this.lx * this.sensitivity; this.look.y = this.ly * this.sensitivity * (this.invertY ? -1 : 1); this.lx = this.ly = 0;
