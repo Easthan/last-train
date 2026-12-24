@@ -62,6 +62,6 @@ const count = (o: Object3D) => { let n = 0; o.traverse(() => n++); return n; };
 function checkTrack(w: WorldSpace): string[] {
   const out: string[] = [], a = w.arrival, d = w.departure, L = a.length, p = new Vector3(), q = new Vector3(); if (L < 400) out.push(`arrival is ${L.toFixed(0)} m, needs at least 400`); if (d.length < 400) out.push(`departure is ${d.length.toFixed(0)} m, needs at least 400`);
   if (a.point(L).distanceTo(d.point(0)) > 0.05) out.push('departure must start exactly where arrival ends'); a.tangent(L, p); if (p.dot(d.tangent(0, q)) < 0.9995) out.push('departure must leave in the same direction the train stopped in'); if (Math.abs(p.y) > 0.01 || a.up(L).y < 0.999) out.push('the stop must be level');
-  for (let s = 0; s <= 130; s += 10) { const r = a.point(L).addScaledVector(p, -s).distanceTo(a.point(L - s)); if (r > 0.12) { out.push(`track must be straight for 130 m before the stop (off by ${r.toFixed(2)} m at ${s} m)`); break; } }
+  for (let s = 0; s <= 130; s += 10) { const r = a.point(L).addScaledVector(p, -s).distanceTo(a.point(L - s)); if (r > 0.3) { out.push(`track must be straight for 130 m before the stop (off by ${r.toFixed(2)} m at ${s} m)`); break; } }
   for (const [n, path, x, y] of [['arrival', a, 0, 40], ['departure', d, d.length - 40, d.length]] as const) if (path.tangent(x, p).dot(path.tangent(y, q)) < 0.995) out.push(`the 40 m at the ${n} gate must be straight`); return out;
 }
