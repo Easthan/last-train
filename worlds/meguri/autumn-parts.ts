@@ -16,7 +16,7 @@ export function onSide(k: number, tw: number, x: number, y: number, z: number, w
 export const sidePoint = (k: number, tw: number, x: number, y: number, z: number): V3 => { const a = tw + (k * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a); return [x * c + z * s, y, -x * s + z * c]; };
 /** A maple leaf cut from paper, lying in XY, stalk at the bottom, about 1 across. */
 export function leafShape(color: ColorRepresentation = '#ffffff', lobes = 7): BufferGeometry {
-  const pts: [number, number][] = [], n = lobes * 2 + 1; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + 0.34 + ((Math.PI * 2 - 0.68) * i) / (n - 1), tip = i % 2 === 1, up = 0.5 + 0.5 * Math.sin(a), r = tip ? 0.33 + 0.2 * up : 0.2 + 0.02 * up; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  const pts: [number, number][] = [], n = lobes * 2 + 1; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + 0.34 + ((Math.PI * 2 - 0.68) * i) / (n - 1), tip = i % 2 === 1, up = 0.5 + 0.5 * Math.sin(a), r = tip ? 0.2 + 0.36 * up ** 0.8 : 0.17 + 0.05 * up; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
   const P: number[] = []; for (let i = 0; i < n; i++) { const [x, y] = pts[i], [u, v] = pts[(i + 1) % n]; P.push(0, 0, 0.05, x, y, -0.02 - 0.06 * Math.abs(x), u, v, -0.02 - 0.06 * Math.abs(u)); } P.push(-0.012, -0.2, 0, 0.012, -0.2, 0, 0, -0.55, 0.03);
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.computeVertexNormals(); return paint(g, color);
 }
