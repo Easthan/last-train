@@ -4,7 +4,7 @@
  * and lamps fill in as the world darkens. Outside, lacquer and brass mirror the sky and the land going by.
  */
 import { Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, NoColorSpace, RepeatWrapping, RGBAFormat, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, type DataArrayTexture, type Data3DTexture } from 'three';
-import { SKY_GLSL } from '../core/style';
+import { SKY_GLSL, styleUniforms } from '../core/style';
 import { noise3 } from '../core/rng';
 import { VOL } from './volume';
 import { TINTS } from './openings';
@@ -70,7 +70,7 @@ void main(){
 }`;
 /** Shared by the rooms and the glass: what light is at a point, what a ray meets. */
 const LIGHT = /* glsl */ `
-uniform float uT,uLamp,uIndoors,uSpeed,uSlide,uRes,uBeat; uniform vec4 uLamps[8]; uniform vec3 uLampTint,uWall,uCeil; uniform vec3 uPal[4]; uniform vec2 uEnds,uDoor; uniform vec4 uGlass,uMed,uFlow;
+uniform float uT,uLamp,uIndoors,uSpeed,uSlide,uRes,uBeat; uniform vec4 uLamps[8]; uniform vec3 uLampTint,uWall,uCeil; uniform vec3 uPal[4]; uniform vec2 uEnds,uDoor; uniform vec3 uSide[3]; uniform vec4 uGlass,uMed,uFlow;
 uniform sampler2D uNoise; uniform mediump sampler2DArray uMask; uniform mediump sampler3D uVol;
 flat varying vec4 vMat; flat varying vec3 vAn; varying vec3 vP,vN,vC,vCam,vW; mat3 gM;
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -158,13 +158,25 @@ void main(){
   #endif
   vec3 p=vP,V=normalize(vCam-p),n=normalize(vN); if(dot(n,V)<0.) n=-n; Surf s=surface(n); n=s.n; vec3 o=p+n*.03;
   mat3 toL=transpose(gM); vec3 day=dayFill(),diff=vec3(0.),spec=vec3(0.); float NV=max(dot(n,V),.001);
-  float ao=1.-.62*vol(p+n*.11).a-.36*vol(p+n*.24).a-.2*vol(p+n*.42).a; ao*=mix(.62,1.,smoothstep(0.,.35,p.y+.35*n.y))*mix(.75,1.,smoothstep(0.,.5,1.42-abs(p.x)+.5*abs(n.x))); ao=clamp(ao,.12,1.);
+  
+  #ifdef LOW
+  float ao=1.-1.05*vol(p+n*.17).a;
+  #else
+  float ao=1.-.62*vol(p+n*.11).a-.36*vol(p+n*.24).a-.2*vol(p+n*.42).a;
+  #endif
+  ao*=mix(.62,1.,smoothstep(0.,.35,p.y+.35*n.y))*mix(.75,1.,smoothstep(0.,.5,1.42-abs(p.x)+.5*abs(n.x))); ao=clamp(ao,.12,1.);
   vec3 F0=mix(vec3(.04),s.c,s.m); float rough=clamp(s.r,.05,1.),shin=2./(rough*rough*rough*rough+.0015),nrm=(shin+8.)/25.;
   // Sun through the openings, past the furniture, unless something outside is in the way.
   #if NUM_DIR_LIGHTS > 0
-  { vec3 Lw=inverseTransformDirection(directionalLights[0].direction,viewMatrix),L=normalize(toL*Lw),sc=directionalLights[0].color; float D=dot(n,L),nl=mix(max(D,0.),max(abs(D),.35),s.thin*.8); if(nl>.001&&max(sc.r,max(sc.g,sc.b))>.01){ float t; vec3 T=through(o,L,0.,t); T=through(o,L,log2(max(1.,(t*.022+.012)*uRes)),t); if(max(T.r,max(T.g,T.b))>.004){ float ex=.45+((o+L*t).y<2.7?.3/max(abs(L.x),.1):0.); T*=outsideShadow(vW+gM*(L*(t+ex)));
+  { vec3 Lw=inverseTransformDirection(directionalLights[0].direction,viewMatrix),L=normalize(toL*Lw),sc=directionalLights[0].color; float D=dot(n,L),nl=mix(max(D,0.),max(abs(D),.35),s.thin*.8); if(nl>.001&&max(sc.r,max(sc.g,sc.b))>.01){ float t; 
     #ifdef LOW
-    const int K=4;
+    vec3 T=through(o,L,.6,t);
+    #else
+    vec3 T=through(o,L,0.,t); T=through(o,L,log2(max(1.,(t*.022+.012)*uRes)),t);
+    #endif
+    if(max(T.r,max(T.g,T.b))>.004){ float ex=.45+((o+L*t).y<2.7?.3/max(abs(L.x),.1):0.); T*=outsideShadow(vW+gM*(L*(t+ex)));
+    #ifdef LOW
+    const int K=2;
     #else
     const int K=9;
     #endif
@@ -172,19 +184,31 @@ void main(){
   #endif
   // Sky from each side, in that side's own colour.
   float gain=1.; 
-  for(int i=0;i<2;i++){ float sd=i==0?-1.:1.,d=max(.05,1.45-sd*p.x); vec3 dir=normalize(vec3(sd*(d+.25),1.5-p.y,0.)); vec3 w=textureLod(uMask,vec3((p.z+n.z*.5+10.)/20.,.5,i==0?0.:1.),log2(uRes*(.5+d*.55))).rgb; w=max(w,vec3((i==0?uDoor.x:uDoor.y)*.8*smoothstep(1.9,.3,abs(p.z)))); float f=pow(max(0.,dot(n,dir)*.55+.45),1.5); vec3 up=skyAt(vec3(sd,.45,0.)),dn=ltGround*.5+ltHorizon*.22; vec3 col=mix(dn,up,clamp(.55+n.y*.5,0.,1.))+day*.6; diff+=col*w*f*(3.1/(1.+d*d*.42)); }
-  { vec3 w=textureLod(uMask,vec3((p.z+10.)/20.,.5,2.),log2(uRes*.7)).rgb; diff+=skyAt(vec3(0.,1.,.001))*w*(.5+.5*n.y)*1.25; }
+  for(int i=0;i<2;i++){ float sd=i==0?-1.:1.,d=max(.05,1.45-sd*p.x); vec3 dir=normalize(vec3(sd*(d+.25),1.5-p.y,0.)); vec3 w=textureLod(uMask,vec3((p.z+n.z*.5+10.)/20.,.5,i==0?0.:1.),log2(uRes*(.5+d*.55))).rgb; w=max(w,vec3((i==0?uDoor.x:uDoor.y)*.8*smoothstep(1.9,.3,abs(p.z)))); float f=pow(max(0.,dot(n,dir)*.55+.45),1.5); vec3 up=uSide[i],dn=ltGround*.5+ltHorizon*.22; vec3 col=mix(dn,up,clamp(.55+n.y*.5,0.,1.))+day*.6; diff+=col*w*f*(3.1/(1.+d*d*.42)); }
+  { vec3 w=textureLod(uMask,vec3((p.z+10.)/20.,.5,2.),log2(uRes*.7)).rgb; diff+=uSide[2]*w*(.5+.5*n.y)*1.25; }
   if(uEnds.x<-10.05) diff+=skyAt(vec3(0.,.3,-1.))*.9*max(0.,.45-n.z*.55)*smoothstep(-6.,-9.6,p.z); if(uEnds.y>10.05) diff+=skyAt(vec3(0.,.3,1.))*.9*max(0.,.45+n.z*.55)*smoothstep(6.,9.6,p.z);
   diff+=day*1.15+ltHorizon*.05; diff*=ao;
   // Lamps.
-  for(int i=0;i<8;i++){ float w=uLamps[i].w; if(w<=0.) continue; vec3 d=uLamps[i].xyz-p; float q=dot(d,d); if(q>30.) continue; vec3 L=d*inversesqrt(q+1e-4); float at=w/(q+.12)*uLamp*(1.-q/30.); float nl=pow(max(0.,dot(n,L)*.7+.3),1.4); diff+=uLampTint*at*nl*.95*mix(ao,1.,.25);
+  for(int i=0;i<8;i++){ float w=uLamps[i].w; if(w<=0.) continue; vec3 d=uLamps[i].xyz-p; float q=dot(d,d); 
+    #ifdef LOW
+    if(q>10.) continue;
+    #else
+    if(q>30.) continue;
+    #endif
+    vec3 L=d*inversesqrt(q+1e-4); float at=w/(q+.12)*uLamp*(1.-q/30.); float nl=pow(max(0.,dot(n,L)*.7+.3),1.4); diff+=uLampTint*at*nl*.95*mix(ao,1.,.25);
     #ifndef LOW
     vec3 H=normalize(L+V); spec+=uLampTint*F0*at*pow(max(dot(n,H),0.),min(shin,900.))*nrm*.35;
     #endif
   }
   // Mirrors: polish shows the windows and the room.
   float fr=pow(1.-NV,5.); vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*fr; vec3 R=reflect(-V,n);
-  if(rough<.62){ vec3 e=roomSeen(o,R,log2(max(1.,uRes*rough*rough*1.6)),rough<.36); spec+=e*F*mix(1.,ao,.6)*(1.-smoothstep(.4,.62,rough)); }
+  
+  #ifdef LOW
+  if(rough<.3){
+  #else
+  if(rough<.62){
+  #endif
+   vec3 e=roomSeen(o,R,log2(max(1.,uRes*rough*rough*1.6)),rough<.36); spec+=e*F*mix(1.,ao,.6)*(1.-smoothstep(.4,.62,rough)); }
   vec3 c=s.c*(1.-s.m)*diff+spec; c+=s.c*s.sheen*pow(1.-NV,2.5)*diff*.7; if(s.m>.5) c+=s.c*diff*.12;
   c+=s.c*s.g*(.10+uLamp);
   // Under water the light ripples.
@@ -255,11 +279,16 @@ void main(){
 }`;
 
 function base(room: Room | null) {
-  const u = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, { uCar: { value: new Matrix4() }, uNext: { value: new Matrix4() }, uRes: { value: 51 }, uWall: { value: new Color() }, uCeil: { value: new Color() }, uEnds: { value: new Vector2(-10, 10) } }]) as Record<string, { value: unknown }>; Object.assign(u, live);
+  const u = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, { uCar: { value: new Matrix4() }, uNext: { value: new Matrix4() }, uRes: { value: 51 }, uWall: { value: new Color() }, uCeil: { value: new Color() }, uEnds: { value: new Vector2(-10, 10) }, uSide: { value: [new Color(), new Color(), new Color()] } }]) as Record<string, { value: unknown }>; Object.assign(u, live);
   u.uMask = { value: room?.mask ?? null }; u.uVol = { value: room?.vol ?? null }; u.uLamps = { value: room?.lamps ?? Array.from({ length: 8 }, () => new Vector4()) }; u.uPal = { value: (room?.pal ?? ['#333', '#444', '#555', '#666']).map((c) => new Color(c)) }; u.uTints = { value: TINTS.map((c) => new Color(c)) };
   if (room) { (u.uWall.value as Color).set(room.wall); (u.uCeil.value as Color).set(room.ceil); (u.uEnds.value as Vector2).set(...room.ends); u.uRes.value = room.high ? 51.2 : 25.6; } return u;
 }
 const make = (room: Room | null, frag: string, o: { defines?: Record<string, string>; glass?: boolean; name: string }) => { const m = new ShaderMaterial({ name: o.name, uniforms: base(room), vertexShader: VERT, fragmentShader: frag, lights: true, fog: true, clipping: true, vertexColors: true, side: DoubleSide, defines: { ...(room && !room.high ? { LOW: '' } : {}), ...o.defines } }); if (o.glass) { m.transparent = true; m.premultipliedAlpha = true; m.depthWrite = false; m.side = FrontSide; m.side = DoubleSide; m.forceSinglePass = true; } return m; };
+const _d = new Vector3(), _s = new Color();
+/** Sky colour in a direction, as SKY_GLSL has it. */
+function skyColour(d: Vector3, out: Color) { const u = styleUniforms, up = Math.max(0, d.y), dn = Math.max(0, -d.y), sd = Math.max(0, d.dot(u.ltSunDir.value)), k = Math.min(1, Math.abs(d.y) / 0.5), low = 1 - k * k * (3 - 2 * k); out.copy(u.ltHorizon.value).lerp(u.ltZenith.value, 1 - (1 - up) ** 2.6).lerp(u.ltGround.value, 1 - (1 - dn) ** 4); const g = u.ltGlow.value; return out.add(_s.copy(u.ltSunColor.value).multiplyScalar(g.x * (sd ** g.y * 0.55 + sd ** 2.5 * 0.22 * low))); }
+/** Call before a room is drawn: what the sky looks like out of each side, in the space being drawn now. */
+export function lookOut(m: ShaderMaterial, car: Matrix4) { const c = m.uniforms.uSide.value as Color[]; skyColour(_d.set(-0.912, 0.41, 0).transformDirection(car), c[0]); skyColour(_d.set(0.912, 0.41, 0).transformDirection(car), c[1]); skyColour(_d.set(0, 1, 0).transformDirection(car), c[2]); m.uniformsNeedUpdate = true; }
 export const cabinMaterial = (r: Room) => make(r, CABIN, { name: 'train-cabin' });
 export const guestMaterial = (r: Room) => make(r, CABIN, { name: 'train-guest', defines: { GUEST: '' } });
 export const hullMaterial = (r: Room) => make(r, HULL, { name: 'train-hull' });
