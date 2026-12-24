@@ -88,11 +88,11 @@ export default defineWorld({
       { name: 'the mail carriage', at: [-154, 1.2, 264.5], look: [-154, 2, 254], via: 'jump' },
       { name: 'the hanging train', at: [-1.2, H(80) - 2.35, 80], look: [-1.2, H(60) - 1.2, 60], via: 'jump' },
       { name: 'the great crane', at: [-20, 52.2, 96], look: [0, 46, -70], via: 'jump' },
-      { name: 'the clock room', at: [-16, 62, -82], look: [6, 70, -73], via: 'jump' },
+      { name: 'the clock room', at: [16.6, 62, -83.4], look: [-6, 67.5, -74], via: 'jump' },
       { name: 'dawn, the chorus', at: [-8, 1.2, 62], look: [0, 32, -70], via: 'jump', before: () => hush(() => { lights.light(1, undefined, true); jumpDawn(24); }) },
       { name: 'dawn, the sun', at: [-3.4, 1.2, 20], look: [0, 9, -70], via: 'jump', before: () => hush(() => jumpDawn(50)) },
       { name: 'morning from the clock', at: [26, 39.5, -65.6], look: [-20, 44, 60], via: 'jump', before: () => hush(() => jumpDawn(D.end)) },
-      { name: 'morning in the yard', at: [-124, 64, 206.6], look: [60, 20, 330], via: 'jump' },
+      { name: 'morning over the yard', at: [22, 52.2, 98.2], look: [6, 8, 420], via: 'jump' },
       { name: 'morning at the end', at: [6, -0.6, -340], look: [0, 6, -520], via: 'jump' },
     ];
 

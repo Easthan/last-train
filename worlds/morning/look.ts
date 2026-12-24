@@ -48,6 +48,8 @@ float awake(vec2 p, float h){ float w = 0.0; for (int i = 0; i < 6; i++) if (uWa
 const FRAG_COLOR = `#include <color_fragment>
   vec3 mGlow = vec3(0.0); float kd = vK.x + 0.5; vec3 wn = normalize(vWN);
   { vec2 q = abs(wn.y) > .7 ? vWP.xz : vec2(vWP.x + vWP.z, vWP.y); diffuseColor.rgb *= .78 + .28 * mn(q * .45) + .18 * mn(q * 2.3); }
+  float wet = 0.0; if (kd < 1.0 && vK.y > .5 && wn.y > .9) { vec2 q = vec2(vWP.x * .72, vWP.z * .42); q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q), aa = fwidth(q) * 1.2; float j = smoothstep(.0, .02 + aa.x, min(f.x, 1. - f.x)) * smoothstep(.0, .012 + aa.y, min(f.y, 1. - f.y)), far = clamp(max(aa.x, aa.y) * 1.4, 0., 1.);
+    diffuseColor.rgb *= mix(mix(.5, .86 + .26 * mh(id), j), .92, far); wet = smoothstep(.42, .72, mn(vWP.xz * .16) * .7 + mn(vWP.xz * .6) * .3) * .85 + .15; diffuseColor.rgb *= 1. - .35 * wet * (1. - uDawn * .6); }
   if (kd > 5.0 && kd < 6.0) { // a carriage side: its windows are drawn here
     if (abs(vLP.x) > 1.45 && vLP.y > 1.9 && vLP.y < 3.35) { float z = vLP.z / 1.62, cell = floor(z), f = fract(z), aa = clamp(fwidth(z) * 1.6, 0.0, 1.0);
       float mz = smoothstep(.12, .17, f) * smoothstep(.88, .83, f), my = smoothstep(2.05, 2.12, vLP.y) * smoothstep(3.2, 3.12, vLP.y), m = mix(mz, .68, aa) * my; if (abs(cell + .5) < 1.0) m = 0.0;
@@ -72,6 +74,9 @@ const FRAG_EMIT = `#include <emissivemap_fragment>
       else if (r > 39. && r < 60.) { vec2 id = vec2(floor(g), step(48., r)); float h = mh(id + 3.); vec3 pc = h < .2 ? vec3(1.5, .5, .32) : h < .42 ? vec3(1.5, 1., .36) : h < .6 ? vec3(1.3, .42, .62) : h < .8 ? vec3(.35, .75, 1.4) : vec3(.75, .48, 1.4); L = pc * 1.25; k = smoothstep(.0, .1 + soft, fract(g)) * smoothstep(1., .9 - soft, fract(g)) * smoothstep(39., 40., r) * smoothstep(60., 59., r) * (1. - smoothstep(.9, .2, abs(r - 48.))); }
       if (q.y > 17.5) { float nl = max(dot(wn, ltSunDir) * (gl_FrontFacing ? 1. : -1.), 0.); mSun = L * k * smoothstep(.3, .85, uDawn) * (.25 + 1.9 * nl); } }
     totalEmissiveRadiance += diffuseColor.rgb * (lamp + mSun * ltSunColor * 1.5) + mGlow;
+    if (wet > 0. && vWP.z > -68.) { vec3 n2 = normalize(vec3((mn(vWP.xz * 1.7) - .5) * .02, 1., (mn(vWP.xz * 1.3 + 7.) - .5) * .05)), R = reflect(-V, n2); float fr = .05 + .95 * pow(1. - max(dot(V, n2), 0.), 4.); vec3 rc = mix(ltHorizon, ltZenith, 1. - pow(1. - clamp(R.y, 0., 1.), 2.6)) * .55; vec4 dm = mDome(R); rc = mix(rc, dm.rgb * uDome * .6, dm.a);
+      if (R.z < -.05) { float t = (-70. - vWP.z) / R.z; vec2 c = vWP.xy + R.xy * t - vec2(0., 50.); float r = length(c), sf = 1. + t * .035; if (c.y < -32.4) { rc *= smoothstep(-31., -34., c.y) * -.7 + 1.; } float a = mod(atan(c.x, c.y) * .95492966 + 6., 6.); vec3 dc = ltHorizon * 1.7 + vec3(.05, .055, .07); for (int i = 0; i < 6; i++) { float dd = abs(mod(a - float(i) - .5 + 3., 6.) - 3.); dc = mix(dc, uHor[i] * 1.05, smoothstep(.55, .45, dd) * smoothstep(0., .5, uPour[i])); } dc = mix(dc, vec3(1.7, 1.15, .7), uDawn); rc = mix(rc, dc, smoothstep(33. + sf, 32. - sf, r) * (1. - .3 * smoothstep(sf, 0., abs(r - 26.)))); }
+      totalEmissiveRadiance += rc * fr * wet * 1.15; }
     if (isRail > .5) { float fr = pow(1.0 - max(dot(V, vec3(0., 1., 0.)), 0.0), 3.0); vec3 R = reflect(-V, vec3(0., 1., 0.)); totalEmissiveRadiance += (ltHorizon * (.18 + 1.0 * fr) * vK.y + ltSunColor * pow(max(dot(R, ltSunDir), 0.0), 24.0) * 1.6 + lamp * .22) * smoothstep(.2, .7, wn.y); } }`;
 const FRAG_FOG = `#ifdef USE_FOG
     { float d = length(vLtRel); vec3 dir = vLtRel / max(d, 1e-4); float k = max(ltFog.y, 1e-5), a = k * (cameraPosition.y - ltFog.z), b = k * vLtRel.y;
