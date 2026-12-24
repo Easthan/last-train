@@ -140,7 +140,7 @@ const def: PassageDef = {
     const basalt = sky.matte({ side: 2 }, { rim: 0.35, head: `uniform vec4 uC; uniform vec3 uDoorA, uDoorB;`, uniforms: { uC: { value: new Vector4(C.x, h, C.z, yL(len1 + lenS * 0.6)) }, uDoorA: { value: tr.offFlat(sTube - 45, 0, 4) }, uDoorB: { value: tr.offFlat(sTube + 60, 0, 4) } }, headFrag: LAVA + RELIEF, fragment: `
       { vec2 e = vKW.xz - uC.xz; float a = atan(-e.y, e.x * uC.y), up = vKW.y - (${LAKE.toFixed(1)}), kd = length(vKRay); vec3 dA = vKW - uDoorA, dB = uDoorB - uDoorA; if (length(dA - dB * clamp(dot(dA, dB) / dot(dB, dB), 0.0, 1.0)) < 15.5) discard;
         float g = 0.0; ${FALLS.map(([b, y, w]) => `{ float q = a - ${wrap(b).toFixed(3)}; q -= floor(q / 6.28319 + 0.5) * 6.28319; g += exp(-abs(q) * ${(230 / (w * 1.8)).toFixed(2)}) * smoothstep(${(y + 40).toFixed(1)}, ${(y - 20).toFixed(1)}, vKW.y); }`).join(' ')}
-        float inn = smoothstep(4.0, 14.0, length(e) - 268.0 + 42.0 * smoothstep(-60.0, 240.0, vKW.y)) * step(vKW.y, 262.0);
+        float inn = smoothstep(4.0, 14.0, length(e) - 268.0 + 42.0 * smoothstep(-60.0, 240.0, vKW.y)) * (1.0 - (1.0 - step(2.62, a) * 1.0) * step(-0.98, a) * step(170.0, vKW.y));
         float w = kn(vKW * 0.02) * 9.0, band = vKW.y * 0.16 + w; gl_FragColor.rgb *= mix(vec3(0.72, 0.7, 0.86), vec3(1.3, 1.04, 0.92), kh(vec3(floor(band), 2.0, 4.0)) * 0.6 + 0.4 * smoothstep(0.0, 1.0, fract(band)));
         gl_FragColor.rgb *= relief(vKW * vec3(1.0, 2.0, 1.0), 24.0, 2.0) * relief(vKW * vec3(1.0, 1.7, 1.0), 5.5, 1.8); if (kd < 120.0) gl_FragColor.rgb *= mix(1.0, relief(vKW, 1.1, 1.8), smoothstep(120.0, 20.0, kd));
         float ck = abs(kn(vKW * 0.05) - 0.5 + 0.09 * (kn(vKW * 0.33) - 0.5)); float ember = smoothstep(0.02, 0.0, ck) * smoothstep(0.45, 0.75, kn(vKW * 0.013 + 5.0) + 0.45 * exp(-up / 70.0) - 0.05);
@@ -148,18 +148,19 @@ const def: PassageDef = {
         gl_FragColor.rgb += vec3(1.0, 0.27, 0.05) * (exp(-up / 60.0) * 0.8 * (1.0 - 0.5 * inn) + g * 0.55) * (0.05 + gl_FragColor.rgb * 5.0) + hot(ember * (0.42 + 0.15 * sin(kTime + w))) * (1.0 - 0.6 * inn);
         float deep = smoothstep(18.0, 85.0, length(e) - 268.0 + 42.0 * smoothstep(-60.0, 240.0, vKW.y)); float fl = max(0.0, normalize(normal).y); vec3 cool = vKW.y > uC.w ? vec3(0.62, 0.42, 0.62) : vec3(0.2, 0.62, 0.6);
         vec3 hall = mix(vec3(dot(gl_FragColor.rgb, vec3(0.5, 0.4, 0.1))), gl_FragColor.rgb, 0.45) * 1.5 * mix(vec3(1.25, 0.62, 0.34), cool * 0.62, clamp(deep * 0.75 + 0.45 * kn(vKW * 0.03) - 0.1, 0.0, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, hall, inn); }` });
-    const crest = (a: number) => { const e = wrap(a - aNotch) * 262; return lerp(252.2, RIM + 34 + 26 * fbm(Math.cos(a) * 3, Math.sin(a) * 3, 5, 3), smooth(40, 95, Math.abs(e + 4))); };
-    { const NU = low ? 200 : 300, up = low ? 15 : 22, dn = low ? 15 : 22, parts = 12, NG = 13, NV = 5 + up + NG + dn;
+    const crest = (a: number) => { const e = wrap(a - aNotch) * 262; return lerp(252.2, RIM + 34 + 26 * fbm(Math.cos(a) * 3, Math.sin(a) * 3, 5, 3), smooth(40, 95, e < 0 ? -e * 0.55 : e)); };
+    { const NU = low ? 192 : 300, up = low ? 15 : 22, dn = low ? 15 : 22, parts = 12, NG = 13, NV = 5 + up + NG + dn;
       const rockR = (a: number, y: number, y0: number) => { const ca = Math.cos(a), sa = Math.sin(a), n = 20 * fbm(ca * 5, sa * 5, y * 0.009, 3) + 9 * (ridge(ca * 7 + 20, sa * 7 + y * 0.02, 3) - 0.5) + 8 * (Math.abs(((y / 34 + noise2(ca * 4 + 9, sa * 4) * 3) % 1 + 1) % 1 - 0.5) * 2 - 0.5); return Math.max(wallR(y) - 4, wallR(y) + n * smooth(6, 40, Math.abs(y - y0))); };
       for (let q = 0; q < parts; q++) {
         const g = sheet(NU / parts, NV, (u, v, o) => {
           const a = 2.05 + ((q + u) / parts) * TAU, ca = Math.cos(a), sa = Math.sin(a), cr = crest(a), k = Math.round(v * NV), y0 = yt(a), D = dep(a), z = Math.min(1, D / 60), T = Math.min(cr - 10, y0 + 27 + 6 * noise2(ca * 8, sa * 8 + 2));
           let y: number, R: number;
-          if (k < 5) { y = cr - [46, 22, 7, 0, 2.5][k]; R = [312, 296, 280, 266, 250][k] + 7 * fbm(ca * 6, sa * 6, k, 2); }
+          if (k < 5) { y = cr - [46, 22, 7, 0, 2.5][k]; R = [312, 296, 280, 266, 250][k] + 7 * fbm(ca * 6, sa * 6, k, 2); if (k < 4) R = lerp(R, 268 - k * 4, a > TAU ? bump(1.1, 1.4, 2.1, 2.2, a - TAU) : bump(1.1, 1.4, 2.1, 2.2, a)); }
           else if (k < 5 + up) { y = lerp(cr - 9, T, (k - 5) / up); R = lerp(rockR(a, y, y0), 246, smooth(cr - 40, cr - 9, y)); }
           else if (k < 5 + up + NG) { const i = k - 5 - up, X = [0, 6, D * 0.4, D * 0.75, D * 0.97, D, D * 0.99, D * 0.64, D * 0.6, 15, 14, 5, 4][i] * (i > 8 ? z : 1), Yp = [T - y0, T - y0 + 3, T - y0 + 9, T - y0 + 5, 21, 14, 7, 7, 0.4, -0.4, -4.5, -4.5, -2][i];
             y = y0 + lerp(lerp(T - y0, -2, i / (NG - 1)), Yp, z); R = wallR(y0) + X + (i > 1 && i < 8 ? 5 * fbm(a * 30, i * 1.3, 2, 2) * z : 0); if (T < y0 + 12) R = Math.max(R, 246); }
           else { const t = (k - 5 - up - NG + 1) / dn; y = lerp(y0 - 2, LAKE - 8, t); R = rockR(a, y, y0) - 12 * smooth(0.94, 1, t); }
+          if (k >= 5 && a > 2.05 && a < 2.55) R = Math.max(R, 14 + Math.min(248, a < 2.24 ? lerp(258, 226, (a - 2.08) / 0.16) : lerp(226, 211, (a - 2.24) / 0.18)));
           o.copy(pol(a, R, y));
         });
         const s = new Shape().add(g, {}, (p) => { const b = noise3(p.x * 0.03, p.y * 0.03, p.z * 0.03); return col('#3f3946', '#7d6c7a', b).lerp(col('#8a5648', '#a06a4c', 0.5), 0.5 * smooth(0.55, 0.8, noise2(p.y * 0.03, 4))); });
@@ -215,7 +216,7 @@ const def: PassageDef = {
       // Falls inside the gallery drop into the river of fire, just beyond the glass.
       for (const t of w ? [0.2, 0.55, 0.86] : [0.3, 0.7]) { const s = lerp(s0, s1, t); if (depS(s) > 45) inner.push([s, sd]); }
       // Cold blue lanterns on the open side, so the eye can follow the line all the way round and down.
-      const post = new Shape(); for (let s = s0 + 6; s < s1; s += 34) { const p = at(s, -4.9, 0, sd); if (tr.dist(p) < 4.6) continue; post.box(0.22, 1.5, 0.22, { p: p.clone().setY(p.y - 0.3) }, '#1c1a20').box(0.6, 0.6, 0.6, { p: p.clone().setY(p.y + 0.6) }, '#bff4ff'); lamp.push({ p: p.setY(p.y + 0.6), size: 1.7, color: '#59d4ff' }); }
+      const post = new Shape(); for (let s = s0 + 6; s < s1; s += 34) { const p = at(s, -7, -0.9, sd); if (tr.dist(p) < 6) continue; post.box(0.22, 1.5, 0.22, { p: p.clone().setY(p.y - 0.3) }, '#1c1a20').box(0.6, 0.6, 0.6, { p: p.clone().setY(p.y + 0.6) }, '#bff4ff'); lamp.push({ p: p.setY(p.y + 0.6), size: 1.3, color: '#59d4ff' }); }
       sp.mesh(post.build(), sky.matte({}, { glowVertex: 0.7 }), {}, inS, 200);
     }
     halos(sp, lamp, { s: inS, reach: 200, core: 0.08 }); halos(sp, fire, { s: inS, reach: 200, core: 0.02 }); void smoke;
@@ -248,7 +249,7 @@ const def: PassageDef = {
     // ---- The crossing. A viaduct on hexagonal piers, winding in one S round the hanging forge and the lamp spire.
     { const s = new Shape(), lit: Puff[] = [], a = sA + 40, b = sB - 40, wl = pol(A1 - 1.62, 62, LAKE), n = Math.round((b - a) / 5.5);
       for (let i = 0; i <= n; i++) { const q = lerp(a, b, i / n), f = tr.at(q), k = Math.abs(((q - a) / 92) % 1 - 0.5) * 2, hh = 1.4 + 13 * k ** 4 + 3 * k * k; s.box(6, 1, 5.8, { p: tr.off(q, 0, -1.3), q: f.quat }, '#5a4a52').box(3.4, hh, 5.7, { p: tr.off(q, 0, -1.8 - hh / 2), q: f.quat }, '#3c323c'); for (const x of [-3.3, 3.3]) s.box(0.35, 0.8, 5.7, { p: tr.off(q, x, -0.7), q: f.quat }, '#7a6468');
-        if (i % 6 === 0) for (const x of [-4.6, 4.6]) { s.box(0.2, 2, 0.2, { p: tr.off(q, x, -0.3), q: f.quat }, '#1b181d').box(0.55, 0.6, 0.55, { p: tr.off(q, x, 0.9) }, '#bff4ff'); lit.push({ p: tr.off(q, x, 0.9), size: 1.8, color: '#59d4ff' }); } }
+        if (i % 6 === 0) for (const x of [-6.5, 6.5]) { s.box(4, 0.3, 0.4, { p: tr.off(q, x * 0.7, -1.4), q: f.quat }, '#3c323c').box(0.2, 1.6, 0.2, { p: tr.off(q, x, -0.6), q: f.quat }, '#1b181d').box(0.5, 0.55, 0.5, { p: tr.off(q, x, 0.4) }, '#bff4ff'); lit.push({ p: tr.off(q, x, 0.4), size: 1.4, color: '#59d4ff' }); } }
       for (let q = a + 0; q <= b; q += 92) { const t = tr.offFlat(q, 0, -12), H = t.y - LAKE; let ok = Math.hypot(t.x - wl.x, t.z - wl.z) > 40; for (let y = 24; y < H; y += 12) if (tr.dist(t.clone().setY(t.y - y)) < 15) ok = false; if (!ok) continue;
         for (let k = 0; k < 3; k++) { const o = (k / 3) * TAU; s.cyl(2.6, 4.2, H + 8 - k * 9, { p: [t.x + Math.cos(o) * 2.6, LAKE + (H - 8 - k * 9) / 2, t.z + Math.sin(o) * 2.6] }, (p) => col('#7a3a2c', '#453a48', smooth(LAKE, LAKE + 110, p.y)), 6); } }
       await ctx.breathe();
@@ -326,7 +327,7 @@ const def: PassageDef = {
     // Causeway: hexagonal stacks standing in the lake, and on one of them somebody fishing.
     { const s = new Shape(), at: Puff[] = []; const hex = (p: Vector3, w: number, top: number) => s.cyl(w, w * 1.1, top - LAKE + 6, { p: [p.x, (top + LAKE - 6) / 2, p.z], r: [0, noise2(p.x, p.z) * 2, 0] }, (q) => col('#6b3a30', '#3a3038', smooth(LAKE, LAKE + 14, q.y)), 6);
       for (let q = sOut + 8; q < sTube + 10; q += 9) { const f = tr.at(q); hex(f.p.clone().addScaledVector(f.right, -0.4 + Math.sin(q)), 6.2, f.p.y - 1); for (let j = 0; j < 2; j++) { const x = r.sign() * r.range(9, 26); hex(f.p.clone().addScaledVector(f.right, x).setY(0), r.range(2.4, 5), LAKE + r.range(2, 15)); } }
-      for (let i = 0; i < 60; i++) { const a = r() * TAU, p = pol(a, r.range(200, 246), 0); if (tr.dist(p.clone().setY(LAKE + 20)) > 20) hex(p, r.range(4, 9), LAKE + r.range(4, 34) * r()); }
+      for (let i = 0; i < (low ? 60 : 130); i++) { const a = r() * TAU, d = r.range(200, 256), p = pol(a, d, 0), k = Math.min(...[10, 25, 40, 55, 70].map((y) => tr.dist(p.clone().setY(LAKE + y)))); if (k > 20) hex(p, r.range(3, 7), LAKE + (d > 236 ? r.range(18, 62) : r.range(4, 34) * r())); }
       const f = tr.at(sMid + 62), b = f.p.clone().addScaledVector(f.right, -h * 21); b.y = LAKE + 17; hex(b, 6, b.y); const H = (x: number, y: number, z: number) => new Vector3(b.x + x, b.y + y, b.z + z);
       s.box(3, 2.4, 3, { p: H(2, 1.2, 1.5) }, '#7a5b45').cone(2.9, 1.7, { p: H(2, 3.2, 1.5), r: [0, 0.78, 0] }, '#3a2c2c', 4).cyl(0.3, 0.55, 1.2, { p: H(-3, 1, -1) }, '#d8c7a0').ball(0.34, { p: H(-3, 1.9, -1) }, '#e9c39a', 1).cone(0.75, 0.45, { p: H(-3, 2.25, -1) }, '#e0d2a4', 9).beam(H(-3.2, 1.2, -1.2), H(-8.5, 4.6, -4), 0.12, '#d8c7a0').beam(H(-8.5, 4.6, -4), H(-9.2, -17, -4.4), 0.05, '#fff2d0');
       at.push({ p: H(0.3, 1.6, 1.2), size: 1.6, a: 1, color: '#8fe8ff' }, { p: H(-9.2, -14, -4.4), size: 3, a: 0.8, color: '#ffd08a' });
