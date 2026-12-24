@@ -14,7 +14,7 @@ export const WINDOWS: Win[][] = [
   [...both(-7.55, 2.2, 0.62, 1.98, 2.25), ...both(-5.0, 2.2, 0.62, 1.98, 2.25), ...both(-2.55, 1.9, 0.62, 1.98, 2.25), ...trio.map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.96, head: 2.22 })), ...trio.map((z): Win => ({ side: 1, z, w: 1.0, sill: 1.05, spring: 1.55, head: 2.05, tint: 'port' }))],
   [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.2, 0.8, 1.98, 2.26, 'fan')),
   [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.9, 1.96, 2.23)).filter((w) => !(w.side === 1 && w.z > 3 && w.z < 8)),
-  [...[-8.28, -5.5, -2.72, ...trio].map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.96, head: 2.22 })), ...[-7.6, -3.45, 3.45, 7.6].map((z): Win => ({ side: 1, z, w: 1.5, sill: 0.9, spring: 1.94, head: 2.2 }))],
+  [...[-8.28, -5.5, -2.72, ...trio].map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.96, head: 2.22 })), ...[-6.9, -3.2, 3.2].map((z): Win => ({ side: 1, z, w: 1.5, sill: 0.9, spring: 1.94, head: 2.2 }))],
   [...[-8.6, -6.6, -4.6, -2.6, 2.6, 4.6, 6.6].flatMap((z) => both(z, 1.82, 0.62, 1.98, 2.24)), ...both(8.12, 0.86, 0.62, 1.98, 2.24)],
 ];
 
@@ -31,14 +31,14 @@ export const SEATS: Seat[] = [
   { id: 'saloon-c', car: 1, p: [-1.0, 0.44, -6.6], yaw: -H, kind: 'sofa' }, { id: 'saloon-d', car: 1, p: [-1.0, 0.44, -5.4], yaw: -H, kind: 'sofa' },
   { id: 'saloon-e', car: 1, p: [-0.98, 0.46, 3.4], yaw: BACK, kind: 'armchair' }, { id: 'saloon-f', car: 1, p: [-0.98, 0.46, 5.6], yaw: 0, kind: 'armchair' },
   ...TABLES2.flatMap((z, i) => ([-1, 1] as const).flatMap((s): Seat[] => [{ id: `dine-${i}${s < 0 ? 'l' : 'r'}-f`, car: 2, p: [s * 1.0, 0.47, z - 0.72], yaw: BACK, kind: 'chair' }, { id: `dine-${i}${s < 0 ? 'l' : 'r'}-b`, car: 2, p: [s * 1.0, 0.47, z + 0.72], yaw: 0, kind: 'chair' }])),
-  ...[3.4, 4.6, 5.8, 7.0].map((z, i): Seat => ({ id: `bar-${i}`, car: 2, p: [-0.02, 0.72, z], yaw: -H, kind: 'stool' })),
-  { id: 'berth-1', car: 3, p: [0.95, 0.46, -6.2], yaw: 0, kind: 'sofa' }, { id: 'berth-2', car: 3, p: [0.95, 0.46, -2.05], yaw: 0, kind: 'sofa' }, { id: 'berth-3', car: 3, p: [0.95, 0.46, 4.85], yaw: 0, kind: 'sofa' },
+  ...[3.4, 4.6, 5.8, 7.0].map((z, i): Seat => ({ id: `bar-${i}`, car: 2, p: [0.04, 0.72, z], yaw: -H, kind: 'stool' })),
+  { id: 'berth-1', car: 3, p: [0.86, 0.46, -5.54], yaw: 0, kind: 'sofa' }, { id: 'berth-2', car: 3, p: [0.86, 0.46, -1.8], yaw: 0, kind: 'sofa' }, { id: 'berth-3', car: 3, p: [0.86, 0.46, 4.54], yaw: 0, kind: 'sofa' },
   { id: 'garden-l', car: 4, p: [-1.0, 0.45, 5.0], yaw: -H, kind: 'bench' }, { id: 'garden-r', car: 4, p: [1.0, 0.45, 5.0], yaw: H, kind: 'bench' },
   { id: 'tail-l', car: 4, p: [-0.95, 0.45, 8.7], yaw: -H - 0.5, kind: 'bench' }, { id: 'tail-r', car: 4, p: [0.95, 0.45, 8.7], yaw: H + 0.5, kind: 'bench' }, { id: 'tail-c', car: 4, p: [0, 0.45, 9.35], yaw: 0, kind: 'bench' },
 ];
 export const SPOTS: Spot[] = [
   { id: 'cello', car: 1, p: [0.8, 0, 2.4], yaw: H, size: [1.3, 2.1, 1.1], kind: 'floor' },
-  { id: 'lost-shelf', car: 3, p: [1.4, 0, 7.6], yaw: H, size: [2.4, 2.1, 0.35], kind: 'wall' },
+  { id: 'lost-shelf', car: 3, p: [1.4, 0, 6.85], yaw: H, size: [2.4, 2.1, 0.35], kind: 'wall' },
   { id: 'jar-shelf', car: 4, p: [1.3, 0.74, -7.6], yaw: H, size: [1.9, 0.5, 0.22], kind: 'shelf' },
   { id: 'guard-1', car: 1, p: [-0.95, 0, -1.75], yaw: -H, size: [0.6, 1.9, 0.6], kind: 'stand' }, { id: 'guard-2', car: 2, p: [-1.0, 0, 1.75], yaw: -H, size: [0.6, 1.9, 0.6], kind: 'stand' }, { id: 'guard-3', car: 4, p: [-0.95, 0, 1.75], yaw: -H, size: [0.6, 1.9, 0.6], kind: 'stand' },
   { id: 'saloon-table-a', car: 1, p: [1.08, 0.62, -6.0], yaw: H, size: [0.55, 0.4, 0.55], kind: 'table' }, { id: 'saloon-table-b', car: 1, p: [-1.08, 0.62, 4.5], yaw: -H, size: [0.55, 0.4, 0.55], kind: 'table' },

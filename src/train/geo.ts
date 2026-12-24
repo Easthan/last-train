@@ -21,7 +21,9 @@ export class Geo {
   private P: number[] = []; private N: number[] = []; private C: number[] = []; private S: number[] = []; private A: number[] = []; private I: number[] = [];
   private stack: Matrix4[] = [new Matrix4()]; private an: [number, number, number, number] = [0, 0, 0, 0];
   /** Boxes for walking into, in car-local space: [min, max]. */
-  readonly solids: { min: P3; max: P3; ry?: number }[] = [];
+  readonly solids: { min: P3; max: P3 }[] = [];
+  /** Slanted boards at foot level that turn a walker aside instead of stopping them: [x0, z0, x1, z1]. */
+  readonly guides: [number, number, number, number][] = [];
   /** 1 on a PC, lower on a phone: scales how finely round things are cut. */
   constructor(readonly detail: number) {}
   get triangles() { return this.I.length / 3; }
@@ -33,7 +35,7 @@ export class Geo {
   moving(a: Anim, pivot: P3, fn: () => void) { const old = this.an, p = new Vector3(...pivot); if (a !== 'door' && a !== 'joint') p.applyMatrix4(this.top); this.an = [p.x, p.y, p.z, ANIM[a]]; fn(); this.an = old; }
   vert(p: Vector3, n: Vector3, s: Style, raw = false) {
     const m = this.top; if (!raw) { p = _v.copy(p).applyMatrix4(m); n = _n.copy(n).transformDirection(m); }
-    this.P.push(p.x, p.y, p.z); this.N.push(n.x, n.y, n.z); _c.set(s.c).convertLinearToSRGB(); this.C.push(_c.r, _c.g, _c.b); this.S.push(s.r ?? 0.8, s.m ?? 0, PAT[s.p ?? 'none'] / 255, Math.min(1, (s.g ?? 0) / 4)); this.A.push(...this.an); return this.P.length / 3 - 1;
+    this.P.push(p.x, p.y, p.z); this.N.push(n.x, n.y, n.z); _c.set(s.c).convertLinearToSRGB(); this.C.push(_c.r, _c.g, _c.b); this.S.push(s.r ?? 0.8, s.m ?? 0, PAT[s.p ?? 'none'] / 255, Math.min(1, (s.g ?? 0) / 4)); if (this.an[3] === ANIM.joint) this.A.push(Math.max(0, Math.min(1, p.z - 10)), 0, 0, ANIM.joint); else this.A.push(...this.an); return this.P.length / 3 - 1;
   }
   tri(a: number, b: number, c: number) { this.I.push(a, b, c); }
   /** Add any three.js geometry. */

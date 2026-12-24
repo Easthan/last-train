@@ -29,6 +29,7 @@ export function createTrain(game: Game): TrainBody {
     const h = put(hull, hullMaterial(r), 'hull'), c = put(room, cabinMaterial(r), 'room'), w = put(glass, glassMaterial(r), 'glass'); h.castShadow = h.receiveShadow = c.receiveShadow = true; w.renderOrder = 6; detailed.push([c]); c.onBeforeRender = () => lookOut(c.material as ShaderMaterial, car.matrixWorld);
     if (i < CAR.count - 1) { const j = new Geo(k); gangway(j); const m = cabinMaterial(r), o = put(j, m, 'gangway'); o.receiveShadow = true; o.frustumCulled = false; o.onBeforeRender = () => lookOut(m, car.matrixWorld); joints.push(m); }
     for (const s of room.solids) { const b = new BoxGeometry(s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]); b.translate((s.max[0] + s.min[0]) / 2, (s.max[1] + s.min[1]) / 2, (s.max[2] + s.min[2]) / 2); walls.push(b); }
+    for (const [x0, z0, x1, z1] of room.guides) { const b = new BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 2, 0.06); b.rotateY(-Math.atan2(z1 - z0, x1 - x0)); b.translate((x0 + x1) / 2, 1, (z0 + z1) / 2); walls.push(b); }
     physics.addGeometry(mergeGeometries(walls)!, new Matrix4().makeTranslation(0, 0, carZ(i)), { tag: 'carpet' }); cars.push(car); root.add(car); guests.push(guestMaterial(r));
   }
   const leaf = new BoxGeometry(0.12, 2.6, 1.66), leaves = ([-1, 1] as const).flatMap((s) => cars.map((_, i) => ({ s, c: physics.addGeometry(leaf, new Matrix4().makeTranslation(s * 1.48, 1.3, carZ(i))) })));

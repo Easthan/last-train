@@ -13,7 +13,7 @@ export function outline(w: Win, grow = 0, n = 10): Loop {
 /** Glazed openings in the ceiling: centre z, length along z, half width across. */
 export interface Sky { z: number; l: number; x: number }
 export const SKYLIGHTS: Sky[][] = [
-  [{ z: -6.2, l: 3.6, x: 0.42 }], [-6.9, -4.1, 4.1, 6.9].map((z) => ({ z, l: 1.9, x: 0.4 })), [-6.8, -3.9].map((z) => ({ z, l: 1.9, x: 0.36 })), [-7, -3.5, 3.5, 7].map((z) => ({ z, l: 0.9, x: 0.3 })), [-8.6, -6.6, -4.6, -2.6, 0, 2.6, 4.6, 6.6].map((z) => ({ z, l: z ? 1.84 : 2.9, x: 1.14 })),
+  [{ z: -6.2, l: 3.6, x: 0.42 }], [-6.9, -4.1, 4.1, 6.9].map((z) => ({ z, l: 1.9, x: 0.4 })), [-6.8, -3.9].map((z) => ({ z, l: 1.9, x: 0.36 })), [-7.2, -3.4, 3.4, 7.2].map((z) => ({ z, l: 0.9, x: 0.3 })), [-8.6, -6.6, -4.6, -2.6, 0, 2.6, 4.6, 6.6].map((z) => ({ z, l: z ? 1.84 : 2.9, x: 1.14 })),
 ];
 /** Glass doors: the pane within each leaf. */
 export const DOOR = { half: 0.8, head: 2.12, pane: { z0: 0.13, z1: 0.68, y0: 0.62, y1: 1.92 } };
