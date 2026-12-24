@@ -1,5 +1,5 @@
 // The Long Ladder: somebody moored the moon. The train climbs its anchor chain from the rain to the dark.
-import { BackSide, CatmullRomCurve3, Color, CustomBlending, Mesh, Quaternion, Matrix4, SphereGeometry, Vector3 } from 'three';
+import { BackSide, CatmullRomCurve3, Color, CustomBlending, Mesh, Quaternion, Matrix4, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { bump, cloudGeo, cloudMat, col, fbm, lerp, motes, noise3, PassageDef, Pose, Puff, puffs, rng, Score, seam, sheet, Shape, smooth, Space, Track, tube, warp } from '../kit';
 
 /** Lays the track from keys of [metres, turn per metre, climb in degrees, lean in degrees]: true circles, which go() cannot give. */
@@ -33,14 +33,14 @@ const PLANET_MAIN = /* glsl */ `
     vec3 e = p + vec3(uEye2.x, 0.0, uEye2.z);
     // a hurricane, wound up around its eye
     vec3 c = p - uStorm; c.y = 0.0; float r = length(c.xz) / (uH * 0.9 + 0.012), arm = 0.0, eye = 1.0;
-    float an = 5.5 * exp(-r * 1.15); vec2 z = mat2(cos(an), -sin(an), sin(an), cos(an)) * c.xz; e = mix(e, uStorm + vec3(z.x, 0.0, z.y) * 1.0, smoothstep(3.2, 1.2, r)); arm = smoothstep(3.0, 0.4, r); eye = smoothstep(0.06, 0.16, r);
+    float an = 4.6 * exp(-r * 1.3); vec2 z = mat2(cos(an), -sin(an), sin(an), cos(an)) * c.xz; e.xz += z - c.xz; arm = smoothstep(3.0, 0.4, r); eye = smoothstep(0.06, 0.16, r);
     float k = zoomNoise(e, foot), k2 = zoomNoise(e + vec3(kSunDir.x, 0.0, kSunDir.z) * uH * 0.045, foot);
     float cl = smoothstep(-0.12, 0.42, k + arm * 0.5) * eye, sh = clamp(0.5 + (k - k2) * 2.6, 0.0, 1.0);
     float day = dot(n, kSunDir), L = smoothstep(-0.16, 0.3, day), tw = exp(-(day - 0.02) * (day - 0.02) * 42.0);
     vec3 sun = mix(vec3(1.0, 0.95, 0.88), dawn * 1.25, tw) * (L + tw * 0.42);
     vec3 sea = vec3(0.012, 0.05, 0.12) + pow(max(dot(reflect(d, n), kSunDir), 0.0), 24.0) * sun * 0.35;
     vec3 g = mix(sea * (0.25 + L), (vec3(0.2, 0.25, 0.44) * 0.7 + sun * 1.15) * (0.35 + 0.85 * sh), cl);
-    float fl = step(0.985, kh(vec3(floor(kTime * 7.0), floor(e.xz * 1.6 / uH)))) * cl * (1.0 - L);
+    float fl = 0.0; { vec2 lc = e.xz * 1.3 / uH, li = floor(lc), lf = fract(lc) - 0.5; float T = kTime * 0.8 + kh(vec3(li, 4.0)) * 9.0; fl = step(0.86, kh(vec3(floor(T), li))) * exp(-fract(T) * 6.0) * exp(-dot(lf, lf) * 26.0) * cl * (1.0 - L) * smoothstep(0.02, 0.03, uH); }
     g += vec3(0.7, 0.75, 1.0) * fl * smoothstep(0.0, 0.3, k) * 1.3;
     float hz = 1.0 - exp(-0.09 * uShow / max(mu, 0.004) * (1.0 - 0.6 * smoothstep(0.0, 0.3, uH)));
     vec3 hc = mix(air * 0.8, dawn, tw * 0.8 + 0.2 * pow(toSun, 4.0)) * (0.10 + L * 0.8 + tw * 0.7) + vec3(0.30, 0.0, 0.22) * tw * (1.0 - tw) * 2.0 * (1.0 - smoothstep(0.004, 0.03, uH));
@@ -53,8 +53,8 @@ const PLANET_MAIN = /* glsl */ `
     float band = exp(-x * x * 0.35) * pow(toSun, 9.0) * 0.9, star = (pow(toSun, 1500.0) * 1.3 + pow(toSun, 60.0) * 0.5 + band) * uGold;
     // northern lights, seen from beside instead of below
     float az = atan(d.z, d.x), cu = kn(vec3(az * 5.0, kTime * 0.05, 3.0)), ry = 0.35 + 0.65 * kn(vec3(az * 90.0 + cu * 14.0, x * 0.3, kTime * 0.5));
-    float au = smoothstep(1.0, 1.7, x) * exp(-max(x - 1.6, 0.0) * 0.75) * smoothstep(0.3, 0.72, cu) * ry * (1.0 - smoothstep(-0.2, 0.05, day)) * uAur;
-    col = vec4(cc * g + mix(vec3(1.0, 0.36, 0.1), vec3(1.0, 0.8, 0.55), smoothstep(0.4, 1.4, star)) * star * 1.3 + mix(vec3(0.02, 1.0, 0.42), vec3(0.6, 0.08, 1.0), smoothstep(1.8, 4.2, x)) * au * 1.5, 1.0); float al = clamp(max(max(g * 1.15, star), au), 0.0, 1.0); col.rgb /= max(al, 0.02); col.a = al * uShow;
+    float au = smoothstep(1.0, 1.7, x) * exp(-max(x - 1.6, 0.0) * 0.75) * smoothstep(0.3, 0.72, cu) * ry * (1.0 - smoothstep(-0.2, 0.05, day)) * smoothstep(0.22, -0.06, d.y) * uAur;
+    col = vec4(cc * g + mix(vec3(1.0, 0.36, 0.1), vec3(1.0, 0.8, 0.55), smoothstep(0.4, 1.4, star)) * star * 1.3 + mix(vec3(0.02, 1.0, 0.42), vec3(0.6, 0.08, 1.0), smoothstep(1.8, 4.2, x)) * au * 1.5, 1.0); float al = clamp(max(max(g * 1.15 * smoothstep(0.002, 0.018, uH), star), au), 0.0, 1.0); col.rgb /= max(al, 0.02); col.a = al * uShow;
   }`;
 
 const def: PassageDef = {
@@ -106,7 +106,7 @@ const def: PassageDef = {
       const st = sunTo.clone().applyAxisAngle(new Vector3(0, 1, 0), 0.75 * hand);
       sp.onTick((_, t) => {
         const u = t.u, h = 0.0022 * Math.exp(2.7 * smooth(0.12, 0.72, u) + 0.3 * smooth(0.66, 0.84, u)); U.uH.value = h;
-        U.uShow.value = smooth(0.13, 0.22, u) * (u < in0 + 0.03 ? 1 : 0); U.uGold.value = bump(0.675, 0.745, 0.95, 0.99, u); U.uAur.value = bump(0.42, 0.54, 0.68, 0.76, u);
+        U.uShow.value = smooth(0.13, 0.22, u) * (u < in0 + 0.03 ? 1 : 0); U.uGold.value = bump(0.675, 0.745, 0.95, 0.99, u); U.uAur.value = bump(0.52, 0.6, 0.7, 0.77, u);
         U.uEye2.value.set(t.pos.x * 3e-6 + u * 0.01, 0, t.pos.z * 3e-6); U.uStorm.value.set(st.x * (h * 1.9 + 0.01), 1, st.z * (h * 1.9 + 0.01)); o.visible = U.uShow.value > 0;
       });
     }
@@ -141,7 +141,7 @@ const def: PassageDef = {
         const t = best + (i * PITCH) / mid, y = axis.getTangentAt(t), z = flat.clone().addScaledVector(y, -flat.dot(y)).normalize(), x = new Vector3().crossVectors(y, z);
         const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)); if (i & 1) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)); links.push({ p: axis.getPointAt(t), q, y: i });
       } }
-    sp.scatter(linkGeo, metal, links);
+    for (const m of sp.scatter(linkGeo, metal, links)) sp.onTick((_, t) => { m.visible = t.u < 0.955; });
     await ctx.breathe();
 
     // People live in the lower links: terraced houses in the curve of the iron, lanterns, and washing hung across the gap.
@@ -161,11 +161,13 @@ const def: PassageDef = {
       // a sagging line of lanterns from side to side
       for (let k = 0; k < 2; k++) { const y0 = -18 + k * 38, z = r.range(-8, 8); let last: Vector3 | null = null; for (let i = 0; i <= 12; i++) { const t = i / 12, p = local(l, lerp(-36, 36, t), y0 - 16 * 4 * t * (1 - t), z); if (Math.abs(l.y) < 1) break; if (last) town.beam(last, p, 0.25, '#3a2c30'); if (i % 2) { win.ball(0.9, { p: p.clone().add(new Vector3(0, -1, 0)) }, r.pick(['#ffb04a', '#ff7a5a', '#ffd98a']), 1); lamps.push({ p, size: 2.8, a: 0.4, color: '#ff8a34' }); } last = p; } }
     });
+    await ctx.breathe();
     // Second-ride secret: in the link the train threads, a painter hangs in a cradle, halfway through gilding the moon's chain.
     { const l = links.find((x) => x.y === 0)!, p = local(l, hand * 33, 16, 14); town.box(3, 0.4, 7, { p }, '#8a5f3c'); for (const z of [-3, 3]) town.beam(p.clone().add(new Vector3(0, 0, z)), p.clone().add(new Vector3(0, 60, z)), 0.18, '#3a2c30');
       town.cyl(0.4, 0.8, 2.2, { p: p.clone().add(new Vector3(0, 1.3, 0)) }, '#d8483a').ball(0.5, { p: p.clone().add(new Vector3(0, 2.8, 0)) }, '#e8b890', 1).cyl(0.8, 0.8, 0.3, { p: p.clone().add(new Vector3(0, 3.2, 0)) }, '#e2c07a').cyl(0.6, 0.5, 1, { p: p.clone().add(new Vector3(0, 0.7, 2)) }, '#ffd070'); lamps.push({ p: p.clone().add(new Vector3(0, 2, -2.4)), size: 5, a: 1, color: '#ffc36b' }); }
     sp.mesh(town.build(), plain, {}, [200, 2100], 900); sp.mesh(win.build(), glow, {}, [200, 2100], 900);
-    puffs(sp, lamps, { add: true, near: 0.1, drift: 0, s: [200, 2100], reach: 900 });
+    // lamps must die in the mist, not whiten it
+    { const m = puffs(sp, lamps, { add: true, near: 0.1, drift: 0, s: [200, 2100], reach: 900 }).material as ShaderMaterial; m.fragmentShader = m.fragmentShader.replace('vec4(col, a)', 'vec4(col, a * (1.0 - kFogAmount(vKRay, cameraPosition.y)))'); }
     await ctx.breathe();
 
     // Two cloud decks with their tops in the dawn. The train comes up through both.
@@ -186,11 +188,12 @@ const def: PassageDef = {
 
     // The moon, small enough to be owned: cratered, moored by an iron eye, hollow.
     {
-      const M = moon.p.clone(), hole = `{ vec3 h = vKPos - uDir * dot(vKPos, uDir); if (length(h - vec3(0.0, 2.2, 0.0)) < 9.5) discard; }`, un = { uDir: { value: dir } }, craters: [Vector3, number][] = [];
+      const first = sp.scene.children.length, M = moon.p.clone(), hole = `{ vec3 h = vKPos - uDir * dot(vKPos, uDir); if (length(h - vec3(0.0, 2.2, 0.0)) < 9.5) discard; }`, un = { uDir: { value: dir } }, craters: [Vector3, number][] = [];
       for (let i = 0; i < 46; i++) craters.push([new Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize(), r.range(0.05, 0.3) * r()]);
       const g = warp(new SphereGeometry(1, low ? 72 : 110, low ? 48 : 74), (p) => { const n = p.clone().normalize(); let h = 1 + 0.05 * fbm(n.x * 2.2, n.y * 2.2, n.z * 2.2 + ctx.seed, 5); for (const [c, w] of craters) { const d = n.distanceTo(c) / w; if (d < 1.6) h += w * 0.24 * (smooth(1.6, 1, d) * smooth(0.6, 1, d) * 0.6 - smooth(1, 0.3, d) * 0.75); } p.copy(n).multiplyScalar(MOON * h); });
       await ctx.breathe();
       sp.mesh(new Shape().add(g, {}, (p) => { const k = p.length() / MOON; return col('#7f7d92', '#f1e6d4', smooth(0.93, 1.05, k + 0.05 * fbm(p.x * 0.03, p.y * 0.03, p.z * 0.03, 3))); }).build(), sky.matte({}, { rim: 0, grain: 0.5, grainSize: 9, head: 'uniform vec3 uDir;', uniforms: un, fragment: hole }), { p: M }, S_M, 3300);
+      await ctx.breathe();
       await ctx.breathe();
       // hitching ring and collar
       const s = new Shape(), n = hitch.clone().sub(M).normalize(), q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), n), at = M.clone().addScaledVector(n, MOON * 0.99);
@@ -220,11 +223,15 @@ const def: PassageDef = {
       for (let i = 0; i < 9; i++) body.torus(5.5, 1.9, { p: cp.clone().lerp(M.clone().addScaledVector(n, CAVE), 0.16 + i * 0.105).add(new Vector3(0, 34 * (1 - i / 9), 0)), r: [0, i * 1.57, 0], s: [1, 1.5, 1] }, '#e2b05a', 14);
       for (let f = 0; f < 5; f++) for (let i = -9; i <= 9; i++) { const y = -34 + f * 17, R0 = Math.sqrt(CAVE * CAVE - y * y) * 0.95, a = i * 0.105, p = M.clone().addScaledVector(side, -hand * Math.cos(a) * R0).addScaledVector(dir, Math.sin(a) * R0).add(new Vector3(0, y, 0)), q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), M.clone().setY(p.y).sub(p).normalize()); body.box(11, 0.8, 7, { p: p.clone().add(new Vector3(0, -5, 0)), q }, '#c08e4e').box(0.7, 11, 0.7, { p, q }, '#8a5a34'); if (r() < 0.75) light.box(3.4, 6, 0.5, { p: p.clone().add(new Vector3(0, 0, 0)), q }, r.pick(['#ffb050', '#ff8a4a', '#ffd080'])); if (i % 4 === 0) lp.push({ p, size: 7, a: 0.22, color: '#ff8a3a' }); }
       for (let i = 0; i < 6; i++) lp.push({ p: cp.clone().add(new Vector3(Math.cos(i) * 52, 9, Math.sin(i) * 52)), size: 7, a: 0.3, color: '#ff8a3a' });
+      await ctx.breathe();
       // lanterns let down on long cords, one for every link hauled in
       for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = Math.sqrt(r.range(0.06, 0.8)) * CAVE, p = M.clone().add(new Vector3(Math.cos(a) * d, r.range(8, 46), Math.sin(a) * d)); if (tr.dist(p) < 9 || p.distanceTo(v(cp, p.y)) < 40) continue; const top = p.clone(); top.y = M.y + Math.sqrt(Math.max(0, CAVE * CAVE - d * d)); body.beam(p, top, 0.22, '#3a2622'); light.sphere(1.5, { p, s: [1, 1.35, 1] }, r.pick(['#ffb050', '#ff7a4a', '#ffd890']), 8, 6); if (i % 3 === 0) lp.push({ p, size: 7, a: 0.28, color: '#ff8a3a' }); }
       // the deck the train crosses on
       body.box(9, 1.2, CAVE * 1.96, { p: M.clone().add(new Vector3(0, -1, 0)), q: face }, '#6e4a3a'); for (let o = -90; o <= 90; o += 22) body.beam(R(o).add(new Vector3(0, -3.6, 0)), R(o).add(new Vector3(0, -46, 0)), 2, '#7a5238');
       sp.mesh(body.build(), warm, {}, S_M, 700); sp.mesh(light.build(), glow, {}, S_M, 700); puffs(sp, lp, { add: true, near: 0.1, drift: 0, s: S_M, reach: 260 });
+      // Behind the last carriage the moon dwindles to a lamp, and the lamp goes out.
+      const all = sp.scene.children.slice(first).map((o) => ({ o, p: o.position.clone().sub(M) }));
+      sp.onTick((_, t) => { const u = smooth(0.962, 0.996, t.u), k = Math.max(0.001, Math.exp(-5 * u) * (1 - smooth(0.9, 1, u))); for (const { o, p } of all) { o.scale.setScalar(k); o.position.copy(M).addScaledVector(p, k); } });
     }
     await ctx.breathe();
 
