@@ -19,7 +19,7 @@ vec3 four(vec3 a, vec3 b, vec3 c, vec3 d, float y) { return y < 1.0 ? mix(a, b, 
 const HOT = new Color(3.4, 1.9, 0.7), lit = () => HOT;
 
 const def: PassageDef = {
-  id: 'year-in-a-minute', title: 'A Year in a Minute', from: ['land', 'sea', 'void'], to: ['land', 'sea'], seconds: 69,
+  id: 'year-in-a-minute', title: 'A Year in a Minute', from: ['land', 'sea', 'void', 'sky'], to: ['land', 'sea', 'sky'], seconds: 69,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 131), hand = r.sign(), low = ctx.quality === 'low';
     // ---- The path: a straight, then curvature that eases up to a circle and holds for four and a half turns.

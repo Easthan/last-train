@@ -6,7 +6,7 @@ import { shafts, shoals, Water, water } from './parts/deepwater';
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 
 const def: PassageDef = {
-  id: 'the-waterspout', title: 'The Waterspout', from: ['sky', 'sea', 'land'], to: ['sky', 'deep', 'under'], seconds: 76,
+  id: 'the-waterspout', title: 'The Waterspout', from: ['sky', 'sea', 'land'], to: ['sky', 'deep', 'under', 'sea', 'land'], seconds: 76,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 907), hand = r.sign(), low = ctx.quality === 'low', out = ends.exit, wet = ends.enter !== 'sky';
     const tr = new Track().go(110);

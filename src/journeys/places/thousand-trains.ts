@@ -11,7 +11,7 @@ interface Line { pts: Vector3[]; len: number; closed: boolean; color: string; de
 interface Car { line: number; s: number; v: number; k: number; size?: number; tint?: string }
 
 const def: PassageDef = {
-  id: 'thousand-trains', title: 'The Thousand Trains', from: ['land', 'under', 'void'], to: ['land', 'sky'], seconds: 64,
+  id: 'thousand-trains', title: 'The Thousand Trains', from: ['land', 'under', 'void', 'sky', 'sea'], to: ['land', 'sky', 'sea'], seconds: 64,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 1201), h = r.sign(), low = ctx.quality === 'low', I = -h, O = h, up = ends.exit === 'sky';
     const tr = new Track().go(110).go(400, { yaw: -24 * h, bank: -4 * h, pitch: 2.4 }).go(420, { yaw: 30 * h, bank: 4 * h, pitch: -2.4 });

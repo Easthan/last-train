@@ -22,7 +22,7 @@ function grow(p: P2[], d: number): P2[] {
 const toShape = (p: P2[], holes: P2[][] = []) => { const s = new Shape2(); p.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); for (const h of holes) { const q = new Path(); h.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.closePath(); s.holes.push(q); } return s; };
 
 const def: PassageDef = {
-  id: 'paper-theatre', title: 'The Paper Theatre', from: ['land', 'void', 'sea'], to: ['land', 'sky', 'sea'], seconds: 62,
+  id: 'paper-theatre', title: 'The Paper Theatre', from: ['land', 'void', 'sea', 'sky'], to: ['land', 'sky', 'sea'], seconds: 62,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 61), A = r.sign(), B = -A, low = ctx.quality === 'low';
     const tr = new Track().go(300).go(420, { yaw: 22 * A, bank: 3 * A }).go(480, { yaw: -40 * A, bank: -4 * A }).go(480, { yaw: 38 * A, bank: 4 * A }).go(420, { yaw: -20 * A, bank: -3 * A }).go(500);
