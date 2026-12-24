@@ -9,13 +9,13 @@ export const IN = { wall: 1.4, spring: 2.28, crown: 2.78, end: 10 } as const;
 
 /** An opening in a side wall. side -1 left, 1 right. The arch rises from `spring` to `head`. */
 export interface Win { side: -1 | 1; z: number; w: number; sill: number; spring: number; head: number; tint?: 'fan' | 'port' }
-const trio = [2.72, 5.5, 8.28], both = (z: number, w: number, sill = 0.86, spring = 1.72, head = 2.2, tint?: Win['tint']): Win[] => ([-1, 1] as const).map((side) => ({ side, z, w, sill, spring, head, tint }));
+const trio = [2.72, 5.5, 8.28], both = (z: number, w: number, sill = 0.86, spring = 1.96, head = 2.22, tint?: Win['tint']): Win[] => ([-1, 1] as const).map((side) => ({ side, z, w, sill, spring, head, tint }));
 export const WINDOWS: Win[][] = [
-  [...both(-7.55, 2.2, 0.62, 1.8, 2.24), ...both(-5.0, 2.2, 0.62, 1.8, 2.24), ...both(-2.55, 1.9, 0.62, 1.8, 2.24), ...trio.map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.72, head: 2.2 })), ...trio.map((z): Win => ({ side: 1, z, w: 1.0, sill: 1.05, spring: 1.55, head: 2.05, tint: 'port' }))],
-  [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.86, 1.62, 2.24, 'fan')),
-  [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.92, 1.72, 2.22)).filter((w) => !(w.side === 1 && w.z > 3 && w.z < 8)),
-  [...[-8.28, -5.5, -2.72, ...trio].map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.9, spring: 1.7, head: 2.2 })), ...[-7.6, -3.45, 3.45, 7.6].map((z): Win => ({ side: 1, z, w: 1.5, sill: 0.95, spring: 1.6, head: 2.15 }))],
-  [...[-8.6, -6.6, -4.6, -2.6, 2.6, 4.6, 6.6].flatMap((z) => both(z, 1.82, 0.62, 1.86, 2.2)), ...both(8.12, 0.86, 0.62, 1.86, 2.2)],
+  [...both(-7.55, 2.2, 0.62, 1.98, 2.25), ...both(-5.0, 2.2, 0.62, 1.98, 2.25), ...both(-2.55, 1.9, 0.62, 1.98, 2.25), ...trio.map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.96, head: 2.22 })), ...trio.map((z): Win => ({ side: 1, z, w: 1.0, sill: 1.05, spring: 1.55, head: 2.05, tint: 'port' }))],
+  [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.2, 0.8, 1.98, 2.26, 'fan')),
+  [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.9, 1.96, 2.23)).filter((w) => !(w.side === 1 && w.z > 3 && w.z < 8)),
+  [...[-8.28, -5.5, -2.72, ...trio].map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.86, spring: 1.96, head: 2.22 })), ...[-7.6, -3.45, 3.45, 7.6].map((z): Win => ({ side: 1, z, w: 1.5, sill: 0.9, spring: 1.94, head: 2.2 }))],
+  [...[-8.6, -6.6, -4.6, -2.6, 2.6, 4.6, 6.6].flatMap((z) => both(z, 1.82, 0.62, 1.98, 2.24)), ...both(8.12, 0.86, 0.62, 1.98, 2.24)],
 ];
 
 export type SeatKind = 'armchair' | 'sofa' | 'chair' | 'stool' | 'bench' | 'bunk';
