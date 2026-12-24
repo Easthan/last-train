@@ -1,8 +1,10 @@
 /** Shapes this world is made of: pressed panels, beams, tubes. Everything returns painted geometry for merge(). */
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Matrix4, Shape, ExtrudeGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type ColorRepresentation } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Matrix4, Shape, ExtrudeGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type ColorRepresentation } from 'three';
 import { paint, type Rng } from '../../src/core';
 import { ENAMEL } from './layout';
 
+/** Set once, before anything is built: phones get the same shapes with fewer sides. */
+let fine = true; export const setDetail = (high: boolean) => { fine = high; }; export const isFine = () => fine; const sidesFor = (n: number) => (fine ? n : Math.max(4, Math.round(n * 0.6)));
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), T = new Vector3();
 /** Matrix with its origin at `a` and +Z running to `b`, scaled so that 1 unit of z covers the distance if `stretch`. */
 export function bone(a: Vector3, b: Vector3, up: Vector3, out = new Matrix4(), stretch = false) {
@@ -14,6 +16,7 @@ export function elbow(s: Vector3, e: Vector3, l1: number, l2: number, bend: Vect
 }
 /** Box with cut corners: reads as pressed metal rather than a primitive. Origin at its centre. */
 export function rbox(w: number, h: number, d: number, bevel = 0.12, color?: ColorRepresentation): BufferGeometry {
+  if (!fine || Math.max(w, h, d) < 0.55) { const g = new BoxGeometry(w, h, d); g.deleteAttribute('uv'); return color ? paint(g, color) : g; }
   const b = Math.min(bevel, w * 0.3, h * 0.3, d * 0.3), x = w / 2 - b, y = h / 2 - b, s = new Shape(); s.moveTo(-x - b, -y); s.lineTo(-x - b, y); s.lineTo(-x, y + b); s.lineTo(x, y + b); s.lineTo(x + b, y); s.lineTo(x + b, -y); s.lineTo(x, -y - b); s.lineTo(-x, -y - b); s.closePath();
   const g = new ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.6, bevelOffset: -b * 0.6, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -(d - 2 * b) / 2); g.deleteAttribute('uv'); return color ? paint(g, color) : g;
 }
@@ -27,14 +30,14 @@ export function truss(a: Vector3, b: Vector3, w: number, bays: number, color: Co
   const m = bone(a, b, Math.abs(b.y - a.y) > a.distanceTo(b) * 0.95 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)), l = a.distanceTo(b), o: BufferGeometry[] = [], c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * w / 2, y * w / 2]); const p = (i: number, z: number) => new Vector3(c[i % 4][0], c[i % 4][1], z).applyMatrix4(m);
   for (let i = 0; i < 4; i++) { o.push(beamGeo(p(i, 0), p(i, l), t * 1.4, color)); for (let k = 0; k < bays; k++) o.push(beamGeo(p(i + (k % 2), (k / bays) * l), p(i + 1 - (k % 2), ((k + 1) / bays) * l), t, color)); } return o;
 }
-export function tube(pts: (Vector3 | [number, number, number])[], r: number, color: ColorRepresentation, sides = 7, steps = pts.length * 4): BufferGeometry { const g = new TubeGeometry(new CatmullRomCurve3(pts.map((p) => (Array.isArray(p) ? new Vector3(...p) : p))), steps, r, sides, false); g.deleteAttribute('uv'); return paint(g, color); }
+export function tube(pts: (Vector3 | [number, number, number])[], r: number, color: ColorRepresentation, sides = 7, steps = pts.length * 4): BufferGeometry { const g = new TubeGeometry(new CatmullRomCurve3(pts.map((p) => (Array.isArray(p) ? new Vector3(...p) : p))), fine ? steps : Math.max(pts.length, Math.round(steps * 0.55)), r, sidesFor(sides), false); g.deleteAttribute('uv'); return paint(g, color); }
 /** Turned shape from [radius, height] pairs: pots, lamps, feet, funnels. */
 export function lathe(profile: [number, number][], sides: number, color: ColorRepresentation): BufferGeometry {
-  const P: number[] = [], I: number[] = []; profile.forEach(([r, y]) => { for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2; P.push(Math.cos(a) * r, y, Math.sin(a) * r); } });
+  sides = sidesFor(sides); const P: number[] = [], I: number[] = []; profile.forEach(([r, y]) => { for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2; P.push(Math.cos(a) * r, y, Math.sin(a) * r); } });
   for (let k = 0; k < profile.length - 1; k++) for (let i = 0; i < sides; i++) { const a = k * sides + i, b = k * sides + ((i + 1) % sides); I.push(a, a + sides, b, b, a + sides, b + sides); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); return paint(g, color);
 }
-export const drum = (r: number, h: number, color: ColorRepresentation, sides = 12, r2 = r) => paint(new CylinderGeometry(r2, r, h, sides), color);
+export const drum = (r: number, h: number, color: ColorRepresentation, sides = 12, r2 = r) => paint(new CylinderGeometry(r2, r, h, sidesFor(sides)), color);
 
 export interface PlateOpts {
   /** Panels along u and v (u wraps if `wrap`). */
@@ -64,8 +67,8 @@ export function plates(f: (u: number, v: number, out: Vector3) => void, o: Plate
     f(u0, v0, q[0]); f(u1, v0, q[1]); f(u1, v1, q[2]); f(u0, v1, q[3]); n.crossVectors(a.copy(q[2]).sub(q[0]), b.copy(q[3]).sub(q[1])); if (n.lengthSq() < 1e-8) continue; n.normalize();
     const up = lift + k1 * lift * 0.9; for (let k = 0; k < 4; k++) { top[k].copy(q[k]).addScaledVector(n, up); low[k].copy(q[k]).addScaledVector(n, up - th); }
     c.set(col).offsetHSL(-0.012 + k2 * 0.024, 0, -0.05 + k3 * 0.085); t.copy(c).lerp(edge, 0.08 + k4 * 0.22); // grime gathers at the lower edge
-    tri(top[0], top[1], top[2], t, t, c); tri(top[0], top[2], top[3], t, c, c); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; tri(top[k], low[k], low[m], edge); tri(top[k], low[m], top[m], edge); }
-    t.copy(edge).lerp(c, 0.3); tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
+    tri(top[0], top[1], top[2], t, t, c); tri(top[0], top[2], top[3], t, c, c); if (fine || th > 0.3) for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; tri(top[k], low[k], low[m], edge); tri(top[k], low[m], top[m], edge); }
+    t.copy(edge).lerp(c, 0.3); if (!fine) continue; tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
 }

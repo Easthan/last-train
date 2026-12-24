@@ -1,12 +1,12 @@
 /** Bodies, as the machines remember them: faces sculpted from a surface function, hands, ears. All painted geometry for merge(). */
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Matrix4, Vector3 } from 'three';
 import { clamp, smooth, type Rng } from '../../src/core';
-import { plates as rawPlates, tube, type PlateOpts } from './kit';
+import { isFine, plates as rawPlates, tube, type PlateOpts } from './kit';
 import { PAL } from './layout';
 
 /** Panels with a paler grout than the machines' own: these are china people. */
 export function plates(f: Parameters<typeof rawPlates>[0], o: PlateOpts & { /** Keep every side and the back: for skins seen from inside. */ full?: boolean }, r: Rng): BufferGeometry {
-  const g = rawPlates(f, { edge: '#a98791', gap: 0.036, ...o }, r); if (o.full) return g;
+  const g = rawPlates(f, { edge: '#a98791', gap: 0.036, ...o }, r); if (o.full || !isFine()) return g;
   // A panel is 12 triangles: face, four sides, back. One side to each seam is all anybody can see.
   const keep = [0, 1, 2, 3, 6, 7], h = new BufferGeometry(); for (const n of ['position', 'normal', 'color']) { const a = g.getAttribute(n).array as Float32Array, c = a.length / 108, b = new Float32Array(c * 54); for (let i = 0; i < c; i++) keep.forEach((k, j) => b.set(a.subarray(i * 108 + k * 9, i * 108 + k * 9 + 9), i * 54 + j * 9)); h.setAttribute(n, new BufferAttribute(b, 3)); } g.dispose(); return h;
 }

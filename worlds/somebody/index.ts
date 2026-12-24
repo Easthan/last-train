@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { buildPlatform, buildTrack, defineWorld, smooth } from '../../src/core';
 import { AT, BOUNDS, ground, height, inn, on, out, PAL, track } from './layout';
+import { setDetail } from './kit';
 import type { Built, Node, Story, World } from './parts';
 import * as station from './station'; import * as stacks from './stacks'; import * as attempts from './attempts'; import * as pit from './pit'; import * as orchard from './orchard';
 import * as somebody from './somebody'; import * as folk from './folk'; import * as scrap from './scrap'; import * as carriers from './carriers'; import * as handlers from './handlers'; import { buildMusic } from './music';
@@ -9,7 +10,7 @@ import * as somebody from './somebody'; import * as folk from './folk'; import *
 const REACH: Record<Node, [number, number]> = { station: [40, 140], stacks: [80, 170], attempts: [120, 220], pit: [130, 230], orchard: [70, 140], body: [70, 190] };
 export default defineWorld({
   async create(ctx) {
-    const watchers: ((s: Story) => void)[] = [];
+    setDetail(ctx.quality === 'high'); const watchers: ((s: Story) => void)[] = [];
     const story: Story = {
       eyes: ctx.save.get('eyes', false), voice: ctx.save.get('voice', false), seated: ctx.save.get('seated', false),
       deliver(part) { if (story[part]) return; story[part] = true; ctx.save.set(part, true); watchers.forEach((f) => f(story)); }, watch(f) { watchers.push(f); f(story); },

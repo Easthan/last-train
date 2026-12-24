@@ -13,7 +13,7 @@ export function crushed(seed: number, fine: boolean): BufferGeometry {
     quad([f(0, 0, -0.07), f(1, 0, -0.07), f(1, 1, -0.07), f(0, 1, -0.07)], dark);
     for (const [x0, y0, x1, y1] of rects) {
       const g = 0.012, n = r.range(-0.035, 0.012), j = () => r.range(-0.012, 0.012), t = () => n + r.range(-0.022, 0.022), top = [f(x0 + g + j(), y0 + g + j(), t()), f(x1 - g + j(), y0 + g + j(), t()), f(x1 - g + j(), y1 - g + j(), t()), f(x0 + g + j(), y1 - g + j(), t())]; const low = [f(x0 + g, y0 + g, -0.08), f(x1 - g, y0 + g, -0.08), f(x1 - g, y1 - g, -0.08), f(x0 + g, y1 - g, -0.08)];
-      c.set(r.pick(ENAMEL)).offsetHSL(r.range(-0.015, 0.015), 0, r.range(-0.07, 0.03)); e.copy(c).lerp(dark, r.range(0.15, 0.42)); quad(top, e, c); e.copy(c).lerp(dark, 0.6); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; quad([low[k], low[m], top[m], top[k]], e); }
+      c.set(r.pick(ENAMEL)).offsetHSL(r.range(-0.015, 0.015), 0, r.range(-0.07, 0.03)); e.copy(c).lerp(dark, r.range(0.15, 0.42)); quad(top, e, c); e.copy(c).lerp(dark, 0.6); if (fine) for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; quad([low[k], low[m], top[m], top[k]], e); }
       if (vents && r() < 0.4 && x1 - x0 > 0.22 && y1 - y0 > 0.2) { const w = (x1 - x0) * 0.62, h = Math.min(0.05, (y1 - y0) * 0.2), cx = (x0 + x1) / 2, cy = y0 + (y1 - y0) * r.range(0.7, 0.82); quad([f(cx - w / 2, cy, n + 0.03), f(cx + w / 2, cy, n + 0.03), f(cx + w / 2, cy + h, n + 0.034), f(cx - w / 2, cy + h, n + 0.034)], dark, e); } // vents and handles
     }
   };
@@ -23,7 +23,7 @@ export function crushed(seed: number, fine: boolean): BufferGeometry {
 }
 /** A freight box with corrugated sides, 1 m to a side, base at y = 0, white so that instances can tint it. */
 export function freight(fine: boolean): BufferGeometry {
-  const n = fine ? 6 : 4, P: number[] = [], C: number[] = [], hi = new Color('#ffffff'), lo = new Color('#b7a9bd'), rim = new Color('#d8ccd6'); const q = (p: number[][], c0: Color, c1: Color) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...p[i]); (i < 2 ? c0 : c1).toArray(C, C.length); } };
+  const n = fine ? 6 : 3, P: number[] = [], C: number[] = [], hi = new Color('#ffffff'), lo = new Color('#b7a9bd'), rim = new Color('#d8ccd6'); const q = (p: number[][], c0: Color, c1: Color) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...p[i]); (i < 2 ? c0 : c1).toArray(C, C.length); } };
   const wall = (f: (u: number, y: number, d: number) => number[], k: number, dep: number) => { for (let i = 0; i < k; i++) { const u = i / k, w = 1 / k, A = [u, u + w * 0.35, u + w * 0.5, u + w * 0.85, u + w], D = [0, 0, -dep, -dep, 0]; for (let j = 0; j < 4; j++) q([f(A[j], 0.06, D[j]), f(A[j + 1], 0.06, D[j + 1]), f(A[j + 1], 0.94, D[j + 1]), f(A[j], 0.94, D[j])], j === 2 ? lo : rim, j === 2 ? rim : hi); } };
   wall((u, y, d) => [u - 0.5, y, 0.49 + d], n, 0.03); wall((u, y, d) => [0.5 - u, y, -0.49 - d], n, 0.03); wall((u, y, d) => [0.49 + d, y, 0.5 - u], 2, 0.012); wall((u, y, d) => [-0.49 - d, y, u - 0.5], 2, 0.012);
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals();

@@ -71,9 +71,10 @@ export async function build(w: World): Promise<Built> {
   const hang = [crane(dress, (a, b, s, h) => block(ctx, a, Y0, b, s, h, s), -274, -166, 74, 0.55, 46, PAL.butter, 7), crane(dress, (a, b, s, h) => block(ctx, a, Y0, b, s, h, s), -236, -24, 62, -1.1, 38, PAL.mint, -4), crane(dress, (a, b, s, h) => block(ctx, a, Y0, b, s, h, s), -243, -196, 56, 2.5, 34, PAL.rose, 5)]; hooks.push(...hang);
   await ctx.breathe();
 
+  const detail: { im: InstancedMesh; far: BufferGeometry; close: BufferGeometry }[] = []; let isClose = false;
   ctx.stream.region([-190, 2, -110], 1250, async (k) => {
-    const kinds = [crushed(11, fine), crushed(23, fine), freight(fine)].map((g) => ctx.stream.share(g)); await ctx.breathe();
-    kinds.forEach((g, i) => { for (let q = 0; q < 3; q++) { const l = layers.filter((x) => (x.kind === 3 ? 2 : x.kind % 2) === i && x.sector === q); if (!l.length) continue; const im = new InstancedMesh(g, mat, l.length); l.forEach((x, j) => { im.setMatrixAt(j, x.m); im.setColorAt(j, x.color); }); im.receiveShadow = true; im.computeBoundingSphere(); k.group.add(im); } }); await ctx.breathe();
+    const make = (f: boolean) => [crushed(11, f), crushed(23, f), freight(f)].map((g) => ctx.stream.share(g)), kinds = make(false), close = fine ? make(true) : kinds; await ctx.breathe();
+    kinds.forEach((g, i) => { for (let q = 0; q < 3; q++) { const l = layers.filter((x) => (x.kind === 3 ? 2 : x.kind % 2) === i && x.sector === q); if (!l.length) continue; const im = new InstancedMesh(g, mat, l.length); l.forEach((x, j) => { im.setMatrixAt(j, x.m); im.setColorAt(j, x.color); }); im.receiveShadow = true; im.computeBoundingSphere(); k.group.add(im); detail.push({ im, far: g, close: close[i] }); } }); k.onFree(() => { detail.length = 0; }); await ctx.breathe();
     const d = new Mesh(merge(dress.map((g) => g.clone())), mat); d.castShadow = fine; d.receiveShadow = true; k.group.add(d); await ctx.breathe();
     const sh = new InstancedMesh(beamGeo([0, 0.5, -0.49], [0, 0.5, 0.49], 0.98, '#fff', 1), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), layers.length); layers.forEach((l, i) => sh.setMatrixAt(i, l.m)); sh.castShadow = true; sh.computeBoundingSphere(); k.group.add(sh);
     // Windows: amber where someone is in.
@@ -85,7 +86,7 @@ export async function build(w: World): Promise<Built> {
   ctx.env.zone([-195, 10, -112], 122, 46, { sunIntensity: 2.1, sunColor: '#ffb48a', ambient: 1.02, skyLight: '#a3a2da', groundLight: '#c9938c', zenith: '#46558f', horizon: '#ecb0a0', fog: 0.0024, shadowTint: '#7a78a8', saturation: 0.95, contrast: 1.06, bloom: 0.65, clouds: 0.5, cloudColor: '#ffc9b4', cloudShade: '#8478b4', stars: 0.15 });
   const near = [await lanes(w, lamps, mat, panes, hooks, layers), await kitchen(w, lamps, mat), await hall(w, lamps, mat)];
   return {
-    update(dt, t, p) { if (w.near.stacks <= 0) return; lamps.update(dt, p); swing?.(t); for (const n of near) n.update?.(dt, t, p); },
+    update(dt, t, p) { if (w.near.stacks > 0.12 !== isClose) { isClose = !isClose; for (const d of detail) d.im.geometry = isClose ? d.close : d.far; } if (w.near.stacks <= 0) return; lamps.update(dt, p); swing?.(t); for (const n of near) n.update?.(dt, t, p); },
     tour: [
       { name: 'the stacks from the plaza', at: [-152, 2, -57], look: [-205, 21, -112], via: 'jump' },
       { name: 'the lane with one sock', at: [-190, 2, -110], look: [-192, 12, -136], path: [[-172, 2, -78], [-187, 2, -98]] },
