@@ -90,9 +90,9 @@ export class Sky {
   private list: Full[] = [];
   private mats: Material[] = [];
 
-  constructor(private scene: Scene, keys: SkyKey[], domeGlsl = '') {
+  constructor(private scene: Scene, keys: SkyKey[], domeGlsl = '', length = 0) {
     this.now = toFull({ ...DEFAULTS, u: 0 });
-    this.setKeys(keys);
+    this.setKeys(keys, length);
     const n = this.now;
     this.uniforms = {
       kTop: { value: n.top }, kHorizon: { value: n.horizon }, kBottom: { value: n.bottom }, kGlow: { value: n.glow },
@@ -143,9 +143,25 @@ export class Sky {
     this.update(0, 0);
   }
 
-  setKeys(keys: SkyKey[]) {
+  setKeys(keys: SkyKey[], length = 0) {
     let prev: SkyKey = { ...DEFAULTS, u: 0 };
     this.list = keys.map((k) => { prev = { ...prev, ...k }; return toFull(prev as Required<SkyKey>); });
+    if (length) this.openSeams(length);
+  }
+  /**
+   * The next place is drawn live through the doorway, so pale mist only has to soften the join,
+   * never hide it: each misty end becomes a light veil that lifts within a second.
+   */
+  private openSeams(length: number) {
+    const L = this.list, pale = (f: Full) => f.fog > 0.012 && f.horizon.g > 0.4;
+    const fix = (end: Full, inner: Full, sign: 1 | -1) => {
+      const at = (t: number, metres: number) => { const o = {} as Full; blend(o, end, inner, t, true); o.u = end.u + (sign * metres) / length; return o; };
+      return [at(0.5, 0), at(0.62, 18), at(0.93, 80)];
+    };
+    let i = 0; while (i < L.length && pale(L[i])) i++;
+    if (i > 0 && i < L.length && L[i].u * length > 90) L.splice(0, i, ...fix(L[0], L[i], 1));
+    let j = L.length - 1; while (j > 0 && pale(L[j])) j--;
+    if (j < L.length - 1 && j > 0 && (1 - L[j].u) * length > 90) L.splice(j + 1, L.length, ...fix(L[L.length - 1], L[j], -1).reverse());
   }
 
   update(dt: number, u: number) {
@@ -155,13 +171,7 @@ export class Sky {
     const a = L[i], b = L[Math.min(i + 1, L.length - 1)];
     let t = b.u > a.u ? Math.min(1, Math.max(0, (u - a.u) / (b.u - a.u))) : 0;
     t = t * t * (3 - 2 * t);
-    for (const k in n) {
-      const key = k as keyof Full, x = a[key] as never, y = b[key] as never, o = n[key] as unknown;
-      if (o instanceof Color) o.lerpColors(x, y, t);
-      else if (o instanceof Vector3) o.lerpVectors(x, y, t);
-      else if (key === 'fog') (n as Record<string, unknown>)[k] = Math.exp(Math.log((x as number) + 1e-6) * (1 - t) + Math.log((y as number) + 1e-6) * t) - 1e-6;
-      else (n as Record<string, unknown>)[k] = (x as number) + ((y as number) - (x as number)) * t;
-    }
+    blend(n, a, b, t);
     const U = this.uniforms;
     U.kSunDir.value.copy(n.sun).normalize();
     U.kGlowSize.value = n.glowSize; U.kGlowAmount.value = n.glowAmount; U.kFog.value = Math.max(0, n.fog);
@@ -236,6 +246,17 @@ export class Sky {
   dispose() { this.mats.forEach((m) => m.dispose()); this.dome.geometry.dispose(); (this.dome.material as Material).dispose(); this.scene.clear(); }
 }
 
+function blend(n: Full, a: Full, b: Full, t: number, make = false) {
+  for (const k in a) {
+    const key = k as keyof Full, x = a[key] as never, y = b[key] as never;
+    if (make) (n as Record<string, unknown>)[k] = (x as unknown) instanceof Color ? new Color() : (x as unknown) instanceof Vector3 ? new Vector3() : 0;
+    const o = n[key] as unknown;
+    if (o instanceof Color) o.lerpColors(x, y, t);
+    else if (o instanceof Vector3) o.lerpVectors(x, y, t);
+    else if (key === 'fog') (n as Record<string, unknown>)[k] = Math.exp(Math.log((x as number) + 1e-6) * (1 - t) + Math.log((y as number) + 1e-6) * t) - 1e-6;
+    else (n as Record<string, unknown>)[k] = (x as number) + ((y as number) - (x as number)) * t;
+  }
+}
 function toFull(k: Required<SkyKey>): Full {
   const o = {} as Record<string, unknown>;
   for (const [n, v] of Object.entries(k)) o[n] = typeof v === 'string' ? new Color(v) : Array.isArray(v) ? new Vector3(...(v as [number, number, number])) : v;

@@ -1,11 +1,13 @@
 // A test bench for journeys: opens one place, puts a stand-in train on its path and photographs the ride.
-import { ACESFilmicToneMapping, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import { CustomToneMapping, ShaderChunk, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { PLACES } from 'the-places';
 import { Shape } from '../../src/journeys/kit/geo';
 import type { Space } from '../../src/journeys/kit/space';
 
+// The same curve as the game's final pass (src/core/post.ts), without its bloom.
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 x ) { x = max(x, 0.0) * .82; return clamp((x*(2.35*x+.08))/(x*(2.2*x+.62)+.12),0.,1.); }');
 const R = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-R.toneMapping = ACESFilmicToneMapping; R.toneMappingExposure = 1; R.info.autoReset = false;
+R.toneMapping = CustomToneMapping; R.toneMappingExposure = 1; R.info.autoReset = false;
 document.body.append(R.domElement);
 const LEN = 20, CARS = 5;
 function carriage() {
