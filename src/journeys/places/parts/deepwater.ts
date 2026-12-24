@@ -36,7 +36,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
       if (uIn > 0.5) { vec2 q = vW.xz - uNose.xz, f = normalize(uFwd.xz); float al = dot(q, f), la = abs(q.x * f.y - q.y * f.x); if (la < 1.76 && al < 0.5) discard; }
       vec2 p = vW.xz; float t = kTime; vec2 g = vec2(0.0);
       { float e = 0.6, h0 = wH(p, t); g += vec2(wH(p + vec2(e, 0.0), t) - h0, wH(p + vec2(0.0, e), t) - h0) / e * 1.6 * uAmp * exp(-dist * 0.004); }
-      float a = 0.5, fr = 0.28; for (int i = 0; i < 4; i++) { float fade = exp(-dist * 0.012 * fr); vec3 q = vec3(p * fr + vec2(t, -t * 0.7) * (0.25 + 0.2 * float(i)), t * 0.3 + float(i) * 9.0); float n0 = kn(q);
+      float a = 0.5, fr = 0.28; for (int i = 0; i < 5; i++) { if (i == 4 && dist > 25.0) break; float fade = exp(-dist * 0.012 * fr); vec3 q = vec3(p * fr + vec2(t, -t * 0.7) * (0.25 + 0.2 * float(i)), t * 0.3 + float(i) * 9.0); float n0 = kn(q);
         g += vec2(kn(q + vec3(0.15, 0, 0)) - n0, kn(q + vec3(0, 0.15, 0)) - n0) * a * fade * 3.2; a *= 0.72; fr *= 2.2; }
       vec2 dT = p - uNose.xz; float rT = length(dT); float near = exp(-rT * 0.035) * exp(-abs(uNose.y + 2.0 - uY) * 0.12);
       g += normalize(dT + 0.001) * sin(rT * 0.9 - t * 6.0) * near * 0.35;
