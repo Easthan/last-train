@@ -13,7 +13,7 @@ export interface BeastSpec extends KineSpec { name: string; notes: number[]; hom
 export interface Berth { id: string; at: Vector3; out: Vector3; yaw: number; ref?: string | null }
 
 export function treeOf(kit: Kit, k: Kind, v: number) { const id = k + v; let t = kit.trees.get(id); if (!t) { t = tree(k, v).map((g) => kit.ctx.stream.share(g)) as [BufferGeometry, BufferGeometry]; kit.trees.set(id, t); } return t; }
-export function tuftOf(kit: Kit, c: Cover) { const id = c.root + c.tip; let t = kit.tufts.get(id); if (!t) kit.tufts.set(id, (t = kit.ctx.stream.share(tuft(c.root, c.tip, c.flower, kit.ctx.quality === 'high' ? 9 : 6, c.h, c.flowers)))); return t; }
+export function tuftOf(kit: Kit, c: Cover) { const id = c.root + c.tip; let t = kit.tufts.get(id); if (!t) kit.tufts.set(id, (t = kit.ctx.stream.share(tuft(c.root, c.tip, c.flower, kit.ctx.quality === 'high' ? 7 : 5, c.h, c.flowers)))); return t; }
 export interface Placed { kind: Kind; v: number; x: number; y: number; z: number; ry: number; s: number }
 const UP = V(0, 1, 0), _q = new Quaternion(), _m = new Matrix4(), _p = new Vector3(), _s = new Vector3();
 export function instances(g: BufferGeometry, m: Material, list: Placed[], shadow = false) {
@@ -55,10 +55,12 @@ export class Beast {
   readonly kine: Kine; readonly group = new Group(); readonly hinges: Record<'l' | 'r', Group>; readonly U: HideUniforms; private fU: HideUniforms[] = []; forest!: Forest; readonly parts = new Set<Object3D>(); readonly lamps: Vector3[] = []; private live: { at: Vector3; local: Vector3 }[] = [];
   berth: Berth | null = null; leg: Leg | null = null; yaw = 0; private pitch = 0; private roll = 0; private lay = 0; private sing = 0; private speed = 0; private anchor = new Vector3(); readonly delta = new Matrix4(); dyaw = 0; private prev = new Matrix4(); private ph: number; away = false; calm = 0;
   private constructor(readonly kit: Kit, readonly s: BeastSpec) { this.kine = new Kine(s); const h = hideMaterial(s.song); this.U = h.U; this.hide = h.m; this.hinges = { l: new Group(), r: new Group() }; this.ph = s.seed * 1.7; }
-  private hide: MeshLambertMaterial;
+  private hide: MeshLambertMaterial; private skin!: Mesh; private skins!: [BufferGeometry, BufferGeometry];
+  /** Coarse body and no shadow from afar; nothing at all while the whole depth of the cloud hides it. */
+  lod(eye: Vector3) { const d = eye.distanceTo(this.group.position), far = d > (this.kit.ctx.quality === 'low' ? 210 : 330) ? 1 : 0; if (this.skin.geometry !== this.skins[far]) this.skin.geometry = this.skins[far]; this.skin.castShadow = !far; const y = this.group.position.y; this.group.visible = !(eye.y > -72 && y < -150) && !(eye.y < -128 && y > -30 && d > 260); }
   static async make(kit: Kit, s: BeastSpec, nSlabs: number): Promise<Beast> {
     const b = new Beast(kit, s), ctx = kit.ctx, k = b.kine, low = ctx.quality === 'low', add = (g: BufferGeometry, m: Material, sh = true) => { const x = new Mesh(g, m); x.castShadow = x.receiveShadow = sh; b.group.add(x); return x; };
-    b.group.name = s.id; add(k.body(low ? 6.5 : 4, low), b.hide); await ctx.breathe();
+    b.group.name = s.id; const fine = k.body(low ? 6.5 : 4, low); await ctx.breathe(); b.skin = add(fine, b.hide); b.skins = [fine, ctx.stream.share(k.body(low ? 13 : 8.5, true))]; await ctx.breathe();
     for (const sd of [-1, 1]) { const h = b.hinges[sd < 0 ? 'l' : 'r'], fm = hideMaterial(s.song), f = new Mesh(k.fin(sd), fm.m); f.castShadow = f.receiveShadow = true; fm.U.uSing = b.U.uSing; fm.U.uBloom = b.U.uBloom; b.fU.push(fm.U); h.position.set(sd * k.joint.x, k.joint.y, k.joint.z); h.add(f); b.group.add(h); b.parts.add(f); }
     await ctx.breathe(); const fix = new Geo(), wood = new Geo(), earth = k.footing(low ? 5 : 4); if (s.antler !== 0) k.antlers(fix, s.antlerTint); s.dress?.(b, fix, wood, b.lamps); await ctx.breathe();
     const list = plant(k, s.plants, low ? 0.5 : 1, s.id); await ctx.breathe(); b.forest = new Forest(kit, b.group, k, list, nSlabs); trunks(earth, list); await ctx.breathe(); if (fix.count) add(fix.build(), kit.leaf);
