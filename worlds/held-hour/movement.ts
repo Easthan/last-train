@@ -30,7 +30,7 @@ export async function buildMovement(w: HH): Promise<Part> {
     if (lit) { const p = ctx.player.position; stood = Math.abs(H.h - 14) < 0.4 && Math.hypot(p.x - SPOT.x, p.z - SPOT.z) < 3.4 && Math.abs(p.y - SPOT.y) < 2 ? stood + dt : 0; if (stood > 1.2) { lit = false; ctx.secret('escapement', 'At two, the sun comes in to check the clock'); } }
   };
   const tour: TourStop[] = [
-    { name: 'movement', at: [-204, 0.1, -597], look: [-168, 44, -700], path: [[-3.6, 8.5, -346], [14, 0.4, -324], [27, 0.6, -345], [22, 0.6, -410], [0, 0.6, -462], [-40, 0.5, -512], [-100, 0.4, -552], [-150, 0.2, -566], [-204, 0.2, -568]] },
+    { name: 'movement', at: [-204, 0.1, -597], look: [-168, 44, -700], path: [[-22, 0.5, -238], [2, 0.5, -285], [22, 0.5, -315], [27, 0.6, -345], [22, 0.6, -410], [0, 0.6, -462], [-40, 0.5, -512], [-100, 0.4, -552], [-150, 0.2, -566], [-204, 0.2, -568]] },
     { name: 'long-bridge', at: [-146, SPOT.y + 0.1, -628], look: [-178, 62, -690], via: 'jump' },
     { name: 'escapement', at: [SPOT.x, SPOT.y + 0.1, SPOT.z], look: [-165, 84, -588], path: [[-118, SPOT.y, -656], [-94, SPOT.y, -671], [-92.5, SPOT.y, SPOT.z]], before: () => H.set(14) },
     { name: 'hub', at: [-160.5, TOP + 0.1, -606], look: [-172, 100, -690], via: 'jump', before: () => H.set(8) },
