@@ -48,6 +48,41 @@ interface Journeys {
   ): { id: string; title: string; spaces: PlaceDef[] };
 }
 const journeys = import.meta.glob<Journeys>('../journeys/index.ts');
+const places = import.meta.glob<{ PLACES: LoosePlace[] }>('../journeys/places/index.ts');
+
+interface LoosePlace {
+  id: string;
+  title: string;
+  from: Medium[];
+  to: Medium[];
+  build(ctx: PlaceContext, ends: { enter: Medium; exit: Medium }): Promise<JourneyPlace>;
+}
+/** Used when src/journeys has no planner: one or two places, matched by medium where possible. */
+function simplePlanner(all: LoosePlace[]): Journeys {
+  return {
+    planJourney(from, to, seed, seen) {
+      const { leaves } = from.travel;
+      const { enters } = to.travel;
+      const order = [...all].sort(
+        (a, b) => +seen.includes(a.id) - +seen.includes(b.id) || ((a.id.length * seed) % 97) - ((b.id.length * seed) % 97),
+      );
+      const def = (p: LoosePlace, enter: Medium, exit: Medium): PlaceDef => ({
+        id: p.id,
+        title: p.title,
+        create: (c) => p.build(c, { enter, exit }),
+      });
+      const single = order.find((p) => p.from.includes(leaves) && p.to.includes(enters));
+      if (single && seed % 3 === 0) return { id: single.id, title: single.title, spaces: [def(single, leaves, enters)] };
+      for (const a of order.filter((p) => p.from.includes(leaves)))
+        for (const b of order.filter((p) => p !== a && p.to.includes(enters))) {
+          const mid = a.to.find((m) => b.from.includes(m));
+          if (mid) return { id: `${a.id}+${b.id}`, title: a.title, spaces: [def(a, leaves, mid), def(b, mid, enters)] };
+        }
+      const a = single ?? order[0];
+      return { id: a.id, title: a.title, spaces: [def(a, leaves, enters)] };
+    },
+  };
+}
 
 const forJourney = (m: WorldMeta): JourneyWorld => ({
   ...m,
@@ -102,10 +137,14 @@ export class Travel implements TravelSystem {
       env: null as never,
       docked: true,
     };
-    void journeys['../journeys/index.ts']?.().then(
-      (m) => (this.planner = m),
-      (e) => console.error('[travel] journeys did not load', e),
-    );
+    void (async () => {
+      const j = await journeys['../journeys/index.ts']?.();
+      if (j?.planJourney) this.planner = j;
+      else {
+        const p = await places['../journeys/places/index.ts']?.();
+        if (p?.PLACES.length) this.planner = simplePlanner(p.PLACES);
+      }
+    })().catch((e) => console.error('[travel] journeys did not load', e));
   }
 
   private get fx(): AudioScope {
