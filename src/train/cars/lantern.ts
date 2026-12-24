@@ -4,10 +4,10 @@ import { M, st, type Geo } from '../geo';
 import { B, bottle, cup, dial, pendant, place, plant, pot, sconce, stool } from '../props';
 import type { P3 } from '../layout';
 import type { RoomPlan } from './index';
-const V = (x: number, y: number, z: number, w: number) => new Vector4(x, y, z, w), H = Math.PI / 2, PI = Math.PI, navy = st('#1d2c4a', 0.42, 0, 'leather'), oak = st('#4a2f1e', 0.32, 0, 'woodZ');
+const V = (x: number, y: number, z: number, w: number) => new Vector4(x, y, z, w), H = Math.PI / 2, PI = Math.PI, navy = st('#33466b', 0.42, 0, 'leather'), oak = st('#4a2f1e', 0.32, 0, 'woodZ');
 export const HEART = { x: 0.62, y: 1.28, z: 4.1 };
 export const lantern: RoomPlan = {
-  trim: { panel: st('#3c2618', 0.34, 0, 'woodZ'), frame: st('#4d3020', 0.28, 0, 'woodZ'), upper: st('#20304f', 0.7, 0, 'paper'), ceil: st('#16244a', 0.7, 0, 'sky'), rib: st('#3c2618', 0.32, 0, 'woodY'), floor: st('#4a2e1c', 0.34, 0, 'carpet'), metal: st('#c8954a', 0.25, 1, 'brass') },
+  trim: { panel: st('#3c2618', 0.34, 0, 'woodZ'), frame: st('#4d3020', 0.28, 0, 'woodZ'), upper: st('#33456a', 0.7, 0, 'paper'), ceil: st('#24345a', 0.7, 0, 'sky'), rib: st('#3c2618', 0.32, 0, 'woodY'), floor: st('#4a2e1c', 0.34, 0, 'carpet'), metal: st('#c8954a', 0.25, 1, 'brass') },
   pal: ['#1c2b4c', '#7c2f2b', '#c9a05c', '#7f93b5'], wall: '#2b3044', ceil: '#22305a',
   lamps: [V(0, 2.28, -6.35 - 1.0, 0.28), V(0, 2.2, -2.9, 0.34), V(0, 2.2, 0.9, 0.3), V(HEART.x, HEART.y, HEART.z, 1.5), V(HEART.x, 1.0, 7.0, 0.5), V(-1.2, 1.95, 6.9, 0.2), V(0, 1.15, -9.35, 0.2), V(-0.9, 2.2, 9.4, 0.18)],
   furnish(g) {

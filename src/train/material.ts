@@ -101,7 +101,7 @@ vec3 dayFill(){
   return ltHorizon*.12;
 #endif
 }
-vec3 lampAt(vec3 q){ float a=0.; for(int i=0;i<8;i++){ vec3 d=uLamps[i].xyz-q; a+=uLamps[i].w/(dot(d,d)+.35); } return uLampTint*a*uLamp*.55; }
+vec3 lampAt(vec3 q){ float a=0.; for(int i=0;i<8;i++){ vec3 d=uLamps[i].xyz-q; a+=uLamps[i].w/(dot(d,d)+.35); } return uLampTint*a*uLamp*.9; }
 /** What a mirror at p shows inside the carriage. */
 vec3 roomSeen(vec3 p,vec3 d,float lod,bool march){
   float t; vec3 T=through(p,d,lod,t); vec3 q=p+d*t; vec3 day=dayFill(); vec3 wall=(q.y>2.1?uCeil:q.y<.08?uPal[0]*.6:uWall)*(day*1.4+lampAt(q)); vec3 c=mix(wall,skyAt(d),T);
@@ -160,11 +160,11 @@ void main(){
   mat3 toL=transpose(gM); vec3 day=dayFill(),diff=vec3(0.),spec=vec3(0.); float NV=max(dot(n,V),.001);
   
   #ifdef LOW
-  float ao=1.-1.05*vol(p+n*.17).a;
+  float ao=1.-.7*vol(p+n*.17).a;
   #else
-  float ao=1.-.62*vol(p+n*.11).a-.36*vol(p+n*.24).a-.2*vol(p+n*.42).a;
+  float ao=1.-.34*vol(p+n*.10).a-.26*vol(p+n*.22).a-.2*vol(p+n*.42).a;
   #endif
-  ao*=mix(.62,1.,smoothstep(0.,.35,p.y+.35*n.y))*mix(.75,1.,smoothstep(0.,.5,1.42-abs(p.x)+.5*abs(n.x))); ao=clamp(ao,.12,1.);
+  ao*=mix(.72,1.,smoothstep(0.,.35,p.y+.35*n.y))*mix(.75,1.,smoothstep(0.,.5,1.42-abs(p.x)+.5*abs(n.x))); ao=clamp(ao,.3,1.);
   vec3 F0=mix(vec3(.04),s.c,s.m); float rough=clamp(s.r,.05,1.),shin=2./(rough*rough*rough*rough+.0015),nrm=(shin+8.)/25.;
   // Sun through the openings, past the furniture, unless something outside is in the way.
   #if NUM_DIR_LIGHTS > 0
@@ -187,7 +187,7 @@ void main(){
   for(int i=0;i<2;i++){ float sd=i==0?-1.:1.,d=max(.05,1.45-sd*p.x); vec3 dir=normalize(vec3(sd*(d+.25),1.5-p.y,0.)); vec3 w=textureLod(uMask,vec3((p.z+n.z*.5+10.)/20.,.5,i==0?0.:1.),log2(uRes*(.5+d*.55))).rgb; w=max(w,vec3((i==0?uDoor.x:uDoor.y)*.8*smoothstep(1.9,.3,abs(p.z)))); float f=pow(max(0.,dot(n,dir)*.55+.45),1.5); vec3 up=uSide[i],dn=ltGround*.5+ltHorizon*.22; vec3 col=mix(dn,up,clamp(.55+n.y*.5,0.,1.))+day*.6; diff+=col*w*f*(3.1/(1.+d*d*.42)); }
   { vec3 w=textureLod(uMask,vec3((p.z+10.)/20.,.5,2.),log2(uRes*.7)).rgb; diff+=uSide[2]*w*(.5+.5*n.y)*1.25; }
   if(uEnds.x<-10.05) diff+=skyAt(vec3(0.,.3,-1.))*.9*max(0.,.45-n.z*.55)*smoothstep(-6.,-9.6,p.z); if(uEnds.y>10.05) diff+=skyAt(vec3(0.,.3,1.))*.9*max(0.,.45+n.z*.55)*smoothstep(6.,9.6,p.z);
-  diff+=day*1.15+ltHorizon*.05; diff*=ao;
+  diff+=day*1.5+ltHorizon*.08; diff+=lampAt(p)*.5; diff*=ao;
   // Lamps.
   for(int i=0;i<8;i++){ float w=uLamps[i].w; if(w<=0.) continue; vec3 d=uLamps[i].xyz-p; float q=dot(d,d); 
     #ifdef LOW
@@ -195,9 +195,9 @@ void main(){
     #else
     if(q>30.) continue;
     #endif
-    vec3 L=d*inversesqrt(q+1e-4); float at=w/(q+.12)*uLamp*(1.-q/30.); float nl=pow(max(0.,dot(n,L)*.7+.3),1.4); diff+=uLampTint*at*nl*.95*mix(ao,1.,.25);
+    vec3 L=d*inversesqrt(q+1e-4); float at=w/(q+.12)*uLamp*(1.-q/30.); float nl=pow(max(0.,dot(n,L)*.7+.3),1.4); diff+=uLampTint*at*nl*2.1*mix(ao,1.,.25);
     #ifndef LOW
-    vec3 H=normalize(L+V); spec+=uLampTint*F0*at*pow(max(dot(n,H),0.),min(shin,900.))*nrm*.35;
+    vec3 H=normalize(L+V); spec+=uLampTint*F0*at*pow(max(dot(n,H),0.),min(shin,900.))*nrm*.6;
     #endif
   }
   // Mirrors: polish shows the windows and the room.
@@ -240,6 +240,7 @@ void main(){
   // Light from the windows spills on the sills and steps.
   vec3 c=s.c*(1.-s.m)*diff+spec; c+=uLampTint*s.c*uLamp*.16*smoothstep(.75,.2,p.y)*smoothstep(-1.2,.0,p.y)*step(.6,n.y); c+=s.c*s.g*(.25+uLamp*1.4);
   if(uMed.x>.01){ vec2 q=vW.xz*.4+vW.y*.2; float a=texture2D(uNoise,q*.35+uT*.021).r,b=texture2D(uNoise,q*.41-uT*.019).r; c*=1.+uMed.x*pow(1.-abs(a-b)*2.,9.)*1.2*max(0.,wn.y); }
+  c+=s.c*uLampTint*uLamp*.10*smoothstep(1.4,.3,abs(p.y-1.3))*step(1.45,abs(p.x));
   gl_FragColor=vec4(max(c,0.),1.);
   #include <fog_fragment>
 }`;
@@ -248,9 +249,9 @@ ${FRAG_HEAD}
 uniform vec3 uTints[6];
 float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 /** Beads that sit, swell and fade. Returns offset toward the rim, and cover. */
-vec3 beads(vec2 u,float sz,float amt,float rate){ vec2 g=u/sz,i=floor(g),f=fract(g)-.5; float h=h1(i),h2=h1(i+17.3); float life=fract(uT*rate*(.4+h)+h2); float r=(.12+.3*h2)*smoothstep(0.,.15,life)*smoothstep(1.,.8,life)*step(h,amt); vec2 d=f-(vec2(h2,fract(h*17.))-.5)*.5; d.y*=.86; float l=length(d); return vec3(d/max(r,.01),smoothstep(r,r*.72,l)); }
+vec3 beads(vec2 u,float sz,float amt,float rate){ vec2 g=u/sz,i=floor(g),f=fract(g)-.5; float h=h1(i),h2=h1(i+17.3); float life=fract(uT*rate*(.4+h)+h2); float r=(.12+.3*h2)*smoothstep(0.,.15,life)*smoothstep(1.,.8,life)*step(h,amt); vec2 d=f-(vec2(h2,fract(h*17.))-.5)*.5; d.y*=.86; float l=length(d); return vec3(d/max(r,.01),step(.02,r)*smoothstep(max(r,.02),max(r,.02)*.72,l)); }
 /** Drops that run, dragged back by the speed of the train, leaving a broken trail. */
-vec3 runs(vec2 u,vec2 f,float w,float amt,float sp){ vec2 s=vec2(-f.y,f.x); float a=dot(u,s)/w,b=dot(u,f); float col=floor(a),h=h1(vec2(col,3.7)); if(h>amt) return vec3(0.); a=fract(a)-.5; b/=w*7.; b-=uFlow.x*sp*(.5+h)/7.+h*31.; a+=.16*sin(b*9.+h*20.)*.8; float c=floor(b),t=fract(b); float hd=h1(vec2(col,c)); float y=(1.-t)*7.; float R=.20+.14*hd; vec2 d=vec2(a-(hd-.5)*.35,(y-1.)); float l=length(d*vec2(1.,.72)); float m=smoothstep(R,R*.7,l); vec2 o=d/R; float tr=smoothstep(R*.5,R*.2,abs(d.x))*step(1.,y)*smoothstep(6.8,1.4,y)*smoothstep(.35,.6,texture2D(uNoise,vec2(col*.13,b*1.1+uFlow.x*sp*(.5+h)/7.)).r); if(tr>m){ m=tr*.7; o=vec2(d.x/(R*.5),0.); } return vec3(o.x*s+o.y*-f,m); }
+vec3 runs(vec2 u,vec2 f,float w,float amt,float sp){ vec2 s=vec2(-f.y,f.x); float a=dot(u,s),b=dot(u,f); float col=floor(a/w),h=h1(vec2(col,3.7)),h2=h1(vec2(col,9.1)); if(h>amt) return vec3(0.); a=a-(col+.5)*w; a+=.18*w*sin(b*15.+h*40.)+.1*w*sin(b*37.+h2*20.); float S=.5+.5*h2,q=b/S-uFlow.x*sp*(.35+h2*.8)*.5+h*31.,c=floor(q); float y=(1.-fract(q))*S-.03; float hd=h1(vec2(col,c)); if(hd>.75) return vec3(0.); float r=.0042+.0045*hd; vec2 d=vec2(a-(hd-.4)*w*.4,y); vec2 o=d/r; o.y*=o.y>0.?.62:1.; float m=smoothstep(1.,.75,length(o)); if(m>.01) return vec3(o.x*s-o.y*f,m); float tw=r*.55*smoothstep(.34,.0,y)*step(0.,y); float tr=smoothstep(tw,tw*.35,abs(d.x))*step(.0005,tw)*.55; float bead=smoothstep(.45,.6,texture2D(uNoise,vec2(col*.13+.2,b*1.6)).b); tr*=mix(.45,1.,bead); return vec3(d.x/max(tw,1e-4)*s,tr); }
 void main(){
   #include <clipping_planes_fragment>
   gM=mat3(modelMatrix); vec3 p=vP,E=vCam-p; float dist=length(E); vec3 V=E/dist,n=normalize(vN); if(dot(n,V)<0.) n=-n; float NV=dot(n,V); vec2 u=abs(n.y)>.7?p.zx:abs(n.z)>.7?p.xy:p.zy; int kind=int(vMat.b*255.+.5); bool roof=abs(n.y)>.7;
@@ -262,12 +263,12 @@ void main(){
   // The pane's nearness to its frame, for frost and mist.
   float open=roof?textureLod(uMask,vec3((p.z+10.)/20.,(p.x+1.6)/3.2,2.),3.6).g:abs(n.z)>.7?1.:textureLod(uMask,vec3((p.z+10.)/20.,p.y/3.,p.x>0.?1.:0.),3.8).g; float edge=clamp(1.-open,0.,1.);
   float rain=uGlass.x; vec3 dr=vec3(0.);
-  if(rain>.01){ vec2 f=normalize(vec2(uFlow.y,-1.)); if(roof) f=normalize(vec2(uFlow.y+.2,.25*sign(p.x))); dr=runs(u,f,.052,rain*.8,1.); vec3 d2=runs(u+.37,f,.031,rain*.7,.8); if(d2.z>dr.z) dr=d2; d2=beads(u,.021,rain*.75,.12); if(d2.z>dr.z) dr=d2; 
+  if(rain>.01){ vec2 f=normalize(vec2(uFlow.y,-1.)); if(roof) f=normalize(vec2(uFlow.y+.2,.25*sign(p.x))); dr=runs(u,f,.085,rain*.75,1.); vec3 d2=runs(u+.37,f,.055,rain*.5,.7); if(d2.z>dr.z) dr=d2; d2=beads(u,.046,rain*.5,.07); if(d2.z>dr.z) dr=d2; 
     #ifndef LOW
-    d2=beads(u+.011,.0095,rain*.6,.2); if(d2.z>dr.z) dr=d2*vec3(1.,1.,.7);
+    d2=beads(u+.011,.0145,rain*.42,.1); if(d2.z>dr.z) dr=d2*vec3(1.,1.,.7);
     #endif
     float fall=texture2D(uNoise,vec2(u.x*3.+u.y*uFlow.y*3.,u.y*.12+uT*2.3)).g; add+=ltHorizon*smoothstep(.72,.95,fall)*.10*rain; }
-  if(uMed.x>.01){ vec2 f=normalize(vec2(-uFlow.y*.6,1.)); vec3 b=runs(u*vec2(1.,-1.)+.5,vec2(f.x,-f.y),.06,.28*uMed.x,1.6); b.y*=-1.; if(b.z>dr.z) dr=b*vec3(1.,1.,.55); }
+  if(uMed.x>.01){ vec2 f=normalize(vec2(-uFlow.y*.6,1.)); vec3 b=runs(u*vec2(1.,-1.)+.5,vec2(f.x,-f.y),.12,.5*uMed.x,1.6); b.y*=-1.; if(b.z>dr.z) dr=b*vec3(1.,1.,.55); }
   float fade=smoothstep(9.,3.,dist);
   if(dr.z>.01){ float m=dr.z*fade; vec3 T=roof?vec3(1.,0.,0.):vec3(0.,1.,0.); vec3 off=roof?vec3(dr.y,0.,dr.x):vec3(0.,dr.y,dr.x); vec3 d=normalize(-V-off*1.15); vec3 c=skyAt(d); float l2=dot(dr.xy,dr.xy); c*=mix(1.12,.45,smoothstep(.35,1.05,l2)); c+=ltHorizon*smoothstep(.12,.0,length(dr.xy-vec2(-.35,.45)))*.7; c+=uLampTint*uLamp*.10*inn; add=mix(add,c,m*.9); cover=mix(cover,1.,m*.62); }
   float fz=uGlass.y; if(fz>.01){ vec4 a=texture2D(uNoise,u*.9),b=texture2D(uNoise,u*3.7+a.ra*.25); float fern=pow(1.-abs(b.r-.5)*2.,3.)*.6+pow(1.-b.b,6.)*.5; float k=smoothstep(.95-fz*.62,1.15-fz*.45,edge*1.05+.38*a.r+.10*fern-.05); k*=.55+.5*fern; k=clamp(k,0.,.95)*fade; add=mix(add,(skyAt(vec3(p.x>0.?1.:-1.,.35,0.))*.55+ltHorizon*.25+uLampTint*uLamp*.10*inn)*(.75+.5*fern),k); cover=mix(cover,.96,k); }
