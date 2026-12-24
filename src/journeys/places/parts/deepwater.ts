@@ -1,7 +1,7 @@
 // Water you can go through: a rolling sea whose two sides each have their own light, a waterline that climbs
 // the windows, shafts of sun, bursts of spray and shoals that part around the train. Used by the-dive and the-breach.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Points, Scene, ShaderMaterial, Sphere, Vector3 } from 'three';
-import { clamp, lerp, rng, smooth, Space } from '../../kit';
+import { clamp, lerp, motes, rng, smooth, Space } from '../../kit';
 import { Sky, SkyKey } from '../../kit/sky';
 
 const WAVE = /* glsl */ `
@@ -19,9 +19,9 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
   const U = {
     uY: { value: o.y }, uAmp: { value: amp }, uUnder: { value: 0 }, uIn: { value: 0 }, uNose: { value: new Vector3() }, uFwd: { value: new Vector3() }, uS: { value: 0 }, uBub: { value: 0 },
     uAT: { value: new Color() }, uAH: { value: new Color() }, uWT: { value: new Color() }, uWH: { value: new Color() }, uWB: { value: new Color() }, uSunC: { value: new Color() },
-    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 }, uVeil: { value: 0 }, uAG: { value: new Color() }, uAD: { value: new Vector3(0, 1, 0) },
+    uDeep: { value: new Color(o.deep ?? '#0b3a4a') }, uShallow: { value: new Color(o.shallow ?? '#2f8f96') }, uFoam: { value: o.foam ?? 0.5 }, uAur: { value: 0 }, uVeil: { value: 0 }, uLift: { value: 0 }, uAG: { value: new Color() }, uAD: { value: new Vector3(0, 1, 0) },
   };
-  const head = `uniform vec3 uAG,uAD,uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam,uVeil; ${WAVE} ${AURORA}`;
+  const head = `uniform vec3 uAG,uAD,uNose,uFwd,uAT,uAH,uWT,uWH,uWB,uSunC,uDeep,uShallow; uniform float uY,uAmp,uUnder,uIn,uS,uBub,uFoam,uVeil,uLift; ${WAVE} ${AURORA}`;
   // The surface: rings around the eye, fine near and coarse far.
   const SEG = 72, pos: number[] = [0, 0, 0], idx: number[] = []; let rad = 0.7, rings = 0;
   while (rad < 6500) { for (let i = 0; i < SEG; i++) { const a = (i / SEG) * Math.PI * 2; pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad); } rad *= 1.1; rings++; }
@@ -30,7 +30,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.boundingSphere = new Sphere(new Vector3(), Infinity);
   const m = sky.shader({
     side: 2, uniforms: U, head: head + 'varying float vH;',
-    vertex: `float rr = length(position.xz); vH = wH(wp.xz, kTime) * uAmp * (1.0 - smoothstep(120.0, 420.0, rr)); wp.y += vH;`,
+    vertex: `float rr = length(position.xz); vH = wH(wp.xz, kTime) * uAmp * (1.0 - smoothstep(120.0, 420.0, rr)); wp.y += vH + uLift * exp(-rr * rr / 160.0);`,
     fragment: `
       vec3 V = normalize(vKRay); float dist = length(vKRay);
       if (uIn > 0.5) { vec2 q = vW.xz - uNose.xz, f = normalize(uFwd.xz); float al = dot(q, f), la = abs(q.x * f.y - q.y * f.x); if (la < 1.76 && al < 0.5) discard; }
@@ -50,7 +50,11 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
         col.rgb = mix(body, sk, F);
         float s = max(dot(R, kSunDir), 0.0); col.rgb += kSunColor * (pow(s, 520.0) * 6.0 + pow(s, 60.0) * 0.22);
         float f = kfbm(vec3(p * vec2(0.07, 0.11), t * 0.06)) + vH * 0.18 / max(uAmp, 0.2) + length(g) * 0.10; f = smoothstep(0.80 - uFoam * 0.12, 0.92, f + 0.12 * kn(vec3(p * 1.7, t * 0.4))) * uFoam * exp(-dist * 0.003);
-        f += smoothstep(0.45, 0.9, near * 1.6 * (0.55 + 0.7 * kn(vec3(p * 0.8, t * 2.0))));
+        { // the wake: froth along the walls and two arms of lace that open behind the nose, over clear water
+          vec2 q = p - uNose.xz, fw = normalize(uFwd.xz); float bh = -dot(q, fw), la = abs(q.x * fw.y - q.y * fw.x), on = exp(-abs(uNose.y + 2.0 - uY) * 0.35) * smoothstep(-3.0, 5.0, bh);
+          float w1 = kn(vec3(p * 0.9, t * 0.5)), w2 = kn(vec3(p * 2.3 + 7.0, t * 0.7)); float lace = pow(1.0 - abs(w1 * 2.0 - 1.0), 3.0) * 0.8 + pow(1.0 - abs(w2 * 2.0 - 1.0), 4.0) * 0.6;
+          float arm = exp(-pow((la - 2.4 - bh * 0.20) / (0.9 + bh * 0.045), 2.0)) * exp(-bh * 0.012), hull = exp(-max(0.0, la - 1.8) * 0.55) * exp(-bh * 0.006);
+          f += smoothstep(0.25, 0.75, lace * (arm + hull)) * on; }
         col.rgb = mix(col.rgb, (kHorizon * 0.7 + kSunColor * 0.35), clamp(f, 0.0, 0.9)); if (uAur > 0.01) col.rgb += uShallow * 0.12 * uAur * clamp(vH + 0.3, 0.0, 1.0) * exp(-dist * 0.004);
       } else {
         float win = smoothstep(0.60, 0.80, V.y + (g.x + g.y) * 0.22); vec3 R = reflect(V, -N);
@@ -72,7 +76,7 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
     fragment: `
       if (vS.x > uS) discard; vec3 V = normalize(vKRay); float t = kTime; vec2 p = vW.xz; float back = uS - vS.x;
       float slosh = 0.13 * sin(vS.x * 1.3 + t * 7.0) * sin(vS.x * 0.37 - t * 3.0) + 0.09 * (kn(vec3(vS.x * 2.2 + t * 9.0, 1.0, t * 2.0)) - 0.5) * 2.0;
-      float e = vW.y - (uY + wH(p, t) * uAmp + slosh); float wob = 0.05 + 0.10 * kn(vec3(vS.x * 3.0 + t * 14.0, vS.y * 3.0, t));
+      vec2 ce = p - cameraPosition.xz; float e = vW.y - (uY + wH(p, t) * uAmp + slosh + uLift * exp(-dot(ce, ce) / 160.0)); float wob = 0.05 + 0.10 * kn(vec3(vS.x * 3.0 + t * 14.0, vS.y * 3.0, t));
       // bubbles torn off the hull, streaming back along the glass and up
       float bub = 0.0; vec2 q = vec2((back - t * 9.0) * 0.55 + vS.y * 0.5, vS.y - t * 1.4);
       for (int i = 0; i < 4; i++) { float sc = 2.2 * pow(1.9, float(i)); vec2 qq = q * sc * 1.5 + float(i) * 7.3, id = floor(qq), f = fract(qq) - 0.5; float r1 = kh(vec3(id, float(i))), r2 = kh(vec3(id, float(i) + 9.0)); vec2 of = (vec2(r2, fract(r1 * 7.0)) - 0.5) * 0.5; float rad = 0.12 + 0.24 * r2, d = length(f - of);
@@ -102,7 +106,9 @@ export function water(sp: Space, o: { y: number; below: SkyKey[]; a: number; b: 
     // Is the eye inside the train? Then the sea stops at the walls.
     let ins = 0; if (t.s > o.a && t.s < o.b + 60) { for (let k = 0; k <= 26; k++) { const q = tr.at(Math.max(0, t.s - k * 5)); f.copy(t.eye).sub(q.p); const al = f.dot(q.fwd); if (Math.abs(al) <= 3 && Math.abs(f.dot(q.right)) < 1.6 && f.dot(q.up) > 0 && f.dot(q.up) < 4.4) { ins = 1; break; } } }
     U.uIn.value = ins; cu.visible = cu.visible && ins > 0;
-    w.under = t.eye.y < o.y + wave(t.eye.x, t.eye.z, T) * amp; U.uUnder.value = w.under ? 1 : 0;
+    // Aboard, the eye crosses once, where the track does; the swell next to it gives way so it never laps back and forth.
+    const lap = wave(t.eye.x, t.eye.z, T) * amp, raw = t.eye.y - o.y; w.under = raw < (ins ? 0 : lap); U.uUnder.value = w.under ? 1 : 0;
+    U.uLift.value = w.under ? Math.max(0, raw - lap + 0.24) : Math.min(0, raw - lap - 0.24);
     U.uBub.value = (o.bubbles ?? 1) * smooth(o.cross - 70, o.cross + 10, t.s) * (1 - smooth(o.cross + 60, o.cross + 230, t.s));
     U.uAur.value = A.aurora; U.uVeil.value = o.veil?.(t.u) ?? 0; U.uAG.value.copy(A.glow).multiplyScalar(A.glowAmount); U.uAD.value.copy(A.sun).normalize(); U.uAT.value.copy(A.top); U.uAH.value.copy(A.horizon); U.uSunC.value.copy(A.sunColor); U.uWT.value.copy(B.top); U.uWH.value.copy(B.horizon); U.uWB.value.copy(B.bottom);
     if (w.under) {
@@ -164,14 +170,14 @@ vec3 segNear(vec3 a, vec3 b, vec3 p){ vec3 d = b - a; return a + d * clamp(dot(p
 vec3 avoid(vec3 p, float R){ vec3 q = segNear(uA, uB, p), r = segNear(uB, uE, p); vec3 n = distance(p, q) < distance(p, r) ? q : r; vec3 d = p - n; float l = max(length(d), 0.01); return d / l * R * exp(-l * l / (R * R * 1.6)); }`;
 
 /** A shoal wheeling around each centre; it opens like a curtain as the train goes through. geo faces -Z. */
-export function shoals(sp: Space, o: { geo: BufferGeometry; schools: { p: Vector3; r: number; h: number; n: number; dir?: number; size?: number }[]; a: string; b: string; s: [number, number]; glow?: number; speed?: number }) {
+export function shoals(sp: Space, o: { geo: BufferGeometry; schools: { p: Vector3; r: number; h: number; n: number; dir?: number; size?: number }[]; a: string; b: string; s: [number, number]; glow?: number; speed?: number; /** above 0 the shoals swing wide and leave a hollow heart */ open?: { value: number } }) {
   const g = new InstancedBufferGeometry(); g.index = o.geo.index; for (const k of Object.keys(o.geo.attributes)) g.setAttribute(k, o.geo.attributes[k]);
   const C: number[] = [], F: number[] = [], G: number[] = [], r = rng(9);
   for (const c of o.schools) for (let i = 0; i < c.n; i++) { const ring = 0.45 + 0.55 * Math.sqrt(r()); C.push(c.p.x, c.p.y, c.p.z); F.push(r() * 6.283, ring * c.r, (r() * 2 - 1) * c.h * (1.1 - ring * 0.5), r()); G.push(c.dir ?? 1, (c.size ?? 1) * r.range(0.7, 1.25)); }
   g.setAttribute('aC', new InstancedBufferAttribute(new Float32Array(C), 3)); g.setAttribute('aF', new InstancedBufferAttribute(new Float32Array(F), 4)); g.setAttribute('aG', new InstancedBufferAttribute(new Float32Array(G), 2)); g.instanceCount = C.length / 3; g.boundingSphere = new Sphere(new Vector3(), Infinity);
   const m = sp.sky.shader({
-    side: 2, uniforms: { ...trainUniforms(sp), u1: { value: new Color(o.a) }, u2: { value: new Color(o.b) } }, head: `attribute vec3 aC; attribute vec4 aF; attribute vec2 aG; varying vec3 vN; varying float vY; uniform vec3 u1, u2; ${AVOID}
-      vec3 spot(float a, vec3 C, vec4 F, float T){ float rr = F.y * (1.0 + 0.22 * sin(a * 3.0 + C.x) + 0.1 * sin(T * 0.3 + C.z)); return C + vec3(cos(a) * rr * 1.5, F.z + 0.16 * F.y * sin(a * 2.0 + C.x + T * 0.2), sin(a) * rr); }`,
+    side: 2, uniforms: { ...trainUniforms(sp), u1: { value: new Color(o.a) }, u2: { value: new Color(o.b) }, uOpen: o.open ?? { value: 0 } }, head: `uniform float uOpen; attribute vec3 aC; attribute vec4 aF; attribute vec2 aG; varying vec3 vN; varying float vY; uniform vec3 u1, u2; ${AVOID}
+      vec3 spot(float a, vec3 C, vec4 F, float T){ float rr = (F.y + uOpen) * (1.0 + 0.22 * sin(a * 3.0 + C.x) + 0.1 * sin(T * 0.3 + C.z)); return C + vec3(cos(a) * rr * 1.5, F.z + 0.16 * F.y * sin(a * 2.0 + C.x + T * 0.2), sin(a) * rr); }`,
     vertex: `float w = ${(o.speed ?? 6).toFixed(1)} / max(aF.y, 4.0) * aG.x, an = aF.x + kTime * w * (0.85 + 0.3 * aF.w); vec3 c = spot(an, aC, aF, kTime), c2 = spot(an + sign(aG.x) * 0.06, aC, aF, kTime); vec3 pu = avoid(c, 13.0); c2 += avoid(c2, 13.0); c += pu;
       vec3 f = normalize(c2 - c), rt = normalize(cross(f, vec3(0.0, 1.0, 0.0))), up = cross(rt, f); vec3 q = position * aG.y; q.x += sin(kTime * 9.0 + aF.w * 30.0 + position.z * 1.6) * 0.16 * (0.5 + position.z) * aG.y;
       wp = c + rt * q.x + up * q.y - f * q.z; vN = rt * normal.x + up * normal.y - f * normal.z; vY = position.y;`,
@@ -183,6 +189,17 @@ export function shoals(sp: Space, o: { geo: BufferGeometry; schools: { p: Vector
 /** GLSL: a net of light on things below a sunlit surface. Use as a matte `fragment`. */
 export const caustic = (y: number, k = 1, reach = 90) => `{ vec3 q = vKW; float dn = max(0.0, ${y.toFixed(1)} - q.y); float c1 = kn(vec3(q.xz * 0.16 + q.y * 0.05, kTime * 0.35)), c2 = kn(vec3(q.zx * 0.23 - q.y * 0.04 + 9.0, kTime * 0.45)); float c = pow(1.0 - abs(c1 - c2) * 1.3, 9.0);
   gl_FragColor.rgb += kSunColor * vec3(0.55, 1.0, 0.85) * c * ${k.toFixed(2)} * exp(-dn / ${reach.toFixed(1)}) * step(q.y, ${y.toFixed(1)}) * smoothstep(-0.2, 0.7, dot(normalize(cross(dFdx(vKW), dFdy(vKW))) * sign(dot(cross(dFdx(vKW), dFdy(vKW)), -vKRay)), vec3(0.0, 1.0, 0.0)) + 0.35); }`;
+
+/** Real bubbles: thin bright rims, a glint and a clear middle. Options as for motes. */
+export function bubbles(sp: Space, o: Parameters<typeof motes>[1]) {
+  const p = motes(sp, o); (p.material as ShaderMaterial).fragmentShader = `varying vec4 vC; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard;
+    float rim = smoothstep(0.55, 0.92, d) * smoothstep(1.0, 0.94, d), gl = smoothstep(0.26, 0.0, length(q - vec2(-0.38, -0.42))), low = smoothstep(0.35, 0.8, d) * smoothstep(0.95, 0.8, d) * smoothstep(0.1, 0.9, dot(q, vec2(0.6, 0.75)));
+    gl_FragColor = vec4(vC.rgb * (0.9 + gl), vC.a * (rim * 0.55 + gl + low * 0.5 + 0.05));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+  return p;
+}
 
 /** Soft round glows around lamps. Unlike added puffs they vanish in fog instead of whitening it. */
 export function glows(sp: Space, list: { p: Vector3; size: number; a: number; color: string }[], s: [number, number], power: { value: number } = { value: 1 }) {

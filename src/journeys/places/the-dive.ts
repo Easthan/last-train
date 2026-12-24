@@ -1,8 +1,10 @@
 // The Long Dive: past a drowned fairground whose wheel still turns, under the skin of the sea, and down into a cathedral of kelp.
-import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, CatmullRomCurve3, Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { bump, col, fbm, flock, lerp, motes, noise2, PassageDef, Pose, rng, Score, seam, Shape, sheet, smooth, Space, terrain, Track, tube } from '../kit';
-import { AVOID, caustic, glows, shafts, shoals, trainUniforms, water } from './parts/deepwater';
+import { AVOID, bubbles, caustic, glows, shafts, shoals, trainUniforms, water } from './parts/deepwater';
 
+const O1 = new Vector3(), O2 = new Quaternion(), O3 = new Vector3(1.35, 1.35, 1.35), clamp01 = (x: number) => Math.min(1, Math.max(0, x)), clampA = (x: number, m: number) => Math.min(m, Math.max(-m, x));
+const stripeY = (a: string, c: string) => (p: Vector3) => (Math.floor(p.y * 0.4 + 40) % 2 ? a : c);
 type Glow = { p: Vector3; size: number; a: number; color: string };
 
 const def: PassageDef = {
@@ -121,6 +123,94 @@ const def: PassageDef = {
     }
     await ctx.breathe();
 
+    // The rest of the fair, on whichever side has nothing to look at.
+    {
+      const stripe = (a: string, c: string, k: number, tw = 0) => (p: Vector3) => (Math.floor(Math.atan2(p.z, p.x) * k / Math.PI + k * 4 + p.y * tw) % 2 ? a : c), gold = '#e2b45c', cream = '#f1e4c6', red = '#cf4636', teal = '#2f8c8c';
+      const site = (s: number, k: number, d: number, y: number | null, on: [number, number], turn = 0) => { const p = tr.offFlat(s, k * d, 0), f = tr.at(s), g = new Group(), n = tr.near(p.x, p.z); p.y = y ?? floor(p.x, p.z, n); g.position.copy(p); g.quaternion.setFromUnitVectors(V(0, 0, 1), V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k).applyAxisAngle(V(0, 1, 0), turn).normalize()); sp.add(g, on, 0); return g; };
+      const put = (g: Group, s: Shape, b?: Shape) => { g.add(newMesh(s, iron)); if (b) g.add(newMesh(b, lamp)); };
+      const early: [number, number] = [0, dip + 40];
+      { // a helter-skelter, the sea halfway up its stairs
+        const g = site(300, -hand, 60, Y, early), s = new Shape(), b = new Shape(), H0 = 46, rad = (y: number) => lerp(9.5, 5, clamp01(y / H0));
+        s.lathe([[10, -14], [9.5, 0], [7.2, 23], [5, H0]], {}, stripe(cream, red, 8, 0), 32).lathe([[7, H0], [6.6, H0 + 1], [5.2, H0 + 1.2], [5.2, H0 + 5], [7.4, H0 + 5.2], [4, H0 + 9], [0.6, H0 + 15], [0.1, H0 + 19]], {}, stripe(gold, teal, 8), 32).box(0.1, 2, 4, { p: [0, H0 + 19, 2] }, red);
+        await ctx.breathe();
+        const A0 = 3.4 * 6.283, at0 = (v: number, x: number, y: number, o: Vector3) => { const h = lerp(H0 - 2, -3, v), a = v * A0, q = rad(h) + 0.3 + x; return o.set(Math.cos(a) * q, h + y, Math.sin(a) * q); };
+        s.add(sheet(5, 120, (x, v, o) => at0(v, x * 4, x > 0.1 && x < 0.9 ? 0 : 1.6, o)), {}, (p) => (Math.floor(p.y * 0.9 + Math.atan2(p.z, p.x) * 2) % 2 ? '#e9a13c' : '#f3d08a'));
+        for (let i = 0; i < 70; i++) { at0(i / 70, 4.1, 2.1, O1); if (O1.y > 0.4) b.ball(0.42, { p: O1.clone() }, i % 2 ? '#ffc25a' : '#ff7048', 0); }
+        for (let i = 0; i < 16; i++) { const a = i * 0.3927; b.ball(0.4, { p: [Math.cos(a) * 7.2, H0 + 4.6, Math.sin(a) * 7.2] }, '#ffe09a', 0); if (i % 2) b.box(1.2, 2.4, 0.3, { p: [Math.cos(a) * 5.4, H0 + 3, Math.sin(a) * 5.4], r: [0, -a + Math.PI / 2, 0] }, '#ffb648'); }
+        for (let i = 0; i < 5; i++) { const y = 8 + i * 7.5, q = rad(y); b.box(1.5, 2.6, 0.4, { p: [Math.sin(i * 0.5 - 0.6) * q, y, Math.cos(i * 0.5 - 0.6) * q], r: [0, i * 0.5 - 0.6, 0] }, '#ffb648'); }
+        put(g, s, b); g.rotation.z += 0.05;
+      }
+      await ctx.breathe();
+      { // the swan boats slipped their rope years ago and still go round in line
+        const s = new Shape(), b = new Shape();
+        s.add(sheet(14, 10, (a, v, o) => { const t = a * 6.283, w = Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.04)) ** 0.6; o.set(Math.cos(t) * 1.7 * w, Math.sin(t) * (Math.sin(t) > 0 ? 0.5 : 1.1) * w + 0.5 + 1.1 * smooth(0.7, 1, v), lerp(-3, 3.4, v)); }), {}, (p) => col('#f7f0e2', '#c9b9c4', smooth(0.4, -0.6, p.y)));
+        s.add(tube([V(0, 0.7, -2.2), V(0, 1.6, -3.3), V(0, 3.2, -3), V(0, 4.6, -2.5), V(0, 5.3, -3.1), V(0, 5, -4)], (t) => (t < 0.75 ? 0.5 - t * 0.28 : 0.42 - (t - 0.8) * 0.5), { seg: 20, ring: 8 }), {}, '#f7f0e2').cone(0.2, 0.9, { p: [0, 4.8, -4.6], r: [-Math.PI / 2 - 0.25, 0, 0] }, '#e88a34', 6).ball(0.1, { p: [0.3, 5.3, -3.7] }, '#1a1a22', 0).ball(0.1, { p: [-0.3, 5.3, -3.7] }, '#1a1a22', 0);
+        for (const k of [-1, 1]) s.add(sheet(6, 6, (a, v, o) => o.set(k * (1.5 + 0.7 * Math.sin(v * 3)), 0.5 + v * (2.2 - a * 0.7) + 0.25 * Math.abs(Math.sin(a * 9)) * v, -1.8 + a * 4.6 + v * 0.9)), {}, (p) => col('#ffffff', '#e6c3c4', smooth(1, 2.6, p.y)));
+        s.box(2, 0.5, 1.2, { p: [0, 1, 1] }, red).cyl(0.06, 0.06, 3.2, { p: [0, 2.6, 2.4] }, gold, 5); b.ball(0.42, { p: [0, 4.3, 2.4] }, '#ffb64a', 1);
+        const gs = s.build(), gb = b.build(), n = 15, a = new InstancedMesh(gs, iron, n), c = new InstancedMesh(gb, lamp, n), mm = new Matrix4(), qq = new Quaternion(), e = V(), hl: Glow[] = [];
+        for (const o of [a, c]) { o.frustumCulled = false; sp.add(o, early, 0); }
+        const P = Array.from({ length: n }, (_, i) => { const k = i < 7 ? -hand : hand, s0 = i < 7 ? 330 + i * 38 : 470 + (i - 7) * 36, p = tr.offFlat(s0, k * (22 + 7 * Math.sin(i * 1.1)), 0), f = tr.at(s0).fwd; p.y = Y; hl.push({ p: p.clone().add(V(0, 4.4 * 1.35, 0)), size: 4.5, a: 0.5, color: '#ff9a3a' }); a.setColorAt(i, new Color(i === 10 ? '#4a4660' : '#ffffff')); return { p, y: Math.atan2(-f.x, -f.z) + 0.25 * Math.sin(i * 2.1) }; });
+        glows(sp, hl, early); sp.onTick((_, t) => { if (!a.visible) return; P.forEach((o, i) => { const w = t.time * 1.1 + i * 1.7; qq.setFromAxisAngle(e.set(0, 1, 0), o.y + 0.12 * Math.sin(w * 0.4)).multiply(O2.setFromAxisAngle(e.set(1, 0, 0), 0.07 * Math.sin(w))).multiply(O2.setFromAxisAngle(e.set(0, 0, 1), 0.09 * Math.sin(w * 0.8 + 1))); mm.compose(e.copy(o.p).setY(Y - 0.1 + 0.3 * Math.sin(w * 0.7)), qq, O3); a.setMatrixAt(i, mm); c.setMatrixAt(i, mm); }); a.instanceMatrix.needsUpdate = c.instanceMatrix.needsUpdate = true; });
+      }
+      await ctx.breathe();
+      { // the flying chairs, toes in the water
+        const g = site(585, hand, 62, Y, early), s = new Shape(), t0 = new Shape(), b = new Shape();
+        s.lathe([[5, -14], [4.6, 0], [2.6, 3], [2, 20], [2.6, 24]], {}, stripe(cream, teal, 6, 0.0), 24); g.add(newMesh(s, iron)); g.rotation.z += 0.04;
+        t0.lathe([[2, 23], [15, 26], [15.4, 28.4], [9, 31], [3, 34], [2.4, 38], [0.1, 41]], {}, stripe(red, cream, 12), 48).torus(15.3, 0.4, { p: [0, 27.2, 0], r: [Math.PI / 2, 0, 0] }, gold, 48);
+        for (let i = 0; i < 24; i++) { const a = i * 0.2618; b.ball(0.5, { p: [Math.cos(a) * 15.8, 27.2, Math.sin(a) * 15.8] }, i % 2 ? '#ffc25a' : '#ff6e4e', 0); b.ball(0.34, { p: [Math.cos(a) * 9.3, 31.3, Math.sin(a) * 9.3] }, '#ffe09a', 0); }
+        for (let i = 0; i < 18; i++) { const a = i * 0.349, r1 = i % 2 ? 14 : 11.5, r2 = r1 + 10, y = i % 2 ? 3.4 : 5.5, c = Math.cos(a), z = Math.sin(a); for (const k of [-0.5, 0.5]) t0.beam(V(c * r1 - z * k, 26, z * r1 + c * k), V(c * r2 - z * k, y + 1.4, z * r2 + c * k), 0.09, '#6b5a44'); t0.box(1.3, 0.16, 1.2, { p: [c * r2, y, z * r2], r: [0, -a, 0.35] }, i % 3 ? red : gold).box(0.16, 1.5, 1.2, { p: [c * (r2 + 0.65), y + 0.8, z * (r2 + 0.65)], r: [0, -a, 0.35] }, cream); b.ball(0.2, { p: [c * r2, y + 1.7, z * r2] }, '#ffb648', 0); }
+        const sg = new Group(); sg.add(newMesh(t0, iron), newMesh(b, lamp)); g.add(sg); sp.onTick((_, t) => { sg.rotation.y = -hand * t.time * 0.55; });
+      }
+      await ctx.breathe();
+      { // the gate, whose painted face has been watching the tide come in for years, and now watches you
+        const g = site(742, hand, 70, Y, [0, nave], -hand * 0.3), s = new Shape(), b = new Shape(), R1 = 20, D = 7, fz = (x: number, y: number) => D * Math.sqrt(Math.max(0, 1 - (x * x) / (R1 * R1) - ((y - 9) ** 2) / (R1 * R1)));
+        s.add(sheet(40, 22, (a, v, o) => { const t = a * 6.283, q = Math.sin(v * Math.PI / 2) * R1, x = Math.cos(t) * q, y = 9 + Math.sin(t) * q; let z = fz(x, y); for (const k of [-1, 1]) { z += 2.6 * Math.exp(-(((x - k * 11) ** 2 + (y - 5) ** 2) / 22)) - 2.4 * Math.exp(-(((x - k * 7.5) ** 2 + (y - 14) ** 2) / 12)) + 1.5 * Math.exp(-(((x - k * 7.8) ** 2) / 24 + ((y - 19.5 + 0.06 * (x - k * 7.8) ** 2) ** 2) / 1.6)); } o.set(x, y, z); }), {}, (p) => { const w = Math.hypot(p.x, p.y - 9) / R1; const ck = Math.exp(-(((Math.abs(p.x) - 11) ** 2 + (p.y - 5) ** 2) / 20)); return col('#f3c86a', '#e88f3c', w ** 3).lerp(new Color('#e0573f'), ck * 0.85).lerp(new Color('#7a3a22'), Math.exp(-((p.y - 19.5 + 0.06 * (Math.abs(p.x) - 7.8) ** 2) ** 2) / 0.7) * smooth(13, 11, Math.abs(p.x)) * smooth(2, 4, Math.abs(p.x))); });
+        s.ball(3, { p: [0, 9.4, 8.2], s: [1, 1.1, 0.9] }, '#e0653f', 2); await ctx.breathe();
+        // the grin, half full of sea, with the turnstiles for teeth
+        s.add(sheet(28, 6, (a, v, o) => { const x = (a - 0.5) * 25, c = (x / 12.5) ** 2; o.set(x, lerp(3.4, -7 , v) + 4.5 * c * (1 - v * 0.2), fz(x, 0) + 1); }), {}, '#3a1420'); for (let i = -4; i <= 4; i++) { const x = i * 2.55; s.box(2.2, 3.4, 0.8, { p: [x, 2 + 4.2 * (x / 12.5) ** 2, fz(x, 0) + 1.3], r: [0, 0, -x * 0.028] }, '#fbf4e0'); }
+        for (let i = 0; i < 19; i++) { const a = -0.35 + (i / 18) * 3.84, q = R1 + 4.2 + (i % 2) * 2.2; s.cone(2.3, 9 + (i % 2) * 4, { p: [Math.cos(a) * q, 9 + Math.sin(a) * q, -1], r: [0, 0, a - Math.PI / 2] }, i % 2 ? red : '#f0c060', 4); b.ball(0.55, { p: [Math.cos(a) * (R1 + 0.6), 9 + Math.sin(a) * (R1 + 0.6), 0.8] }, i % 2 ? '#ffd27a' : '#ff7a4e', 0); }
+        for (const k of [-1, 1]) { s.lathe([[5, -16], [4.6, 0], [4.2, 26], [5.4, 27], [5.4, 29], [3.6, 30]], { p: [k * 31, 0, -2] }, stripe(cream, k > 0 ? teal : red, 8), 24).lathe([[4, 30], [6, 34], [4.4, 38], [1.2, 42], [0.4, 47], [0.05, 51]], { p: [k * 31, 0, -2] }, stripe(gold, k > 0 ? red : teal, 8), 24); for (let i = 0; i < 10; i++) b.ball(0.45, { p: [k * 31 + Math.sin(i * 0.63) * 5.7, 28, -2 + Math.cos(i * 0.63) * 5.7] }, '#ffc25a', 0); s.beam(V(k * 27, 24, -2), V(k * 14, 25, -2), 0.8, gold); }
+        put(g, s, b); const eyes = [-1, 1].map((k) => { const e = new Group(); e.position.set(k * 7.5, 14, 6.2); e.add(newMesh(new Shape().ball(3, {}, '#ffeec8', 2), lamp), newMesh(new Shape().ball(1.5, { p: [0, 0, 2.05], s: [1, 1, 0.75] }, '#0d1c2a', 1).ball(0.4, { p: [0.5, 0.6, 3.05] }, '#ffffff', 0), iron)); g.add(e); return e; });
+        const w = V(); sp.onTick((_, t) => { if (!g.visible) return; g.worldToLocal(w.copy(t.pos)); for (const e of eyes) e.rotation.set(-clampA(Math.atan2(w.y - 11, Math.abs(w.z)), 0.4), clampA(Math.atan2(w.x - e.position.x, Math.max(10, w.z)), 0.75), 0); });
+      }
+      await ctx.breathe();
+      const deepOn: [number, number] = [dip - 20, nave + 160];
+      { // the longship, swinging in slower air
+        const g = site(dip + 385, -hand, 50, null, deepOn, hand * 0.25), s = new Shape(), h = new Shape(), b = new Shape(), HH = 38;
+        for (const z of [-7, 7]) for (const x of [-15, 15]) s.beam(V(x, 0, z), V(0, HH, z * 0.7), 1.3, stripeY(cream, red)); s.cyl(1, 1, 14, { p: [0, HH, 0], r: [Math.PI / 2, 0, 0] }, gold, 14).cyl(20, 21, 2, { p: [0, 0.2, 0] }, '#7a5a3c', 32); for (let i = 0; i < 9; i++) for (const z of [-7, 7]) for (const x of [-1, 1]) b.ball(0.45, { p: [x * 15 * (1 - i / 9), HH * i / 9 + 0.5, z * (1 - 0.3 * i / 9) + Math.sign(z) * 0.8] }, i % 2 ? '#ffc25a' : '#ff7a4e', 0);
+        put(g, s, b); await ctx.breathe(); const y0 = -28;
+        h.add(sheet(30, 10, (a, v, o) => { const x = (a - 0.5) * 34, e = (x / 17) ** 2, w = 4.2 * Math.sqrt(Math.max(0, 1 - e * e)) + 0.15, t = (v - 0.5) * Math.PI; o.set(x, y0 + 7 * e * e + 1.6 * e - Math.cos(t) * 4.4 * (1 - 0.4 * e), Math.sin(t) * w); }), {}, (p) => (Math.floor((p.y - 7 * ((p.x / 17) ** 4)) * 1.1 + 60) % 2 ? '#a5542f' : '#c98246')).box(24, 0.4, 6.4, { p: [0, y0 - 0.6, 0] }, '#6b4630');
+        h.add(tube([V(15, y0 + 5, 0), V(19, y0 + 9, 0), V(20, y0 + 14, 0), V(18, y0 + 18, 0), V(20.6, y0 + 19.4, 0), V(23, y0 + 18.4, 0)], (t) => (t < 0.7 ? 1.7 - t * 0.9 : 1.6 - (t - 0.7) * 3), { seg: 26, ring: 8 }), {}, (p) => (Math.floor(p.y * 0.9) % 2 ? '#3f9a86' : '#e2b45c')).add(tube([V(-15, y0 + 5, 0), V(-19, y0 + 9, 0), V(-19, y0 + 15, 0), V(-16, y0 + 17, 0), V(-15.5, y0 + 14.6, 0)], (t) => 1.6 - t * 1.2, { seg: 20, ring: 7 }), {}, '#3f9a86');
+        for (const x of [-11, 11]) for (const z of [-3, 3]) h.beam(V(x, y0 + 2, z), V(0, 0, z), 0.5, gold); for (let i = 0; i < 7; i++) h.box(0.5, 1.6, 5.6, { p: [-10 + i * 3.3, y0 + 0.8, 0], r: [0, 0, 0.1] }, red);
+        const hb = new Shape(); for (let i = 0; i < 16; i++) { const x = (i / 15 - 0.5) * 30, e = (x / 17) ** 2; for (const z of [-1, 1]) hb.ball(0.36, { p: [x, y0 + 7 * e * e + 1.6 * e + 0.5, z * (4.4 * Math.sqrt(Math.max(0, 1 - e * e)) + 0.3)] }, '#ffd27a', 0); } hb.ball(0.5, { p: [20.6, y0 + 20, 0.9] }, '#ff5a3a', 0).ball(0.5, { p: [20.6, y0 + 20, -0.9] }, '#ff5a3a', 0);
+        const sw = new Group(); sw.position.set(0, HH, 0); sw.add(newMesh(h, iron), newMesh(hb, lamp)); g.add(sw); sp.onTick((_, t) => { sw.rotation.z = 0.62 * Math.sin(t.time * 0.8); });
+      }
+      await ctx.breathe();
+      { // the octopus ride: eight striped arms, eight lit cups, and a painted grin
+        const g = site(dip + 300, hand, 48, null, deepOn), s = new Shape(), a0 = new Shape(), b = new Shape();
+        s.cyl(17, 18, 1.4, { p: [0, 0.5, 0] }, stripe('#8a6a48', '#5f7a66', 14), 40).cyl(3, 4.6, 9, { p: [0, 5, 0] }, gold, 20);
+        s.add(sheet(28, 14, (a, v, o) => { const t = a * 6.283, e = v * 2.2, w = Math.sin(e) * 6.4 / 1.0; o.set(Math.cos(t) * w, 17 + 7.4 * Math.cos(e) * (v < 0.5 ? 1.15 : 1), Math.sin(t) * w); }), {}, (p) => (noise2(p.x * 0.5 + 9, p.z * 0.5 + p.y * 0.4) > 0.62 ? '#f0c060' : '#c8508a'));
+        for (const k of [-1, 1]) { b.ball(1.5, { p: [k * 2.4, 18.5, 5.2] }, '#fff0c8', 1); s.ball(0.75, { p: [k * 2.4, 18.4, 6.5] }, '#142030', 1); }
+        put(g, s, b); await ctx.breathe(); const ab = new Shape();
+        a0.add(tube([V(4, 12, 0), V(9, 16, 0), V(15, 14, 0), V(19, 9, 0), V(22, 8.4, 0), V(23.6, 10.4, 0), V(22.6, 11.6, 0)], (t) => 1.5 - t * 1.15, { seg: 30, ring: 8 }), {}, (p) => (Math.floor(p.x * 0.55 + p.y * 0.2) % 2 ? '#c8508a' : '#f3d9c0')).lathe([[0.1, 3.4], [2, 3.8], [2.6, 5], [2.7, 6.4], [2.3, 6.4], [0.2, 4.6]], { p: [20, 0, 0] }, stripe('#f0c060', teal, 6), 18).cyl(0.12, 0.12, 3, { p: [20, 7.4, 0] }, gold, 5); for (let i = 0; i < 8; i++) { const t = i / 7; ab.ball(0.4, { p: [lerp(6, 18, t), 13.4 + 3.6 * Math.sin(t * 2.6 + 0.4) - t * 3.4, 0.9] }, i % 2 ? '#ffd27a' : '#7af0e0', 0); } ab.ball(0.6, { p: [20, 6.6, 0] }, '#ffb648', 1);
+        const ag = a0.build(), bg = ab.build(), ia = new InstancedMesh(ag, iron, 8), ib = new InstancedMesh(bg, lamp, 8), m1 = new Matrix4(), m2 = new Matrix4(); ia.frustumCulled = ib.frustumCulled = false; g.add(ia, ib);
+        glows(sp, [{ p: g.position.clone().add(V(0, 15, 0)), size: 30, a: 0.35, color: '#ff8a5a' }], deepOn);
+        sp.onTick((_, t) => { if (!g.visible) return; for (let i = 0; i < 8; i++) { const a = i * 0.7854 + t.time * 0.35 * hand; m1.makeRotationY(-a).multiply(m2.makeRotationZ(0.16 * Math.sin(t.time * 1.1 + i * 2.4) + 0.04)); ia.setMatrixAt(i, m1); ib.setMatrixAt(i, m1); } ia.instanceMatrix.needsUpdate = ib.instanceMatrix.needsUpdate = true; });
+      }
+      await ctx.breathe();
+      { // the coaster's lost loop: the railway goes straight through it, where the cars stopped upside down
+        const q = dip + 545, f = tr.at(q), s = new Shape(), b = new Shape(), rt = V(-f.fwd.z, 0, f.fwd.x), fd = V(f.fwd.x, 0, f.fwd.z), RL = 21, pts: Vector3[] = [], W = (x: number, y: number, z: number) => f.p.clone().addScaledVector(rt, x).addScaledVector(fd, z).add(V(0, y, 0)), fl = floor(f.p.x, f.p.z, tr.near(f.p.x, f.p.z)) - f.p.y;
+        for (let i = 0; i <= 4; i++) pts.push(W(-86 + i * 17, lerp(fl + 34, fl + 3, smooth(0, 4, i)), -14)); for (let i = 1; i < 12; i++) { const a = -Math.PI / 2 + (i / 12) * 6.283; pts.push(W(Math.cos(a) * RL * 1.05, 3 + Math.sin(a) * RL * (i > 3 && i < 9 ? 1.12 : 1), lerp(-14, 14, i / 12))); } for (let i = 0; i <= 4; i++) pts.push(W(18 + i * 17, lerp(fl + 3, fl + 26, smooth(0, 4, i)), 14));
+        const cv = new CatmullRomCurve3(pts), N1 = 130, C0 = f.p.clone().add(V(0, 3, 0)), rail: Vector3[][] = [[], [], []];
+        for (let i = 0; i <= N1; i++) { const p = cv.getPointAt(i / N1), tn = cv.getTangentAt(i / N1), sd = fd.clone().addScaledVector(tn, -fd.dot(tn)).normalize(), nn = V().crossVectors(sd, tn).normalize(); if (nn.dot(C0.clone().sub(p)) < 0) nn.negate(); rail[0].push(p.clone().addScaledVector(sd, 1.5)); rail[1].push(p.clone().addScaledVector(sd, -1.5)); rail[2].push(p.clone().addScaledVector(nn, -1.6)); if (i % 2 === 0) s.beam(rail[0][i], rail[1][i], 0.28, cream).beam(rail[0][i], rail[2][i], 0.22, cream).beam(rail[1][i], rail[2][i], 0.22, cream); if (i % 5 === 0) b.ball(0.5, { p: rail[2][i].clone().addScaledVector(nn, -0.9) }, i % 2 ? '#ffc25a' : '#ff7a4e', 0);
+          if (i >= 60 && i < 75 && i % 5 === 0) { const cq = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(sd, nn, V().crossVectors(sd, nn))), cp = p.clone().addScaledVector(nn, 1.4); s.box(2.8, 1.5, 4.2, { p: cp, q: cq }, i % 2 ? red : gold).box(2.4, 1.6, 0.4, { p: cp.clone().addScaledVector(nn, 1.1), q: cq }, teal); } }
+        await ctx.breathe(); for (const [i, r0] of [[0, 0.4], [1, 0.4], [2, 0.6]]) s.add(tube(rail[i], () => r0, { seg: 150, ring: 6 }), {}, i === 2 ? rust : red); await ctx.breathe();
+        for (const x of [-1, 1]) s.beam(W(x * 34, fl - 2, 0), W(x * 21.5, 8, 0), 1.2, cream).beam(W(x * 34, fl - 2, 0), W(x * 14, 22, 0), 0.7, cream);
+        const m1 = newMesh(s, iron), m2 = newMesh(b, lamp); sp.add(m1, deepOn, 0); sp.add(m2, deepOn, 0);
+      }
+    }
+    await ctx.breathe();
+
     // Below the wheel: a carousel that lights and turns while anyone is watching.
     {
       const cS = dip + 215, f = tr.at(cS), p = tr.offFlat(cS, -hand * 34, 0), s = new Shape(), b = new Shape(); void f; p.y = Math.max(floor(p.x, p.z, tr.near(p.x, p.z)) + 1, tr.at(cS).p.y - 17);
@@ -140,29 +230,40 @@ const def: PassageDef = {
 
     // The nave: columns of kelp as tall as a cathedral, bent together overhead.
     const kelpM = sky.matte({ side: 2 }, {
-      rim: 0.15, head: 'attribute float aLeaf; varying float vLeaf;' + AVOID, uniforms: trainUniforms(sp),
-      vertex: `vLeaf = aLeaf; { vec3 o = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float hh = clamp(position.y / 100.0, 0.0, 1.3); float ph = o.x * 0.05 + o.z * 0.07; transformed.x += sin(kTime * 0.45 + ph + position.y * 0.035) * 3.2 * hh; transformed.z += cos(kTime * 0.38 + ph * 1.3 + position.y * 0.03) * 2.6 * hh;
-        transformed += vec3(sin(kTime * 1.1 + position.y * 0.4 + ph), 0.4 * sin(kTime * 0.9 + position.x), cos(kTime * 1.0 + position.y * 0.5)) * aLeaf * 0.7;
-        vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz; vec3 av = avoid(w, 9.0) * aLeaf; transformed += transpose(mat3(instanceMatrix)) * av * 0.6; }`,
-      fragment: `{ float back = pow(max(dot(-kV, kSunDir) * 0.5 + 0.5, 0.0), 2.0); gl_FragColor.rgb += vColor.rgb * mix(vec3(1.0, 0.75, 0.3), vec3(0.7, 0.9, 0.35), back) * kSunColor * (0.14 + 1.1 * back) * vLeaf * (0.35 + 0.65 * smoothstep(${(Y - 150).toFixed(1)}, ${(Y - 30).toFixed(1)}, vKW.y)); gl_FragColor.rgb *= 0.8 + 0.4 * kn(vec3(vKPos.x * 1.5, vKPos.y * 0.6, vKPos.z * 1.5)); }`,
+      rim: 0.1, head: 'attribute vec4 aB; varying vec4 vB;' + AVOID, uniforms: trainUniforms(sp),
+      vertex: `vB = aB; { vec3 o = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float hh = clamp(position.y / 100.0, 0.0, 1.3), ph = o.x * 0.05 + o.z * 0.07;
+        transformed.x += sin(kTime * 0.5 + ph + position.y * 0.035) * 3.6 * hh; transformed.z += cos(kTime * 0.4 + ph * 1.3 + position.y * 0.03) * 3.0 * hh;
+        float lf = step(0.5, aB.w), v = aB.y, sw = kTime * 1.15 - v * 4.2 + aB.z * 6.283 + ph; // a slow wave that travels down each blade to its tip
+        transformed += lf * v * vec3(sin(sw) * 1.1, cos(sw * 0.9 + 1.0) * 0.9 * v, cos(sw + aB.z * 9.0) * 1.1);
+        transformed.y += lf * aB.x * sin(v * 15.0 - kTime * 1.6 + aB.z * 20.0) * 0.16;
+        vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz; vec3 av = avoid(w, 9.0) * (0.25 + 0.75 * lf); transformed += transpose(mat3(instanceMatrix)) * av * 0.6; }`,
+      fragment: `{ float back = pow(max(dot(-kV, kSunDir) * 0.5 + 0.5, 0.0), 2.0), hi = smoothstep(${(Y - 130).toFixed(1)}, ${(Y - 25).toFixed(1)}, vKW.y);
+        if (vB.w > 0.5) { float x = abs(vB.x), v = vB.y; float rib = smoothstep(0.16, 0.02, x) * smoothstep(1.0, 0.6, v), vein = pow(0.5 + 0.5 * cos((v * 34.0 - x * 5.0) + vB.z * 9.0), 6.0) * (1.0 - x) , edge = smoothstep(0.72, 1.0, x);
+          float blot = kn(vec3(vB.x * 2.0 + vB.z * 40.0, v * 9.0, vB.z * 20.0)); vec3 body = vColor.rgb * (0.72 + 0.5 * blot);
+          vec3 glowC = mix(vec3(0.42, 0.50, 0.08), vec3(1.0, 0.72, 0.16), clamp(v * 0.8 + blot * 0.35, 0.0, 1.0)); // sun coming through the leaf
+          gl_FragColor.rgb = gl_FragColor.rgb * (0.7 + 0.5 * blot) + body * 0.10 + glowC * kSunColor * (0.05 + 0.62 * back) * (0.30 + 0.70 * hi) * (0.45 + 0.6 * edge + 0.35 * vein) * (1.0 - 0.45 * rib); gl_FragColor.rgb += vec3(0.5, 0.42, 0.14) * rib * 0.16 * (0.4 + hi); }
+        else { gl_FragColor.rgb *= 0.75 + 0.5 * kn(vec3(vKPos.x * 2.0, vKPos.y * 0.35, vKPos.z * 2.0)); gl_FragColor.rgb += vColor.rgb * kSunColor * 0.22 * back * hi; } }`,
     });
-    const kelp = async (H: number, bend: number, stems: number, blades: number, len: number, seed: number) => {
+    const kelp = async (H: number, bend: number, stems: number, blades: number, len: number, seed: number, nu: number, nv: number) => {
       await ctx.breathe();
-      const q = rng(seed), s = new Shape(), leafAt: number[] = [];
-      const push = (g: Parameters<Shape['add']>[0], c: Parameters<Shape['add']>[2], leaf: boolean) => { s.add(g, {}, c); const n = s.parts[s.parts.length - 1].getAttribute('position').count; for (let i = 0; i < n; i++) leafAt.push(leaf ? 1 : 0); };
+      const q = rng(seed), s = new Shape(), B: number[] = [], O = V(), D = V(), S = V(), Up = V(), U = V(0, 1, 0);
       for (let k = 0; k < stems; k++) {
         if (k) await ctx.breathe();
-        const a0 = (k / stems) * 6.283, curve = (t: number) => { const y = t * H, b = smooth(0.55, 1, t) ** 1.3, w = (stems > 1 ? 2.5 : 0) * (1 - t * 0.4) + 0.8 * smooth(0.12, 0, t); return V(Math.cos(a0 + t * 9) * w + bend * b + Math.sin(t * 5 + seed) * 1.6, y - Math.abs(bend) * 0.35 * b * b, Math.sin(a0 + t * 9) * w + Math.cos(t * 4 + seed) * 1.6); };
-        push(tube(Array.from({ length: 12 }, (_, i) => curve(i / 11)), (t) => (stems > 1 ? 1.05 : 0.7) * (1 - t * 0.65) + 0.9 * smooth(0.06, 0, t), { seg: 16, ring: 5 }), (p) => col('#6d5a24', '#a9a23c', p.y / H), false);
+        const a0 = (k / stems) * 6.283, curve = (t: number) => { const y = t * H * (1 - 0.07 * k), b = smooth(0.5, 1, t) ** 1.3, w = (stems > 1 ? 2.2 : 0) * (1 + t * 0.9) + 0.8 * smooth(0.12, 0, t); return V(Math.cos(a0 + t * 5) * w + bend * b + Math.sin(t * 5 + seed + k) * 1.8, y - Math.abs(bend) * 0.35 * b * b, Math.sin(a0 + t * 5) * w + Math.cos(t * 4 + seed + k * 2) * 1.8); };
+        s.add(tube(Array.from({ length: 12 }, (_, i) => curve(i / 11)), (t) => (stems > 1 ? 0.62 : 0.45) * (1 - t * 0.6) + 1.3 * smooth(0.05, 0, t), { seg: 18, ring: 5 }), {}, (p) => col('#4a3a1c', '#8f8a34', p.y / H)); { const n = s.parts[s.parts.length - 1].getAttribute('position').count; for (let i = 0; i < n; i++) B.push(0, 0, 0, 0); }
         for (let i = 0; i < blades; i++) {
-          if (i % 24 === 23) await ctx.breathe();
-          const t = 0.1 + 0.9 * ((i + q()) / blades) ** 0.85, c = curve(t), a = i * 2.4 + k, up = q.range(0.7, 2.6), l = len * q.range(0.6, 1.3) * (1.1 - 0.3 * t), w = l * q.range(0.055, 0.09), dx = Math.cos(a), dz = Math.sin(a), hue = q(), cl = col('#4f5a1c', hue > 0.7 ? '#b8752a' : '#7f8a30', q()).multiplyScalar(0.8 + 0.35 * t);
-          push(sheet(1, stems > 1 && blades > 55 ? 5 : 3, (u0, v, o) => { const x = (u0 - 0.5) * 2, wd = w * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.06)) ** 0.7, d = l * v; o.set(c.x + dx * d * 0.62 - dz * x * wd, c.y + d * up - 0.28 * l * v * v * (up + 0.9) + Math.abs(x) * wd * 0.35 + Math.sin(v * 11 + i) * 0.18 * x, c.z + dz * d * 0.62 + dx * x * wd); }), () => cl, true);
+          if (i % 20 === 19) await ctx.breathe();
+          const t = 0.07 + 0.93 * ((i + q()) / blades) ** 0.8, c = curve(t), a = i * 2.39996 + k * 1.3, l = len * q.range(0.65, 1.35) * (0.75 + 0.55 * t), w = l * q.range(0.036, 0.055), hue = q(), rn = q(), drop = q.range(0.55, 1.25), tw = q.range(-1.2, 1.2);
+          const h0 = V(Math.cos(a) + 0.55, 0, Math.sin(a) * 0.9 + 0.35).normalize(), cl0 = col('#3f5220', hue > 0.75 ? '#a8641f' : hue > 0.4 ? '#7c8a2a' : '#56702a', q()), cl1 = col(cl0, '#d8a840', 0.35 + 0.4 * hue);
+          // out from the stalk on a little float, up for a hand's breadth, then over and down in one long curve
+          const g = sheet(nu, nv, (x0, v, o) => { const x = (x0 - 0.5) * 2, e = v * 1.0, ang = lerp(0.75, -drop, smooth(0, 0.75, e)); O.set(c.x, c.y, c.z).addScaledVector(h0, l * e * (0.92 - 0.35 * e * drop)); O.y += l * (0.42 * e - (0.35 + 0.42 * drop) * e * e); D.copy(h0).multiplyScalar(Math.cos(ang)).addScaledVector(U, Math.sin(ang)); S.crossVectors(D, U).normalize(); Up.crossVectors(S, D); const r1 = tw * v + 0.5 * Math.sin(v * 5 + rn * 9); const wd = w * smooth(0.02, 0.24, v) * (1 - smooth(0.45, 1.02, v)) ** 0.8 + 0.02; o.copy(O).addScaledVector(S, x * wd * Math.cos(r1)).addScaledVector(Up, x * wd * Math.sin(r1) + Math.abs(x) * wd * 0.35); });
+          s.add(g, {}, (p) => col(cl0, cl1, Math.hypot(p.x - c.x, p.z - c.z) / l)); { const x = g.index!, n = x.count; for (let j = 0; j < n; j++) { const e = x.getX(j); B.push(((e % (nu + 1)) / nu - 0.5) * 2, Math.floor(e / (nu + 1)) / nv, rn, 1); } }
+          if (nu > 1 && i % 2 === 0) { s.ball(0.34, { p: [c.x + h0.x * 0.5, c.y + 0.25, c.z + h0.z * 0.5], s: [1, 1.5, 1] }, '#b8a040', 0); const n = s.parts[s.parts.length - 1].getAttribute('position').count; for (let j = 0; j < n; j++) B.push(0, 0, rn, 0); }
         }
       }
-      await ctx.breathe(); const g = s.build(); g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(leafAt), 1)); return g;
+      await ctx.breathe(); const g = s.build(); g.setAttribute('aB', new BufferAttribute(new Float32Array(B), 4)); return g;
     };
-    const H = 118, NB = low ? 60 : 84; const arch = await kelp(H, 30, 3, NB, 11, 1); await ctx.breathe(); const arch2 = await kelp(H * 0.94, 32, 3, NB * 0.55 | 0, 14, 2); await ctx.breathe(); const lone = await kelp(H * 0.8, 3, 1, low ? 30 : 40, 11, 3); await ctx.breathe();
+    const H = 118; const arch = await kelp(H, 30, 3, low ? 34 : 46, 15, 1, 2, low ? 5 : 6); await ctx.breathe(); const arch2 = await kelp(H * 0.94, 32, 3, low ? 26 : 38, 17, 2, 1, 5); await ctx.breathe(); const lone = await kelp(H * 0.8, 3, 1, low ? 26 : 36, 13, 3, 1, 5); await ctx.breathe();
     const L1: (Pose & { at: number })[] = [], L2: typeof L1 = [], L3: typeof L1 = [], n0 = nave - 190;
     for (let s = n0, i = 0; s < out + 70; s += 46, i++) for (const k of [-1, 1]) for (const row of [0, 1, 2]) {
       const f = tr.at(s), p = tr.offFlat(s + row * 23, k * ([33, 74, 122][row] + 5 * noise2(i, k + row * 9)), 0); if (tr.near(p.x, p.z).d < 27) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 1; const inward = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k);
@@ -237,7 +338,7 @@ const def: PassageDef = {
     const bird = new Shape().add(sheet(8, 2, (a, v, q) => { const x = (a - 0.5) * 2; q.set(x * 1.7, 0, (v - 0.5) * (0.6 - Math.abs(x) * 0.4) + Math.abs(x) * 0.3); }), {}, (p) => col('#ffffff', '#41465a', smooth(1.2, 1.5, Math.abs(p.x)))).cone(0.16, 1.5, { r: [-Math.PI / 2, 0, 0], p: [0, 0, -0.2] }, '#fff7ee', 5).build();
     flock(sp, { geo: bird, count: low ? 14 : 26, spread: [30, 10, 40], flap: 0.5, beat: 4, seed: ctx.seed, s: [60, dip + 60], at: (t, p, l) => { p.copy(at(t.s + 40, -hand * 36, 13)); l.copy(p).add(tr.at(t.s + 40).fwd); } });
     motes(sp, { count: 420, size: 0.07, color: '#eafff0', color2: '#9fe8c0', box: 60, drift: [0.2, 0.5, 0.1], opacity: (x) => 0.75 * smooth(u(dip), u(dip) + 0.03, x) });
-    const fizz = motes(sp, { count: 260, size: 0.28, color: '#f2fff8', box: 36, drift: [0, 5, 0], wobble: 0.3, opacity: (x) => 0.8 * bump(u(dip) + 0.004, u(dip) + 0.015, u(dip) + 0.06, u(dip) + 0.14, x) });
+    const fizz = bubbles(sp, { count: 420, size: 0.3, color: '#f2fff8', box: 36, drift: [0, 5, 0], wobble: 0.3, opacity: (x) => 0.8 * bump(u(dip) + 0.004, u(dip) + 0.015, u(dip) + 0.06, u(dip) + 0.14, x) });
     sp.onTick(() => { fizz.visible = fizz.visible && sea.under; });
     Score.for(sp, { root: 48, scale: [0, 2, 4, 7, 9, 11], chords: [0, 3, 4, 2, 0, 5], tempo: 72, beats: 3, tune: [[4, 2], [5, 1], [4, 1], [2, 2], [3, 3], [1, 2], [2, 1], [0, 4], [null, 2]],
       keys: [{ u: 0, wind: 0.3, pad: 0.3, bright: 0.4 }, { u: 0.08, pluck: 0.8, lead: 0.7, bass: 0.4, wind: 0.25, bright: 0.85 }, { u: u(A), pluck: 0.7, lead: 0.5, wind: 0.4, hiss: 0.4, bright: 0.8 }, { u: u(dip) + 0.012, water: 1, hiss: 0.9, bass: 0.7, bright: 0.15 }, { u: u(dip) + 0.07, water: 0.7, bell: 0.5, pad: 0.6, bright: 0.35 }, { u: u(nave), water: 0.35, choir: 0.9, bell: 0.7, pad: 0.7, bass: 0.6, bright: 0.65 }, { u: u(out), choir: 1, pad: 0.9, lead: 0.4, bass: 0.7, water: 0.4, bright: 0.6 }, { u: 1, water: 0.7, pad: 0.4, bass: 0.3, bright: 0.15 }] });
