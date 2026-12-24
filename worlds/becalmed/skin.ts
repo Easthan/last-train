@@ -39,18 +39,19 @@ export function buildGrounds(ctx: WorldContext, mats: Mats, st: State) {
     return floor(x, z);
   });
   ctx.physics.water = (p) => {
+    if (st.dry?.(p)) return null;
     for (const q of st.pools) if (q.r > 0.5 && Math.hypot(p.x - q.p.x, p.z - q.p.z) < q.r + 0.4) return p.y < q.p.y + 2 ? q.p.y : null;
     if (slipDist(p.x, p.z) < SLIP.r + 0.4 && p.y > SLIP.level - 16 && p.y < 1) return SLIP.level;
     const a = alive(p.x, p.z); if (a > 0.25 && p.y > -20) return -1.2 + Math.sin(ctx.time * 0.9 + p.x * 0.05) * a; return null;
   };
   // The streamer gives near tiles a shadow; clear glass should not have one. The bed is only drawn where it can be seen.
   // Under clear glass there must be depth, not sky: a dark green nothing, where the bed itself is not drawn.
-  const abyss = new Mesh(new CircleGeometry(1500, 48).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: { ltHorizon: styleUniforms.ltHorizon, ltZenith: styleUniforms.ltZenith }, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'varying vec3 vW; uniform vec3 ltHorizon, ltZenith; void main(){ float d = distance(vW, cameraPosition); vec3 far = mix(ltHorizon, ltZenith, .55) * vec3(.10, .34, .32); gl_FragColor = vec4(mix(vec3(.006, .06, .062), far, smoothstep(40., 620., d)), 1.); }' }));
+  const abyss = new Mesh(new CircleGeometry(1500, 48).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: { ltHorizon: styleUniforms.ltHorizon, ltZenith: styleUniforms.ltZenith }, vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'varying vec3 vW; uniform vec3 ltHorizon, ltZenith; void main(){ if (distance(vW.xz, vec2(-60., -430.)) < 40. || length(vec2(vW.x, vW.z - clamp(vW.z, -165., -98.))) < 15.) discard; float d = distance(vW, cameraPosition); vec3 far = mix(ltHorizon, ltZenith, .55) * vec3(.10, .34, .32); gl_FragColor = vec4(mix(vec3(.006, .06, .062), far, smoothstep(40., 620., d)), 1.); }' }));
   abyss.position.y = -24; abyss.name = 'abyss'; ctx.add(abyss);
   let n = 0; const tiles = ctx.scene.children;
   ctx.onTick(() => {
-    const cam = ctx.camera.position, below = st.under > 0.5, look = below || Math.hypot(cam.x - CROWN.x, cam.z - CROWN.z) < 95 || slipDist(cam.x, cam.z) < 70;
-    abyss.visible = !look; abyss.position.x = cam.x; abyss.position.z = cam.z; if (++n % 5) return; for (const o of tiles) if (o.name === 'terrain') { const m = o as Mesh; m.castShadow = false; if (m.material === mats.ship) { m.receiveShadow = below; m.visible = look; } else { m.renderOrder = 5; if (below) m.visible = Math.hypot(m.position.x + 85 - cam.x, m.position.z + 85 - cam.z) < 420; else m.visible = true; } }
+    const cam = ctx.camera.position, below = st.under > 0.5, look = below || Math.hypot(cam.x - CROWN.x, cam.z - CROWN.z) < 95 || slipDist(cam.x, cam.z) < 45;
+    abyss.visible = !below; abyss.position.x = cam.x; abyss.position.z = cam.z; if (++n % 5) return; for (const o of tiles) if (o.name === 'terrain') { const m = o as Mesh; m.castShadow = false; if (m.material === mats.ship) { m.receiveShadow = below; m.visible = look; } else { m.renderOrder = 5; if (below) m.visible = Math.hypot(m.position.x + 85 - cam.x, m.position.z + 85 - cam.z) < 420; else m.visible = true; } }
   });
   /** Hold the swimmer inside the well while passing through the thickness of the glass, and carry them with a moving pool. */
   const v = new Vector3();

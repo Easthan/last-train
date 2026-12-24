@@ -7,13 +7,14 @@ import type { Kit, Part } from './parts';
 
 const CX = CROWN.x, CZ = CROWN.z, TAU = Math.PI * 2;
 /** Angles run from +Z (the station side) toward +X. */
-const pol = (a: number, r: number, y: number, o = new Vector3()) => o.set(CX + Math.sin(a) * r, y, CZ + Math.cos(a) * r);
+export const pol = (a: number, r: number, y: number, o = new Vector3()) => o.set(CX + Math.sin(a) * r, y, CZ + Math.cos(a) * r);
 const ad = (a: number, b: number) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const n3 = (a: number, k: number, y: number, s: number) => noise3(Math.sin(a) * k, Math.cos(a) * k, y, s);
 
 // ---------------------------------------------------------------- the shape of the wall
 const ARCHES = [{ a: 9 * D2R, w: 10.5, h: 21 }, { a: 95 * D2R, w: 8.5, h: 16 }, { a: 272 * D2R, w: 9, h: 18 }];
-const BALC = 330 * D2R, YB = 57, RUN0 = 120 * D2R, RUN1 = 328 * D2R, POCK = 214 * D2R;
+const BALC = 330 * D2R, YB = 57, RUN0 = 120 * D2R, RUN1 = 328 * D2R;
+export const POCK = 214 * D2R;
 interface Finger { a: number; k: number; len: number; curl: number; r: number; drop: number; lean: number }
 const FINGERS: Finger[] = (() => { const r = rng('becalmed-crown'), out: Finger[] = []; for (let i = 0; i < 19; i++) { let a = (i + r.range(-0.42, 0.42)) * (TAU / 19); const d = ad(a, BALC); if (Math.abs(d) < 11 * D2R) a = BALC + Math.sign(d || 1) * 11.5 * D2R; const nn = 0.5 - 0.5 * Math.cos(a); out.push({ a, k: r.range(4, 14), len: r.range(18, 36) + nn * 16, curl: r.range(0.35, 1.45), r: r.range(1.9, 3.2), drop: r.range(1.8, 3.2), lean: r.range(-0.22, 0.22) }); } return out; })();
 /** Height of the rim. Tall to the north, low toward the station, torn open to the east. */
@@ -28,12 +29,13 @@ function sill(a: number) { let y = footY.get(a) ?? NaN; if (y !== y) { y = 9; fo
 const yRun = (a: number) => { const t = clamp((a - RUN0) / (324 * D2R - RUN0)), e = t < 0.04 ? (t * t) / 0.08 : t > 0.96 ? 0.96 - (1 - t) ** 2 / 0.08 : t - 0.02; return lerp(Y0, YB, e / 0.96); };
 const mid = (a: number, y: number, H: number) => 94 + 24 * Math.pow(Math.max(0, y - 5) / 80, 1.9) + 3.4 * Math.exp(-Math.max(0, H - y) / 8) + 2.6 * n3(a, 2.4, y * 0.02, 11) * smooth(0, 40, y);
 const thick = (a: number, y: number, H: number) => 1.5 + 15 * Math.exp(-Math.max(0, y - 2) / 8) + 5.5 * clamp(1 - y / 74) ** 1.4 + 1.5 * Math.exp(-(((H - y - 1) / 2) ** 2)) + 0 * a;
-const inner = (a: number, y: number, H = rim(a)) => mid(a, y, H) - thick(a, y, H) / 2 + 0.35 * n3(a, 16, y * 0.02, 7) * smooth(8, 26, y);
+export const inner = (a: number, y: number, H = rim(a)) => mid(a, y, H) - thick(a, y, H) / 2 + 0.35 * n3(a, 16, y * 0.02, 7) * smooth(8, 26, y);
 function outer(a: number, y: number, H: number) {
   let r = mid(a, y, H) + thick(a, y, H) / 2 + 0.9 * n3(a, 15, y * 0.012, 5) * smooth(2, 20, y); for (const f of FINGERS) { const d = ad(a, f.a + f.lean * (H - y) * 0.004) * 100; if (Math.abs(d) < 14) r += 2 * Math.exp(-((d / 3.1) ** 2)) * smooth(4, 55, y) * smooth(-1, 5, H - y); }
   const d = ad(a, POCK) * 98; if (Math.abs(d) < 24) r += 10 * Math.exp(-((d / 7.5) ** 2) - (((y - YP - 2.5) / 7.5) ** 2)); return r;
 }
-const Y0 = surface(pol(RUN0, 84, 0).x, pol(RUN0, 84, 0).z) + 0.05, YP = yRun(POCK);
+const Y0 = surface(pol(RUN0, 84, 0).x, pol(RUN0, 84, 0).z) + 0.05;
+export const YP = yRun(POCK);
 const RUN = (a: number) => { const r = inner(a, yRun(a)) - 2.15; return lerp(r, mid(BALC, YB, YB), smooth(323.6 * D2R, 327.6 * D2R, a)); };
 
 /** One upright slice of the wall as a closed loop: up the outside, over the lip, down the inside. */
@@ -50,14 +52,14 @@ function angles(n: number, e: number) { const l = new Set<number>(); for (let i 
 const mouth = (p: Vector3, _a: number, v: number, n: number) => v >= n && Math.abs(ad(Math.atan2(p.x - CX, p.z - CZ), POCK)) * 90 < 3.6 && Math.abs(p.y - YP - 1.7) < 3.6;
 
 // ---------------------------------------------------------------- the Thread
-const T0 = 28 * D2R, T1 = T0 + 1.98 * TAU, LEV = 0.42 / 1.98;
+export const T0 = 28 * D2R, T1 = T0 + 1.98 * TAU, LEV = 0.42 / 1.98;
 const lipY = surface(pol(T0, 28, 0).x, pol(T0, 28, 0).z) + 0.06;
-const rThread = (t: number) => lerp(28.5, 20, smooth(0, 46 * D2R, t * (T1 - T0)));
+export const rThread = (t: number) => lerp(28.5, 20, smooth(0, 46 * D2R, t * (T1 - T0)));
 /** The fused sand round the cradle, laid over the ripples of the bed. */
 function crust(a: number, t: number, o: Vector3) { const x = lerp(0.5, 50, t); pol(a, x, 0, o); let y = -999; for (const [i, j] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) y = Math.max(y, floor(o.x + i, o.z + j)); const ray = Math.sin(a * RAYS + 1.6 * n3(a, 5, 0, 51)); o.y = y + 0.22 + 0.16 * Math.max(0, ray) * smooth(1, 0.6, t) * smooth(0.1, 0.4, t) - 1.1 * smooth(0.84, 1, t); return ray; }
 const RAYS = 23, crustY = (a: number, x: number) => { const q = new Vector3(); crust(a, (x - 0.5) / 49.5, q); return q.y; };
 const BEDY = crustY(T1, 20) + 0.03;
-const yThread = (t: number) => { const w = 34 * D2R / (T1 - T0), k = clamp((t - w) / (1 - w)), c = 0.035, e = k < c ? (k * k) / (2 * c) : k > 1 - c ? 1 - c - (1 - k) ** 2 / (2 * c) : k - c / 2; return lerp(lipY, BEDY, e / (1 - c)); };
+export const yThread = (t: number) => { const w = 34 * D2R / (T1 - T0), k = clamp((t - w) / (1 - w)), c = 0.035, e = k < c ? (k * k) / (2 * c) : k > 1 - c ? 1 - c - (1 - k) ** 2 / (2 * c) : k - c / 2; return lerp(lipY, BEDY, e / (1 - c)); };
 void LEV;
 
 export async function buildCrown({ ctx, mats }: Kit): Promise<Part> {

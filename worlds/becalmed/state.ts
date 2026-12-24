@@ -11,5 +11,7 @@ export interface State {
   /** How far the stopped sun has gone down: 0 gold afternoon … 1 night. */
   dusk: number;
   pools: Pool[];
+  /** Places inside a pillar of water where one stands in air: the deck of the ship that is coming up. */
+  dry?: (p: Vector3) => boolean;
 }
 export const newState = (): State => ({ freed: 0, ships: { tern: false, halcyon: false, letter: false, drowned: false }, star: 0, starAt: new Vector3(-60, -76, -430), under: 0, dusk: 0, pools: [] });

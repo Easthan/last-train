@@ -60,8 +60,8 @@ export function skinMaterial(u: Uniforms, high: boolean): MeshLambertMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HEAD}\n${LIVE}`)
       .replace('#include <color_fragment>', `
       vec3 bcW = cameraPosition + vLtRel; float bcD = length(vLtRel); vec3 bcV = vLtRel / bcD; float bcMelt = 0., bcEdge = 1e3;
-      for (int i = 0; i < ${MAX_POOLS}; i++) { vec4 q = bcPools[i]; if (q.w > .1) { float d = distance(bcW.xz, q.xz) + (texture2D(bcTex, bcW.xz * .06).x - .5) * 1.4; if (d < q.w) discard; bcMelt = max(bcMelt, smoothstep(q.w * 1.0 + 3.2, q.w, d)); } }
-      { float d = bcSlip(bcW.xz) + (texture2D(bcTex, bcW.xz * .06).x - .5) * 1.2; if (d < ${SLIP.r.toFixed(1)}) discard; bcMelt = max(bcMelt, .35 * smoothstep(${(SLIP.r + 2.2).toFixed(1)}, ${SLIP.r.toFixed(1)}, d)); }
+      for (int i = 0; i < ${MAX_POOLS}; i++) { vec4 q = bcPools[i]; if (q.w > .1) { float d = distance(bcW.xz, q.xz) + (texture2D(bcCau, bcW.xz * .055).x - .35) * 1.5; if (d < q.w) discard; bcMelt = max(bcMelt, smoothstep(q.w * 1.0 + 3.2, q.w, d)); } }
+      { float d = bcSlip(bcW.xz) + (texture2D(bcCau, bcW.xz * .055).x - .35) * 1.3; if (d < ${SLIP.r.toFixed(1)}) discard; bcMelt = max(bcMelt, .35 * smoothstep(${(SLIP.r + 2.2).toFixed(1)}, ${SLIP.r.toFixed(1)}, d)); }
       vec4 bcA = texture2D(bcTex, bcW.xz * .021), bcB = texture2D(bcTex, bcW.zx * .137);
       float bcFar = smoothstep(40., 260., bcD), bcFoam = smoothstep(.35, .8, vColor.r + (bcB.x - .5) * .7 + (bcA.y - .5) * .5) * (1. - vColor.b * .4);
       float bcCrack = bcA.z * (1. - vColor.b) * (1. - bcFar * .7);
