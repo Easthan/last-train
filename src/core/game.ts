@@ -146,7 +146,7 @@ export class Game {
   get nearest() { return this.near; }
   render() {
     const r = this.renderer; r.info.reset(); const env = this.travel.space.env; env.updateReflections(r); r.setRenderTarget(this.post.target); r.setClearColor(0x000000, 1); r.clear(true, true, true);
-    this.travel.render(r, this.camera); this.stats = { calls: r.info.render.calls, triangles: r.info.render.triangles }; this.post.finish(env, this.time, this.camera);
+    this.travel.render(r, this.camera); this.stats = { calls: r.info.render.calls, triangles: r.info.render.triangles }; this.post.finish(this.travel.grade ?? env, this.time, this.camera);
   }
   start() {
     let last = performance.now(); const loop = (now: number) => {

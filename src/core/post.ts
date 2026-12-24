@@ -1,7 +1,7 @@
 /** From lit scene to finished picture: bloom, one filmic curve, each space's grade, grain. */
 import { Camera, Color, DepthStencilFormat, DepthTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Scene, UnsignedByteType, UnsignedInt248Type, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { clamp } from './rng';
-import type { Env } from './env';
+import type { Grade } from './env';
 import type { Quality } from './types';
 const VS = `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fs: string, uniforms: Record<string, { value: unknown }>) => new ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
@@ -41,7 +41,7 @@ export class Post {
     let a = Math.max(4, w >> 2), b = Math.max(4, h >> 2); const n = this.quality === 'high' ? 5 : 4; for (let i = 0; i < n; i++) { this.mips.push(new WebGLRenderTarget(a, b, { type, depthBuffer: false })); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); }
   }
   private draw(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
-  finish(env: Env, time: number, camera: PerspectiveCamera) {
+  finish(env: Grade, time: number, camera: PerspectiveCamera) {
     const r = this.r, auto = r.autoClear; r.autoClear = false; r.shadowMap.autoUpdate = false; const M = this.mips; let src = this.target;
     const on = [0, 0], depth = this.target.depthTexture;
     if (this.half.length) {

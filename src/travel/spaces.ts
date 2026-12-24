@@ -5,6 +5,7 @@ import { Space, freeObject } from '../core/space';
 import type { WorldSpace } from '../core/space';
 import type { EnvPreset } from '../core/env';
 import type { Game, Medium } from '../core/types';
+import { TRAIN_LAYER } from './gates';
 import type { GateStyle } from './gates';
 import { RailPath, joinPaths } from './path';
 import type { PathLike, RailNode } from './path';
@@ -74,11 +75,10 @@ export function lineSeconds(path: PathLike, from = 0, to = path.length): number 
 }
 /** Long approaches are run faster, so that a world's own part of a ride stays under a minute. */
 export const MAX_PACE = 1.9;
-const ARRIVAL_SECONDS = 42;
+const ARRIVAL_SECONDS = 38;
 const paceFor = (arrival: PathLike) =>
   Math.min(MAX_PACE, Math.max(1, lineSeconds(arrival, 0, arrival.length - 130) / ARRIVAL_SECONDS));
 
-const TRAIN_LAYER = 29;
 /** One space, whole or in parts. By layers, not visibility: the lights must count the same every time. */
 function drawPart(
   game: Game,

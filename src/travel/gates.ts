@@ -40,6 +40,8 @@ export interface GateStyle {
 }
 
 export const TRAIN_CENTER_Y = 2.6;
+/** The camera sees only this layer while the train is drawn by itself. */
+export const TRAIN_LAYER = 29;
 
 const NOISE = /* glsl */ `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -68,7 +70,7 @@ void main(){ vP=position.xy; vec4 mvPosition=modelViewMatrix*vec4(position,1.); 
 /** One shader for every veil and halo, switched by `kind`, so there is one program to warm. */
 const FRAG = /* glsl */ `
 #define TRAIN_MID 0.
-uniform float time, veil, near, kind, sweep, radius, sill; uniform vec3 tint;
+uniform float time, veil, near, kind, sweep, radius, sill, inner; uniform vec3 tint;
 varying vec2 vP; varying vec3 vV; varying vec3 vN;
 #include <common>
 #include <fog_pars_fragment>
@@ -107,6 +109,11 @@ void main(){
   if(vP.y<sill) discard;
   if(r>1.&&(kind<2.5||kind>3.5)) discard;
   al=clamp(al,0.,1.);
+  if(inner>.5){          // drawn again over the train: only the slice inside its walls
+    vec2 q=abs(vP*radius-vec2(0.,TRAIN_MID))-vec2(1.02,.98);
+    if(length(max(q,0.))+min(max(q.x,q.y),0.)>.42) discard;
+    if(kind>2.5&&kind<3.5) al=0.;
+  }
   if(sweep>0.){          // light tracing the carriage walls where the doorway cuts through them
     vec2 m=vP*radius-vec2(0.,TRAIN_MID);
     vec2 q=abs(m)-vec2(1.02,.98);
@@ -310,6 +317,7 @@ export class Gate {
     sweep: { value: 0 },
     radius: { value: 1 },
     sill: { value: -9 },
+    inner: { value: 0 },
     tint: { value: new Color() },
     ...UniformsUtils.clone(UniformsLib.fog),
   };
@@ -359,6 +367,11 @@ export class Gate {
     // A touch towards the side it is seen from, so it never fights the opening.
     veil.position.z = (side ? -1 : 1) * 0.004;
     veil.renderOrder = 5;
+    veil.layers.enable(TRAIN_LAYER);
+    veil.onBeforeRender = (_r, _s, camera, _g, material) => {
+      this.uniforms.inner.value = camera.layers.isEnabled(0) ? 0 : 1;
+      (material as ShaderMaterial).uniformsNeedUpdate = true;
+    };
     hub.add(veil);
 
     if (this.kind !== 'cloud' && this.kind !== 'tunnel') {

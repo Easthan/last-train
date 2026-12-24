@@ -96,7 +96,7 @@ interface Built {
   gate: Gate;
 }
 
-const ACCEL = 1.9;
+const ACCEL = 2.2;
 const BRAKE = 1.7;
 const JERK = 0.9;
 /** How gently the last metres before a stop are taken, m/s. */
@@ -413,7 +413,7 @@ export class Ride {
     if (this.phase === 'departing') {
       // Gather pace out of the station whatever the line speed says.
       const gone = this.nose - this.departFrom;
-      want = Math.min(want, 4 + gone * 0.22);
+      want = Math.min(want, 5 + gone * 0.42);
     }
     let brakeTo = this.stopAt;
     if (this.stopAt === Infinity) {
@@ -588,9 +588,10 @@ export class Ride {
     if (prev && here.gate) add(prev, here.gate, 1);
 
     here.space.update?.(dt, this.localNose, this.speed, camera, here.seconds);
-    // From inside, everything outside is beyond the walls. So where a sheet of water
-    // or a rock would cut through the carriage, draw the train by itself, last.
-    const apart = this.train.inside() && !!here.space.pierces?.(_eye);
+    // From inside, everything outside is beyond the walls. So where a sheet of water or
+    // the cloud around a gate would cut through the carriage, draw the train by itself, last.
+    const apart =
+      this.apart && this.train.inside() && (this.atGate() || !!here.space.pierces?.(_eye));
     this.doorways.render(
       this.renderer,
       here.space.scene,
@@ -600,6 +601,14 @@ export class Ride {
       (part) => here.space.draw(camera, part !== 'train', part),
       apart,
     );
+  }
+  /** Allows drawing the train by itself. Off only for looking on from outside. */
+  apart = true;
+  private atGate(): boolean {
+    return this.stages.some((s) => {
+      const past = this.nose - s.leg.start;
+      return !!s.gate && past > -60 && past < this.train.length + 60;
+    });
   }
   private drawTrain(other: Stage, here: Stage, cam: PerspectiveCamera) {
     this.train.place(this.route, other.leg, this.nose);
