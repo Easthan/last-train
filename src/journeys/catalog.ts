@@ -16,6 +16,7 @@ export const CATALOG: Entry[] = [
   { id: 'the-breach', title: 'The Breach', from: ['deep'], to: ['sky', 'land', 'sea'], seconds: 68, load: () => import('./places/the-breach') },
   { id: 'the-dive', title: 'The Long Dive', from: ['sea', 'land', 'sky'], to: ['deep'], seconds: 66, load: () => import('./places/the-dive') },
   { id: 'the-geode', title: 'The Geode', from: ['under'], to: ['under', 'void', 'deep'], seconds: 58, load: () => import('./places/the-geode') },
+  { id: 'the-waterspout', title: 'The Waterspout', from: ['sky', 'sea', 'land'], to: ['sky', 'deep', 'under'], seconds: 76, load: () => import('./places/the-waterspout') },
   { id: 'unfinished-bridge', title: 'The Unfinished Bridge', from: ['land', 'sea', 'under', 'void'], to: ['sky'], seconds: 62, load: () => import('./places/unfinished-bridge') },
   { id: 'volcano-throat', title: 'Down the Throat', from: ['land', 'sky', 'sea'], to: ['under'], seconds: 66, load: () => import('./places/volcano-throat') },
 ];
