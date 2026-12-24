@@ -1,13 +1,13 @@
 /** The Pit: a spiral quarry where lenses are cast for Somebody's eyes. */
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, Euler, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, TorusGeometry, Vector3 } from 'three';
-import { at, beam, displace, drawTexture, glow, merge, noise2, paint, painted, rng, scatter } from '../../src/core';
+import { at, displace, drawTexture, glow, merge, noise2, paint, painted, rng, scatter } from '../../src/core';
 import { beamGeo, drum, lathe, rbox } from './kit';
 import { ENAMEL, height, inn, PAL, PIT, type P3 } from './layout';
 import type { Built, World } from './parts';
 import { digger } from './pit-digger';
 import { eyeMaterial, eyes, Gaze, randomEye, type Eye } from './pit-eyes';
 import { F, foundry } from './pit-foundry';
-import { deck, Lamps, puffs, block, rail } from './stacks-light';
+import { deck, Lamps, puffs, block, rail, rays } from './stacks-light';
 
 const A: P3 = [247, 3.2, -90], B: P3 = [354, -61.92, -79], PLATE: P3 = [352, -62, -52], HAND: P3 = [338.8, -62, -62.6];
 const under: Vector3[] = []; for (let s = 0; s < inn.length; s += 4) { const p = inn.point(s); if (Math.hypot(p.x - PIT.x, p.z - PIT.z) < 170) under.push(p); }
@@ -15,6 +15,11 @@ const clear = (x: number, z: number, d: number) => under.every((p) => (p.x - x) 
 /** A point on the spiral road: n turns down from the rim (0 to 3), across 0 at the wall to 1 at the edge. */
 function road(n: number, across: number): P3 { const a = n % 1, th = (a - 0.5) * Math.PI * 2, w = (PIT.rim - PIT.floor) / PIT.turns, r = PIT.rim - (Math.floor(n) + a + across * 0.68) * w; const x = PIT.x + Math.cos(th) * r, z = PIT.z + Math.sin(th) * r; return [x, height(x, z), z]; }
 
+/** Cooled crust with the heat still showing in its cracks. */
+function seams() {
+  const n = 384, r = rng('crust'), P = Array.from({ length: 70 }, () => { const a = r() * 6.283, d = Math.sqrt(r()) * 0.52; return [0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d]; });
+  return drawTexture(n, n, (c) => { const im = c.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n + 0.012 * noise2(x / 14, y / 14, 3), v = y / n + 0.012 * noise2(x / 14, y / 14, 9); let a = 9, b = 9; for (const q of P) { const d = Math.hypot(q[0] - u, q[1] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; } const rr = Math.hypot(x / n - 0.5, y / n - 0.5) * 2, fade = Math.max(0, 1 - rr) ** 0.6, e = b - a, k = Math.exp(-e * 210) * (0.55 + 0.45 * noise2(u * 9, v * 9, 7)) * fade, g = Math.exp(-e * 38) * 0.34 * fade + 0.2 * fade, i = (y * n + x) * 4; im.data[i] = 255 * Math.min(1, k * 1.3 + g); im.data[i + 1] = 255 * Math.min(1, k * 0.72 + g * 0.3); im.data[i + 2] = 255 * Math.min(1, k * 0.22 + g * 0.12); im.data[i + 3] = 255; } c.putImageData(im, 0, 0); });
+}
 export async function build(w: World): Promise<Built> {
   const { ctx } = w, hi = ctx.quality === 'high', lamps = new Lamps(), mat = lamps.patch(ctx.stream.share(painted())), em = ctx.stream.share(eyeMaterial()), far: BufferGeometry[] = [], SKY = new Vector3(-50, 124, -385); lamps.uC.value.set('#ff8748').multiplyScalar(2.4);
   // The belt: the main way down.
@@ -34,9 +39,9 @@ export async function build(w: World): Promise<Built> {
   for (const [x, z, R] of [[331, -99, 2.4], [329.5, -92.5, 1.6], [335, -78.5, 1.2], [376, -128, 2.2], [340, -44, 1.7], [401, -62, 3], [409, -84, 2.2], [405, -92, 1.4], [398, -54, 1.5], [343, -90.8, 0.9]]) if (clear(x, z, 9 + R)) big.push(randomEye([x, -62 + R * 0.86, z], R, re, 1)); for (const e of big) block(ctx, e.p[0], e.p[1] - e.r * 0.8, e.p[2], e.r * 1.35, e.r * 1.6, e.r * 1.35, 0.4, 'glass');
   let gaze: Gaze | null = null, small: InstancedMesh | null = null, sl: Eye[] = [], posted = w.story.eyes; w.story.watch((s) => { posted = s.eyes; });
   ctx.stream.region([PIT.x, -30, PIT.z], 1000, async (k) => {
-    const o = far.map((g) => g.clone()), m = new Mesh(merge(o), mat); m.castShadow = m.receiveShadow = true; k.group.add(m); await ctx.breathe(); const im = eyes(big, em, hi ? [28, 18] : [18, 12]); k.group.add(im); gaze = new Gaze(im, big, ctx); k.onFree(() => { gaze = null; });
+    const o = far.map((g) => g.clone()), m = new Mesh(merge(o), mat); m.castShadow = hi; m.receiveShadow = true; k.group.add(m); await ctx.breathe(); const im = eyes(big, em, hi ? [28, 18] : [18, 12]); k.group.add(im); gaze = new Gaze(im, big, ctx); k.onFree(() => { gaze = null; });
     // Heat on the floor, and the runnels that carry glass to the open-air moulds.
-    const g = new CircleGeometry(42, 48).rotateX(-Math.PI / 2); paint(g, (p, _n, c) => { const d = Math.hypot(p.x, p.z) / 42; c.setScalar(Math.max(0, 1 - d) ** 0.8 * (0.75 + 0.35 * noise2(p.x / 7, p.z / 7, 4))); }); const b = beam('#ff6a2c', 0.6); b.vertexColors = true; const f = new Mesh(g, b); f.position.set(PIT.x, -61.75, PIT.z); f.userData.noCollide = true; k.group.add(f);
+    const tx = seams(); await ctx.breathe(); const g = new CircleGeometry(45, 48).rotateX(-Math.PI / 2), b = rays('#ffffff', 1); b.map = tx; const f = new Mesh(g, b); f.position.set(PIT.x, -61.75, PIT.z); f.userData.noCollide = true; k.group.add(f);
     k.group.add(scatter(lathe([[0, -0.3], [0.24, -0.2], [0.3, 0], [0.2, 0.22], [0, 0.3]], 7, '#fff'), glow('#ffb765', 3), [...posts.map((p) => ({ p: [p.p[0] - Math.cos(p.ry) * -0.9, p.p[1] + 3.6, p.p[2] - Math.sin(p.ry) * 0.9] as P3 })), { p: [247, 10.5, -90] as P3, s: 1.8 }], false));
   }, { ignoreHeight: true });
   const wells: [number, number, number, number][] = []; for (const [x, z, r, h] of [[404, -76, 3.4, 0.1], [396, -48, 2.8, 0.4], [334, -76, 2.2, 0.75], [381, -120, 3, 0.25], [408, -100, 2.6, 0.9], [343, -70, 1.7, 1]]) wells.push([x, z, r, h]);
@@ -59,8 +64,8 @@ export async function build(w: World): Promise<Built> {
     k.group.add(puffs(Array.from({ length: 3 }, (_q, i) => { const a = 2.6 + i * 0.85; return [F[0] + Math.cos(a) * 18.3, F[1] + 27.5 + i * 5, F[2] + Math.sin(a) * 18.3] as P3; }), hi ? 12 : 6, { size: [1, 6], rise: 26, life: 12, drift: 5, opacity: 0.3, color: '#d79a9c' }, r));
   }, { ignoreHeight: true });
   for (const [x, z, R, h] of wells) if (h < 0.5) lamps.add(x, -60.5, z, R * 4);
-  ctx.env.zone([PIT.x, -8, PIT.z], 185, 60, { sunIntensity: 2.3, sunColor: '#ffc09a', ambient: 1.05, skyLight: '#a3a6e2', groundLight: '#ff9468', zenith: '#4c5596', horizon: '#ecb09c', fog: 0.0019, fogBase: -40, saturation: 0.86, contrast: 1.05, shadowTint: '#7f86b4', bloom: 0.65 });
-  ctx.env.zone([PIT.x, -70, PIT.z], 74, 34, { sunIntensity: 1.2, ambient: 0.95, skyLight: '#9f97e0', groundLight: '#ff7a44', horizon: '#dc9488', zenith: '#444688', fog: 0.0036, fogBase: -50 });
+  ctx.env.zone([PIT.x, -8, PIT.z], 185, 60, { sunIntensity: 2.3, sunColor: '#ffc09a', ambient: 0.98, skyLight: '#9ba2e6', groundLight: '#ff9468', zenith: '#485296', horizon: '#e6a898', fog: 0.0014, fogBase: -40, saturation: 0.86, contrast: 1.12, shadowTint: '#767fb8', bloom: 0.65 });
+  ctx.env.zone([PIT.x, -70, PIT.z], 74, 34, { sunIntensity: 1.2, ambient: 0.8, skyLight: '#8f8ee6', groundLight: '#ff7a44', horizon: '#dc9488', zenith: '#444688', fog: 0.0024, fogBase: -50 });
   ctx.interact({ at: [HAND[0] + 0.9, HAND[1] + 1.4, HAND[2] + 0.5], radius: 2.6, label: 'Put your hand in it', use() { if (!ctx.secret('handprint', 'Somebody was here')) ctx.hud.note('It still fits.'); ctx.audio.fm(110, { gain: 0.12, dur: 4, ratio: 1.5, index: 0.8, to: ctx.audio.sfx, reverb: 0.7 }); } });
   const subs = [await foundry(w, lamps, mat, em), await digger(w, lamps, mat)], M = new Matrix4(), Q = new Quaternion(), V = new Vector3(), S = new Vector3(), Z = new Vector3(0, 0, 1), D = new Vector3();
   return {

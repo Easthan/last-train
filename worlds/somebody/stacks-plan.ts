@@ -20,7 +20,7 @@ export const TOWERS: Tower[] = (() => {
     if (d > 97 || LANES.some((l) => off(l, x, z) < 2.7 + h) || KEEP.some((l) => off(l, x, z) < 13 + h) || Math.hypot(x + 150, z + 60) < 19 + h || Math.hypot(x - SQUARE[0], z - SQUARE[2]) < 13.5 + h) continue;
     if (Math.abs(x - HALL.x) < 14.5 + h && Math.abs(z - HALL.z) < 14.5 + h || Math.abs(x - HALL.x) < 4 + h && Math.abs(z + 126) < 9 + h) continue; if (Math.abs(x - KITCHEN.x) < 8 + h && Math.abs(z - KITCHEN.z) < 8.5 + h) continue;
     if (Math.abs(x - ROOF_B.x) < 8.5 + h && Math.abs(z - ROOF_B.z) < 8.5 + h) continue; if (Math.abs(x - ROOF_C.x) < 7.5 + h && Math.abs(z - ROOF_C.z) < 7.5 + h) continue; if (off([[-160, -131], [-160, -72]], x, z) < 3 + h || off([[-210, -136.3], [-173, -136.3]], x, z) < 2.5 + h) continue;
-    const view = x > -215 && z < -150 ? 30 : 99, west = smooth(-150, -250, x), edge = 1 - 0.55 * smooth(66, 97, d); o.push({ x, z, s, kind, ry: r.range(-0.1, 0.1), seed, top: Math.min(view, Math.max(13, (16 + 28 * west + 26 * k * k) * edge)) });
+    const view = x > -215 && z < -150 ? 30 : 99, west = smooth(-150, -250, x), edge = 1 - 0.55 * smooth(66, 97, d); o.push({ x, z, s, kind, ry: r.range(-0.1, 0.1), seed, top: Math.min(view, Math.max(13, (14 + 25 * west + 34 * k * k) * edge)) });
   }
   // Smaller piles pushed up against the lanes, so that they close in like a canyon.
   for (const l of LANES) for (const side of [-1, 1]) along(l, 3.1, (x0, z0, dx, dz) => {

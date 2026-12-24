@@ -18,7 +18,7 @@ export async function kitchen(w: World, lamps: Lamps, mat: Material): Promise<Bu
   let sat = 0, sip = 0, drank = false; const guests: { p: P3; ry: number }[] = []; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) guests.push({ p: [TX + s * 1.35, Y0, TZ + (i - 1) * 1.85 + s * 0.15], ry: s < 0 ? Math.PI / 2 : -Math.PI / 2 });
   let live: { heads: InstancedMesh; cups: InstancedMesh; arms: InstancedMesh; pot: Mesh; tea: Mesh } | null = null;
   const cupAt = (g: { p: P3; ry: number }): P3 => [g.p[0] + Math.sin(g.ry) * 0.86, TOP + 0.02, g.p[2] + 0.12]; const mine: P3 = [TX, TOP + 0.02, TZ - LEN / 2 + 0.42]; const cupsAt = [...guests.map(cupAt), mine];
-  ctx.stream.region([K.x, Y0, K.z], 105, async (k) => {
+  ctx.stream.region([K.x, Y0, K.z], ctx.quality === 'high' ? 105 : 62, async (k) => {
     const r = rng('kitchen'), hi = ctx.quality === 'high', S: BufferGeometry[] = [];
     // Walls of ovens, in and out.
     const lit: { p: P3; ry: number; color: string }[] = [], cold: typeof lit = []; const row = (n: number, f: (t: number) => [number, number], ry: number, face: number) => { for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const [x, z] = f((i + 0.5) / n); if (Math.abs(z - door) < 1.25 && Math.abs(x - x0) < 1 && j < 2) continue; const yy = Y0 + j * 1.5 + r.range(0, 0.05); (r() < (face ? 0.5 : 0.24) ? lit : cold).push({ p: [x, yy, z], ry: ry + r.range(-0.02, 0.02), color: r.pick(ENAMEL) }); } };

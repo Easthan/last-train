@@ -1,10 +1,10 @@
 /** The hall of things left behind: a hollow tower of pigeonholes. The machines have kept everything, and labelled it. */
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Euler, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
-import { at, beam, damp, drawTexture, glow, merge, midi, paint, rng, scatter, smooth, type Rng } from '../../src/core';
+import { at, damp, drawTexture, glow, merge, midi, paint, rng, scatter, smooth, type Rng } from '../../src/core';
 import { beamGeo, drum, lathe, rbox, tube } from './kit';
 import { ENAMEL, PAL, type P3 } from './layout';
 import type { Built, World } from './parts';
-import { puffs, type Lamps } from './stacks-light';
+import { puffs, rays, type Lamps } from './stacks-light';
 import { chair } from './stacks-parts';
 import { HALL as H, Y0 } from './stacks-plan';
 
@@ -28,7 +28,7 @@ export async function hall(w: World, lamps: Lamps, mat: Material): Promise<Built
   const { ctx } = w, I = H.half - 1.02; for (let i = 0; i <= 8; i++) { const k = [[1, 1], [1, -1], [-1, -1], [-1, 1]][i % 4]; lamps.add(H.x + k[0] * 9.4, Y0 + i * 5.5 + 3, H.z + k[1] * 9.4, 9.5); if (i < 8) { const q = [[1, 0], [0, -1], [-1, 0], [0, 1]][i % 4]; lamps.add(H.x + q[0] * 9.6, Y0 + i * 5.5 + 5.6, H.z + q[1] * 9.6, 9); } } lamps.add(H.x, Y0 + 3.4, H.z + 3.4, 9); lamps.add(H.x, Y0 + 3.4, H.z + 14, 9);
   for (const y of [10, 24, 37]) ctx.env.zone([H.x, y, H.z], 13.5, 4.5, { ambient: 0.62, sunIntensity: 0.25, skyLight: '#a99be0', groundLight: '#d9886a', bloom: 0.75, fog: 0.004 });
   let live: { trays: InstancedMesh; head: Mesh; arm: Mesh; mark: Mesh } | null = null, ring = 9, said = 0; const mark = new Vector3(H.x + 10.5, 8, H.z), markTo = mark.clone();
-  ctx.stream.region([H.x, 20, H.z], 95, async (k) => {
+  ctx.stream.region([H.x, 20, H.z], ctx.quality === 'high' ? 95 : 66, async (k) => {
     const r = rng('hall'), hi = ctx.quality === 'high', S: BufferGeometry[] = [], tex = holes(r), h = H.top - Y0; await ctx.breathe();
     const wm = lamps.patch(new MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveIntensity: 0.34, emissiveMap: tex })); const planes: BufferGeometry[] = []; const wall = (ry: number, x: number, z: number) => { const g = new PlaneGeometry(22, h); g.rotateY(ry); g.translate(H.x + x, Y0 + h / 2, H.z + z); planes.push(g); }; wall(0, 0, -I); wall(Math.PI / 2, -I, 0); for (const g of planes) k.group.add(new Mesh(g, wm));
     // Walls with a doorway: cut from strips.
@@ -51,7 +51,7 @@ export async function hall(w: World, lamps: Lamps, mat: Material): Promise<Built
     const head = new Mesh(merge([tube([[0, 0, 0], [0, 0.7, -0.3], [0, 1.4, 0.1]], 0.08, PAL.steel, 6, 10), at(lathe([[0.5, 0], [0.46, 0.12], [0.2, 0.4], [0.07, 0.5]], 14, PAL.powder), 0, 1.3, 0.25, 0, 1, 0.75), at(drum(0.12, 0.05, PAL.dark, 12), -0.17, 1.22, 0.45, 0, 1, 1.57), at(drum(0.12, 0.05, PAL.dark, 12), 0.17, 1.22, 0.45, 0, 1, 1.57)]), mat); head.position.set(dx, Y0 + 1.6, dz - 1.6); const arm = new Mesh(merge([tube([[0, 0, 0], [0, 0.4, 0.15], [0, 0.2, 0.5], [0, -0.05, 0.6]], 0.05, PAL.steel, 5, 8)]), mat); arm.position.set(dx + 0.9, Y0 + 1.2, dz - 0.4);
     const g = merge([at(rbox(1.7, 0.08, 0.1, 0.01, '#fff'), 0, 0.78, 0), at(rbox(1.7, 0.08, 0.1, 0.01, '#fff'), 0, -0.78, 0), at(rbox(0.08, 1.6, 0.1, 0.01, '#fff'), 0.82, 0, 0), at(rbox(0.08, 1.6, 0.1, 0.01, '#fff'), -0.82, 0, 0)]), mk = new Mesh(g, glow(PAL.signal, 3)); for (const m of [trays, head, arm, mk]) k.group.add(m); live = { trays, head, arm, mark: mk }; k.onFree(() => { live = null; });
     // The shaft of light.
-    const sg = paint(new CylinderGeometry(7.6, 5.2, h, 4, 8, true), (p, _n, c) => c.setScalar(Math.pow(smooth(-h * 0.5, h * 0.5, p.y), 0.8) * 0.9 + 0.1)); sg.rotateY(Math.PI / 4); const sm = beam('#ffc4a0', 0.13); sm.vertexColors = true; sm.side = 2; const shaft = new Mesh(sg, sm); shaft.position.set(H.x, Y0 + h / 2, H.z); shaft.userData.noCollide = true; k.group.add(shaft);
+    const sg = paint(new CylinderGeometry(7.6, 5.2, h, 4, 8, true), (p, _n, c) => c.setScalar(Math.pow(smooth(-h * 0.5, h * 0.5, p.y), 0.8) * 0.9 + 0.1)); sg.rotateY(Math.PI / 4); const sm = rays('#ffc4a0', 0.13); sm.vertexColors = true; sm.side = 2; const shaft = new Mesh(sg, sm); shaft.position.set(H.x, Y0 + h / 2, H.z); shaft.userData.noCollide = true; k.group.add(shaft);
     const dust: P3[] = []; for (let i = 0; i < 40; i++) dust.push([H.x + r.range(-5, 5), Y0 + r.range(0, h - 6), H.z + r.range(-5, 5)]); k.group.add(puffs(dust, hi ? 5 : 2, { size: [0.03, 0.045], rise: 4, life: 12, drift: 1.4, opacity: 0.7, color: '#ffe2b8', strength: 1.6, add: true, hard: 1, spread: 1 }, r));
   }, { ignoreHeight: true });
   ctx.interact({ at: [H.x + 0.9, Y0 + 1.2, H.z + 3.9], radius: 2.8, label: 'Ring the bell', use() { ctx.audio.fm(midi(91), { gain: 0.13, dur: 2.4, ratio: 2.76, index: 1.4, to: ctx.audio.sfx, reverb: 0.6 }); if (ring < 2.5) return; ring = 0; const n = said++ % NOTES.length, a = Math.floor(ctx.time * 7) % 4, u = ((said * 5) % 11) - 5, y = Y0 + 4.71 + ((said * 3) % 6) * 1.5714; markTo.set(H.x + [-10.5, u * 1.571, 10.5, u * 1.571][a], y, H.z + [u * 1.571, -10.5, u * 1.571, 10.5][a]); pending = NOTES[n]; } });
