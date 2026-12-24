@@ -26,28 +26,28 @@ function build(S: Shape): BufferGeometry {
   for (const k of [-1, 1]) ball(k * S.eyes.x, S.eyes.y, S.eyes.s, S.eyes.r, 0);
   const g = new BufferGeometry(), F = (x: number[], k: number) => new BufferAttribute(new Float32Array(x), k); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(N, 3)); g.setAttribute('aU', F(A, 2)); g.setAttribute('aK', F(K, 2)); g.setIndex(I); return g;
 }
-export interface FishU extends Record<string, IUniform> { uFT: { value: number }; uCurve: { value: number }; uPh: { value: number }; uLum: { value: number }; uDark: { value: number }; uSwim: { value: number }; uHead: { value: number }; uGrowth: { value: number } }
+export interface FishU extends Record<string, IUniform> { uFT: { value: number }; uCurve: { value: number }; uPh: { value: number }; uLum: { value: number }; uDark: { value: number }; uSwim: { value: number }; uHead: { value: number }; uGrowth: { value: number }; uAlpha: { value: number } }
 function skin(kind: 'carp' | 'dragon', L: number, scales: [number, number], sheet: number): { m: MeshBasicMaterial; u: FishU } {
-  const u: FishU = { uFT: { value: 0 }, uCurve: { value: 0 }, uPh: { value: 0 }, uLum: { value: 1 }, uDark: { value: 0 }, uSwim: { value: 1 }, uHead: { value: 0 }, uGrowth: { value: 1 } }, m = new MeshBasicMaterial({ side: DoubleSide });
+  const u: FishU = { uFT: { value: 0 }, uCurve: { value: 0 }, uPh: { value: 0 }, uLum: { value: 1 }, uDark: { value: 0 }, uSwim: { value: 1 }, uHead: { value: 0 }, uGrowth: { value: 1 }, uAlpha: { value: 1 } }, m = new MeshBasicMaterial({ side: DoubleSide });
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aU, aK; varying vec2 vA, vK; varying vec3 vFN, vFW; varying float vS; uniform float uFT,uCurve,uPh,uSwim,uHead,uGrowth; ${kind === 'dragon' ? DPATH : ''}`)
-      .replace('#include <begin_vertex>', `vA = aU; vK = vec2(aK.x, fract(aK.y*.999)); float ph = floor(aK.y*.1); float s = position.z; vS = s; vec3 of = vec3(position.xy, 0.); float L = ${L.toFixed(1)}; float fl = aK.x > .5 ? (aK.x < 1.5 ? aU.y*aU.y : aK.y) : 0.;
-        of.y += fl * L*${kind === 'carp' ? '.02' : '.022'} * sin(uFT*1.7 - s*${(kind === 'carp' ? 14 : 34).toFixed(1)}/L + aU.x*2.4 + ph); of.x += fl * L*.012 * sin(uFT*1.3 - s*${(kind === 'carp' ? 11 : 40).toFixed(1)}/L + aU.x*3. + ph*2.); vec3 transformed;
+      .replace('#include <begin_vertex>', `vA = aU; vK = vec2(aK.x, fract(aK.y*.999)); float ph = floor(aK.y*.1); float s = position.z; vS = s; vec3 of = vec3(position.xy, 0.); float L = ${L.toFixed(1)}; vec2 aW = aK.x > 1.5 ? vec2(0.) : aU; float fl = aK.x > .5 ? (aK.x < 1.5 ? aU.y*aU.y : aK.y) : 0.;
+        of.y += fl * L*${kind === 'carp' ? '.02' : '.022'} * sin(uFT*1.7 - s*${(kind === 'carp' ? 14 : 34).toFixed(1)}/L + aW.x*2.4 + ph); of.x += fl * L*.012 * sin(uFT*1.3 - s*${(kind === 'carp' ? 11 : 40).toFixed(1)}/L + aW.x*3. + ph*2.); vec3 transformed;
         ${kind === 'carp' ? `float c = abs(uCurve) < 1e-4 ? 1e-4 : uCurve; float d = s - L*.38; float th = c*d; float q = s/L; float wv = uSwim*L*(.008 + .055*q*q)*sin(uPh - q*5.2); float dw = uSwim*L*(.055*2.*q*sin(uPh-q*5.2) - 5.2*(.008+.055*q*q)*cos(uPh-q*5.2))/L; float tt = th; vec2 ce = vec2((1.-cos(th))/c, -sin(th)/c); vec2 rt = vec2(cos(tt), sin(tt)); vec2 tn = vec2(sin(tt), -cos(tt)); vec2 rr = normalize(rt - tn*dw); vec2 xz = ce + rt*wv + rr*of.x; transformed = vec3(xz.x, of.y, xz.y); vFN = normalize(vec3(rr.x*normal.x, normal.y, rr.y*normal.x));`
       : `float a = uHead - s*uGrowth/300.; vec3 c0 = dPath(a, uFT), c1 = dPath(a + .012, uFT); a -= (0.); vec3 T = normalize(c1 - c0); vec3 S = normalize(cross(T, vec3(0.,1.,0.))); vec3 Up = cross(S, T); float ro = .35*sin(s*.045 - uFT*.6); vec3 S2 = S*cos(ro)+Up*sin(ro); Up = Up*cos(ro)-S*sin(ro); transformed = c0 + S2*of.x + Up*of.y; vFN = normalize(S2*normal.x + Up*normal.y + T*(-normal.z));`}
         vFW = (modelMatrix*vec4(transformed,1.)).xyz; vFN = normalize(mat3(modelMatrix)*vFN);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vA, vK; varying vec3 vFN, vFW; varying float vS; uniform float uLum,uDark,uFT;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vA, vK; varying vec3 vFN, vFW; varying float vS; uniform float uLum,uDark,uFT,uAlpha;
       float fH(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); } float fNn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(fH(i),fH(i+vec2(1,0)),f.x),mix(fH(i+vec2(0,1)),fH(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <opaque_fragment>', `
       vec3 ivory = vec3(.96,.93,.84), indigo = vec3(.05,.11,.27), gold = vec3(1.,.70,.30), verm = vec3(.85,.16,.07); vec3 col; float glowK = 0.; float al = vA.x, ar = vA.y; float up = cos(ar*6.2831853);
       if (vK.x < .5) {
         // Scales: overlapping discs in staggered rows, each with an inked rim and an inner line, as they are cut for printing.
-        vec2 q = vec2(al*${scales[0].toFixed(1)}, ar*${scales[1].toFixed(1)}); float rim = 0., inner = 0., tone = 0.; vec2 id = vec2(0.); for (int i = 1; i >= -1; i--) { float row = floor(q.x) + float(i); float off = .5*mod(row,2.); float cy = floor(q.y + off) + .5 - off; vec2 d = vec2(q.x - row, (q.y - cy)*1.25); float r = length(d); if (d.x > -.35 && r < 1.02) { rim = smoothstep(.8,.93,r); inner = smoothstep(.07,.0,abs(r-.52)); tone = 1.-r; id = vec2(row, cy); break; } }
-        float headK = smoothstep(.115,.095, al), blot = smoothstep(.50,.58, fNn(vec2(al*${kind === 'carp' ? '7.' : '17.'}, abs(up)*1.4+2.))*.7 + .3*fNn(vec2(al*31., ar*9.)) + .10*up); blot *= smoothstep(-.35,.25,up)*(1.-headK*.6);
-        col = mix(ivory, indigo*1.5, blot); float sc = (1.-headK)*smoothstep(.985,.9,al); col = mix(col, mix(gold, indigo, .55-.5*blot), rim*.85*sc); col = mix(col, mix(indigo, gold, blot), inner*.4*sc); col *= 1. + .28*tone*sc;
+        vec2 q = vec2(al*${scales[0].toFixed(1)}, ar*${scales[1].toFixed(1)}); float rim = 0., inner = 0., tone = 0.; vec2 id = vec2(0.); for (int i = 1; i >= -1; i--) { float row = floor(q.x) + float(i); float off = .5*mod(row,2.); float cy = floor(q.y + off) + .5 - off; vec2 d = vec2(q.x - row, (q.y - cy)*1.25); float r = length(d); if (d.x > -.35 && r < 1.02) { rim = smoothstep(.74,.88,r); inner = smoothstep(.09,.0,abs(r-.5)); tone = 1.-r; id = vec2(row, cy); break; } }
+        float headK = smoothstep(.115,.095, al), blot = smoothstep(.44,.50, fNn(vec2(al*${kind === 'carp' ? '7.' : '26.'}, abs(up)*1.4+2.))*.7 + .3*fNn(vec2(al*31., ar*9.)) + .10*up${kind === 'dragon' ? ' + .05' : ''}); blot *= smoothstep(${kind === 'carp' ? '-.35,.25' : '-.95,-.45'},up)*(1.-headK*.6);
+        col = mix(ivory, indigo*1.5, blot); float sc = (1.-headK)*smoothstep(.985,.9,al); col = mix(col, mix(gold, indigo, .55-.5*blot), rim*.95*sc); col = mix(col, mix(indigo, gold, blot), inner*.4*sc); col *= 1. + .28*tone*sc;
         // Face: gill line, brow, mouth.
         float gill = smoothstep(.006,.0,abs(al - .112 - .012*cos(ar*6.283)))*step(-.8,up); col = mix(col, indigo, gill*.9); float crown = smoothstep(.05,.035, length(vec2((al-.052)*1.0, (abs(up)>.0 && up>0. ? sin(ar*6.2831853)*.045 : 1.)))); col = mix(col, verm, crown); col = mix(col, indigo, smoothstep(.012,.004,al)*.8);
-        col *= mix(.55, 1., smoothstep(-1.,.4,up)); glowK = .22*rim*sc + .25*blot*inner; 
+        col *= mix(.5, 1., smoothstep(-1.,.4,up)); ${kind === 'dragon' ? 'col = mix(col, gold*1.1, smoothstep(-.72,-.86,up)*sc*.55*step(.35, abs(fract(al*75.)-.5)*2.)); ' : ''} glowK = .22*rim*sc + .25*blot*inner; 
       } else if (vK.x < 1.5) { float ray = abs(fract(al*${sheet.toFixed(1)}) - .5)*2.; col = mix(ivory, vec3(.42,.66,.90), smoothstep(.1,1.,ar)); col = mix(col, indigo, smoothstep(.72,.95,ray)*.65); col = mix(col, gold, smoothstep(.9,1.,ar)*.7 + smoothstep(.12,.0,ar)*.4); col *= .72 + .3*ar; glowK = .15; }
       else if (vK.x < 2.5) { col = mix(vec3(1.,.55,.16)*2.6, vec3(1.,.9,.6)*3.4, smoothstep(.2,.9, abs(vA.y))); glowK = 1.; }
       else { col = mix(ivory, gold, al); glowK = .4; }
@@ -58,7 +58,7 @@ function skin(kind: 'carp' | 'dragon', L: number, scales: [number, number], shee
       #endif
       lit *= uLum; lit = mix(lit, vec3(.004,.018,.045), uDark);
       ${kind === 'carp' ? 'float dp = clamp((20.95 - vFW.y), 0., 8.); lit = mix(vec3(.03,.16,.32)*(1.-uDark), lit*vec3(.78,.95,1.), exp(-dp*.26));' : ''}
-      outgoingLight = lit; diffuseColor.a = 1.;
+      outgoingLight = lit; diffuseColor.a = uAlpha;
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'meg-fish-' + kind + L; return { m, u };
 }
