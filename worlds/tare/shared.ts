@@ -93,7 +93,11 @@ export function hour<M extends Material>(m: M, o: HourOpts = {}): M {
 
 export type MatName = 'stone' | 'window' | 'brass' | 'lamp' | 'cloth' | 'leaf' | 'glass';
 export type Mats = Record<MatName, Material>;
+/** On a phone every shape is cut from fewer faces. Set before anything is built. */
+export const cut = { low: false };
+const fewer = (n: number, k = 0.65, min = 5) => (cut.low ? Math.max(Math.min(n, min), Math.round(n * k)) : n);
 export function makeMats(ctx: WorldContext): Mats {
+  cut.low = ctx.quality === 'low';
   const s = <T extends { dispose(): void }>(m: T) => ctx.stream.share(m);
   return {
     /** Porcelain, plaster, timber, floors. Nearly everything. */
@@ -117,6 +121,7 @@ export function facet(g: BufferGeometry): BufferGeometry { const h = g.index ? g
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0) => at(new BoxGeometry(w, h, d), x, y, z, ry);
 /** Box with its edges cut, so nothing looks like a default cube. */
 export function bevel(w: number, h: number, d: number, b = 0.12, x = 0, y = 0, z = 0, ry = 0): BufferGeometry {
+  if (cut.low) return at(new BoxGeometry(w, h, d), x, y, z, ry);
   const W = w / 2, H = h / 2, D = d / 2, P: number[] = []; const V = (a: number[]) => P.push(...a);
   const v = (sx: number, sy: number, sz: number, k: number) => [sx * (W - (k === 0 ? 0 : b)), sy * (H - (k === 1 ? 0 : b)), sz * (D - (k === 2 ? 0 : b))];
   const tri = (a: number[], c: number[], e: number[], n: number[]) => { const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2]; const d2 = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2]; V(a); if (d2 > 0) { V(c); V(e); } else { V(e); V(c); } };
@@ -127,16 +132,17 @@ export function bevel(w: number, h: number, d: number, b = 0.12, x = 0, y = 0, z
 }
 /** Turned form, the shape language of Tare: pendants, bobbins, plumb bobs. profile = [radius, y] from bottom to top. flute > 0 pinches every other side. */
 export function turned(profile: [number, number][], sides = 12, flute = 0, smooth = false): BufferGeometry {
+  sides = flute ? 2 * Math.round(fewer(sides, 0.65, 8) / 2) : fewer(sides, 0.65, 7);
   const g = new LatheGeometry(profile.map(([r, y]) => new Vector2(Math.max(0.001, r), y)), sides);
   if (flute) { const P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const k = Math.floor(i / profile.length) % 2 ? 1 - flute : 1; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); } }
   if (smooth) { g.computeVertexNormals(); return g; } return facet(g);
 }
-export const cyl = (r0: number, r1: number, h: number, sides = 10, x = 0, y = 0, z = 0) => at(new CylinderGeometry(r1, r0, h, sides), x, y, z);
-export const ball = (r: number, x = 0, y = 0, z = 0, d = 10) => at(new SphereGeometry(r, d, Math.max(5, Math.round(d * 0.7))), x, y, z);
-export const hoop = (r: number, t: number, x = 0, y = 0, z = 0, flat = true, seg = 28) => { const g = new TorusGeometry(r, t, 6, seg); if (flat) g.rotateX(Math.PI / 2); return g.translate(x, y, z); };
+export const cyl = (r0: number, r1: number, h: number, sides = 10, x = 0, y = 0, z = 0) => at(new CylinderGeometry(r1, r0, h, fewer(sides, 0.65, 6)), x, y, z);
+export const ball = (r: number, x = 0, y = 0, z = 0, d = 10) => at(new SphereGeometry(r, fewer(d, 0.7, 6), Math.max(4, Math.round(fewer(d, 0.6, 5) * 0.7))), x, y, z);
+export const hoop = (r: number, t: number, x = 0, y = 0, z = 0, flat = true, seg = 28) => { const g = new TorusGeometry(r, t, cut.low ? 4 : 6, fewer(seg, 0.65, 12)); if (flat) g.rotateX(Math.PI / 2); return g.translate(x, y, z); };
 /** Rod between two points. */
 export function rod(a: Vector3 | [number, number, number], b: Vector3 | [number, number, number], r = 0.08, sides = 5, r2 = r): BufferGeometry {
-  const A = Array.isArray(a) ? new Vector3(...a) : a, B = Array.isArray(b) ? new Vector3(...b) : b, d = B.clone().sub(A), l = d.length(), g = new CylinderGeometry(r2, r, l, sides, 1);
+  const A = Array.isArray(a) ? new Vector3(...a) : a, B = Array.isArray(b) ? new Vector3(...b) : b, d = B.clone().sub(A), l = d.length(); sides = cut.low ? Math.min(sides, 3 + (r > 0.4 ? 2 : 0)) : sides; const g = new CylinderGeometry(r2, r, l, sides, 1);
   return g.applyMatrix4(new Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(l)), new Vector3(1, 1, 1)));
 }
 /** Rope that sags between two points. */
@@ -188,6 +194,7 @@ export function copies(g: BufferGeometry, m: Material, list: Matrix4[], shadow =
 export const mat4 = (x: number, y: number, z: number, ry = 0, s: number | [number, number, number] = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ry), Array.isArray(s) ? new Vector3(...s) : new Vector3(s, s, s));
 /** Balustrade along a line of points. Posts, rail and a hidden wall. */
 export function balustrade(k: Kit, pts: Vector3[], h = 1.05, color: string = C.brass, every = 1.6) {
+  if (cut.low) every *= 2.2;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1], up = new Vector3(0, h, 0), d = b.clone().sub(a), l = d.length(), n = Math.max(1, Math.round(l / every)); k.add(rod(a.clone().add(up), b.clone().add(up), 0.055, 5), color); k.add(rod(a.clone().add(new Vector3(0, h * 0.45, 0)), b.clone().add(new Vector3(0, h * 0.45, 0)), 0.025, 4), color);
     for (let j = 0; j < n; j++) { const p = a.clone().lerp(b, j / n); k.add(rod(p, p.clone().add(up), 0.05, 4, 0.035), color); }
