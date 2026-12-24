@@ -1,0 +1,116 @@
+/** What stands at every hour: the promenade, the station, the viaduct, terrace walls and stairs. */
+import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Path, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { at, merge, paint, rng } from '../../src/core';
+import type { HH } from './kit';
+import { BRASS, brassMat, DARKBRASS, gear, handGeo, STEEL, wheels, type Wheel } from './parts';
+import { arch, archShape, box, C, cyl, flight, lathe, paintLit, plate, railX, type Stones, T1, T2, T3, WALL2, WALL3 } from './town-kit';
+
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+/** First bar of the world, and the wheel of the day that stands over it. */
+export const BAR = V(-34, 1.2, -18), RING_N = V(0.62, 0, 0.785).normalize();
+export const VIA_Z = -24, STAIR2_Z = 46, STAIR3 = [-10, 62], STATION = { z0: 50, z1: 88, x: -17 };
+export const viaY = (x: number) => (x < 6 ? 6.75 : 6.75 + ((x - 6) / 26.2) * 2.47);
+
+const lampPost = (x: number, y: number, z: number, side: number, h = 4.6): BufferGeometry[] => {
+  const out = [lathe([[0.34, 0], [0.36, 0.16], [0.16, 0.42], [0.11, 0.9], [0.075, h - 0.7]], 7, C.dark, x, y, z)]; let px = 0, py = h - 0.75;
+  // The crook is a hairspring, half unwound.
+  for (let i = 0; i < 9; i++) { const a = Math.PI - (i / 8) * Math.PI * 1.25, q = 0.62 - i * 0.03, nx = side * (0.62 + Math.cos(a) * q), ny = h - 0.75 + Math.sin(a) * q; out.push(box(0.08, Math.hypot(nx - px, ny - py) + 0.05, 0.08, x + (px + nx) / 2, y + (py + ny) / 2, z, C.brassD, 0, 0, Math.atan2(px - nx, ny - py))); px = nx; py = ny; }
+  out.push(lathe([[0.05, 0.42], [0.3, 0.3], [0.34, 0.24]], 8, C.brass, x + px, y + py - 0.62, z), paintLit(new SphereGeometry(0.25, 7, 5).translate(x + px, y + py - 0.52, z), '#ffc678', 3.2)); return out;
+};
+const bench = (x: number, z: number, y = 1.22, ry = 0): BufferGeometry[] => { const p: BufferGeometry[] = []; for (let i = 0; i < 4; i++) p.push(box(0.14, 0.06, 2.3, -0.24 + i * 0.16, 0.46, 0, i % 2 ? '#a4683f' : C.wood)); for (let i = 0; i < 3; i++) p.push(box(0.05, 0.13, 2.3, 0.38 + i * 0.05, 0.62 + i * 0.17, 0, i % 2 ? '#a4683f' : C.wood, 0, 0, -0.25)); for (const s of [-1, 1]) p.push(paint(new TorusGeometry(0.27, 0.05, 4, 10, Math.PI * 1.5).translate(0, 0.27, s * 0.95), C.brassD), box(0.07, 0.9, 0.07, 0.4, 0.55, s * 0.95, C.brassD, 0, 0, -0.25)); return p.map((g) => g.rotateY(ry).translate(x, y, z)); };
+
+export function buildFixed(w: HH, S: Stones): void {
+  const { ctx, H } = w, dens = ctx.density, r = rng(31); S.M.identity();
+  // ------------------------------------------------ balustrade along the canyon
+  const rail = (pts: Vector3[], lampEvery = 0, side = 1) => {
+    let since = 0; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = a.distanceTo(b), n = Math.max(1, Math.round(L / 4)), ry = Math.atan2(b.x - a.x, b.z - a.z);
+      const m = a.clone().add(b).multiplyScalar(0.5); S.block(m.x, a.y, m.z, 0.34, 1.12, L, ry); S.stay(box(0.42, 0.16, L + 0.1, m.x, a.y + 1.08, m.z, C.ivory, ry), box(0.5, 0.2, L + 0.1, m.x, a.y + 0.1, m.z, C.bone, ry));
+      const k = Math.max(2, Math.round((L / (dens < 1 ? 1.3 : 0.74)))); for (let j = 0; j < k; j++) { const p = a.clone().lerp(b, (j + 0.5) / k); S.stay(dens < 1 ? box(0.16, 0.8, 0.16, p.x, a.y + 0.6, p.z, C.ivory, 0.78) : lathe([[0.08, 0], [0.14, 0.28], [0.07, 0.8]], 4, C.ivory, p.x, a.y + 0.2, p.z)); }
+      since += L; if (i === 0 || since > 7.5) { since = 0; S.stay(box(0.62, 1.34, 0.62, a.x, a.y + 0.67, a.z, C.bone, ry), box(0.78, 0.14, 0.78, a.x, a.y + 1.36, a.z, C.ivory, ry)); if (lampEvery && i % lampEvery === 0) S.stay(...lampPost(a.x, a.y + 1.4, a.z, side, 3.2)); else S.stay(paint(new SphereGeometry(0.2, 6, 4).translate(a.x, a.y + 1.62, a.z), C.brass)); } void n; }
+    const e = pts[pts.length - 1]; S.stay(box(0.62, 1.34, 0.62, e.x, e.y + 0.67, e.z, C.bone), box(0.78, 0.14, 0.78, e.x, e.y + 1.36, e.z, C.ivory), ...(lampEvery ? lampPost(e.x, e.y + 1.4, e.z, side, 3.2) : [paint(new SphereGeometry(0.2, 6, 4).translate(e.x, e.y + 1.62, e.z), C.brass)]));
+  };
+  const west: Vector3[] = []; for (let z = -44; z <= 96; z += 4) west.push(V(railX(z), 1.2, z)); west.push(V(-54.4, 1.2, 98.4), V(-51, 1.2, 98.6)); rail(west, 6);
+  // The way down into the canyon: two piers and a gap at the south-west corner.
+  rail([V(-39, 1.2, 98.6), V(-35, 1.2, 99), V(-31, 1.2, 99), V(-27, 1.2, 99), V(-23, 1.2, 99), V(-19, 1.2, 99), V(-15, 1.2, 99), V(-11, 1.2, 99)], 6);
+  for (const x of [-51, -39]) S.stay(box(1.3, 3.4, 1.3, x, 2.9, 98.6, C.blush), box(1.7, 0.24, 1.7, x, 4.6, 98.6, C.ivory), lathe([[0.7, 0], [0.75, 0.5], [0.3, 1.4], [0.1, 1.7], [0, 2.4]], 8, C.verd, x, 4.7, 98.6)), S.block(x, 1.2, 98.6, 1.3, 3.4, 1.3);
+  // ------------------------------------------------ furniture
+  for (let z = -34; z <= 90; z += 7) { if (Math.abs(z - 20) < 3) continue; const x = railX(z) + 3.4; S.stay(...bench(x, z)); S.block(x, 1.2, z, 0.9, 0.5, 2.3); }
+  for (let z = -40; z <= 92; z += 33) S.stay(...lampPost(-24.5, 1.2, z, -1, 5.2)); for (let z = -29; z <= 92; z += 22) S.stay(...lampPost(-44.5, 1.2, z, 1, 5.2));
+  // Clipped trees in cogged tubs, two by two.
+  for (const [x, z] of [[-28, 72], [-41, 72], [-24, -36], [-45, -38]] as const) { const h = 4 + r() * 1.6; S.stay(paint(gear(1.15, 16, 0.75, { style: 'solid' }).rotateX(Math.PI / 2).translate(x, 1.6, z), C.brassD), cyl(0.95, 0.95, 0.1, x, 2, z, C.dark, 12), cyl(0.09, 0.13, 1.2, x, 2.6, z, C.wood, 6)); const N = 5; for (let i = 0; i < N; i++) { const t = i / N; S.stay(paint(at(new CylinderGeometry(0.12 + 0.95 * (1 - t) * 0.62, 0.3 + 0.95 * (1 - t * 0.8), h / N + 0.24, 9), x, 3.1 + t * h, z, i * 0.7), i % 2 ? '#4f7f68' : '#5f9478')); } S.block(x, 1.2, z, 1.9, 3, 1.9); }
+  // Brass telescopes at the rail, all on the sun.
+  for (const z of [-14, 13, 33, 61, 82]) { const x = railX(z) + 1.1; for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.5; S.stay(box(0.06, 1.4, 0.06, x + Math.cos(a) * 0.28, 1.85, z + Math.sin(a) * 0.28, C.wood, -a, 0, 0.4)); } const g = merge([cyl(0.13, 0.15, 0.9, 0, 0.6, 0, C.brass, 9), cyl(0.09, 0.11, 0.8, 0, -0.2, 0, C.brassD, 9), cyl(0.17, 0.17, 0.12, 0, 1.05, 0, C.brass, 9)]); S.stay(g.rotateZ(1.36).translate(x, 2.62, z)); }
+  // Two kiosks under bell jars.
+  for (const [x, z] of [[-35, 84], [-30, 61]] as const) { S.stay(cyl(1.7, 1.8, 1.1, x, 1.75, z, C.blush, 8), cyl(1.95, 1.95, 0.12, x, 2.36, z, C.ivory, 8), cyl(2.3, 2.1, 0.3, x, 4.5, z, C.ivory, 8), lathe([[2.1, 0], [2.15, 0.5], [1.7, 1.5], [0.9, 2.1], [0.2, 2.3]], 12, C.verd, x, 4.6, z), lathe([[0.3, 0], [0.34, 0.2], [0.08, 0.5], [0.16, 0.9], [0, 1.6]], 6, C.brass, x, 6.8, z), paintLit(new SphereGeometry(0.3, 8, 6).translate(x, 3.7, z), '#ffcf80', 2.6), cyl(0.1, 0.1, 2.2, x, 3.4, z, C.brassD, 6)); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.39; S.stay(cyl(0.07, 0.07, 2.2, x + Math.cos(a) * 1.7, 3.4, z + Math.sin(a) * 1.7, C.brass, 5)); } S.block(x, 1.2, z, 3.2, 3, 3.2); }
+
+  // ------------------------------------------------ the wheel of the day, over the first bar
+  const cy = 4.4, q = new Quaternion().setFromUnitVectors(V(0, 0, 1), RING_N), put = (g: BufferGeometry) => g.applyQuaternion(q).translate(BAR.x, cy, BAR.z);
+  { const s = new Shape(), T = 72, R = 7.9, ri = 7.4; for (let i = 0; i < T; i++) { const a = (i / T) * Math.PI * 2, d = (Math.PI * 2) / T; [[a, ri], [a + d * 0.28, ri], [a + d * 0.4, R], [a + d * 0.68, R], [a + d * 0.8, ri]].forEach(([b, k], j) => (i || j ? s.lineTo(Math.cos(b) * k, Math.sin(b) * k) : s.moveTo(Math.cos(b) * k, Math.sin(b) * k))); } const h = new Path(); h.absarc(0, 0, 6.75, 0, Math.PI * 2, true); s.holes.push(h);
+    const ring = paint(new ExtrudeGeometry(s, { depth: 0.44, bevelEnabled: false, curveSegments: 72 }).translate(0, 0, -0.22), (p, n, c) => { const k = Math.hypot(p.x, p.y); c.set(k < 6.9 ? DARKBRASS : BRASS).multiplyScalar(Math.abs(n.z) > 0.5 ? 1 : 0.8); }), parts: BufferGeometry[] = [ring];
+    for (let i = 0; i < 24; i++) { const a = Math.PI / 2 - (i / 24) * Math.PI * 2; parts.push(at(paint(new CylinderGeometry(i % 6 ? 0.1 : 0.2, i % 6 ? 0.1 : 0.2, 0.52, 8), i % 6 ? C.ivory : '#ff3b4a'), Math.cos(a) * 7.08, Math.sin(a) * 7.08, 0, 0, 1, Math.PI / 2)); }
+    parts.push(paint(handGeo(2.4, 0.3, 0.3).rotateZ(Math.PI).translate(0, 6.9, 0), STEEL), at(paint(new CylinderGeometry(0.55, 0.55, 0.6, 18), STEEL), 0, 7.1, 0, 0, 1, Math.PI / 2)); const mat = brassMat({ emissive: '#6a3a10', emissiveIntensity: 0.25 }); ctx.add(wheels(H, merge(parts), [{ at: [BAR.x, cy, BAR.z], axis: RING_N, rate: -1, phase: Math.PI }], mat)); }
+  const across = V(1, 0, 0).applyQuaternion(q), pin: Wheel[] = []; for (const s of [-1, 1]) { const p = V(BAR.x, cy + 1.3, BAR.z).addScaledVector(across, s * 9.35), b = V(BAR.x, 1.2, BAR.z).addScaledVector(across, s * 9.35); pin.push({ at: p, axis: RING_N, rate: (72 / 14) * 1, phase: s > 0 ? 0.1 : 0.2 }); S.stay(lathe([[1.15, 0], [1.2, 0.3], [0.8, 0.7], [0.5, 1.6], [0.42, 3.6], [0.6, 4.1]], 10, C.blush, b.x, 1.2, b.z), cyl(0.5, 0.5, 1.5, 0, 0, 0, C.brassD, 10).rotateX(Math.PI / 2).applyQuaternion(q).translate(p.x, p.y, p.z)); S.block(b.x, 1.2, b.z, 1.6, 4, 1.6); const c = V(BAR.x, 1.2, BAR.z).addScaledVector(across, s * 6.7); S.block(c.x, 1.2, c.z, 1, 2.6, 1); S.stay(lathe([[1.2, 0], [1.2, 0.16], [0.9, 0.24]], 12, C.ivory, c.x, 1.2, c.z)); }
+  // Seven lamps on an arch, the working hours.
+  { const R = 10.6, A: BufferGeometry[] = []; for (const d of [-0.45, 0.45]) A.push(paint(new TorusGeometry(R, 0.14, 5, 36, Math.PI * 1.1).rotateZ(-Math.PI * 0.05).translate(0, 0, d), C.brassD)); for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI; A.push(box(0.12, 0.12, 1, Math.cos(a) * R, Math.sin(a) * R, 0, C.brass)); if (i % 2) A.push(paintLit(new SphereGeometry(i === 7 ? 0.5 : 0.34, 9, 7).translate(Math.cos(a) * (R + 0.75), Math.sin(a) * (R + 0.75), 0), '#ffc678', 3), box(0.09, 0.8, 0.09, Math.cos(a) * (R + 0.35), Math.sin(a) * (R + 0.35), 0, C.brass, 0, 0, a - Math.PI / 2)); } S.stay(...A.map(put)); for (const s of [-1, 1]) { const c = V(BAR.x, 1.2, BAR.z).addScaledVector(across, s * R * 0.985); S.stay(lathe([[0.9, 0], [0.95, 0.4], [0.5, 0.8], [0.45, 3]], 8, C.ivory, c.x, 1.2, c.z)); S.block(c.x, 1.2, c.z, 1, 3, 1); } }
+
+  // ------------------------------------------------ the station
+  { const { z0, z1, x } = STATION, n = 7, bay = (z1 - z0) / n, y = T1, spring = y + 4.6, R = 5.1, mid = (z0 + z1) / 2;
+    for (let i = 0; i <= n; i++) { const z = z0 + i * bay; for (const s of [-1, 1]) { S.stay(lathe([[0.55, 0], [0.55, 0.35], [0.32, 0.5], [0.25, 3.6], [0.55, 4.1], [0.6, 4.35]], 9, i % 2 ? C.blush : C.ivory, x + s * 4.7, y, z)); S.block(x + s * 4.7, y, z, 0.8, 4.4, 0.8); }
+      const rib = new TorusGeometry(R, 0.17, 5, 18, Math.PI).translate(x, spring, z); S.stay(paint(rib, C.brass)); }
+    for (let i = 0; i < n; i++) { const z = z0 + (i + 0.5) * bay; for (const s of [-1, 1]) { const a = new Shape(); a.moveTo(-bay / 2, 0); a.lineTo(-bay / 2 + 0.3, 0); a.quadraticCurveTo(-bay / 2 + 0.4, 1.4, 0, 1.6); a.quadraticCurveTo(bay / 2 - 0.4, 1.4, bay / 2 - 0.3, 0); a.lineTo(bay / 2, 0); a.lineTo(bay / 2, 2); a.lineTo(-bay / 2, 2); a.closePath(); S.stay(plate(a, 0.5, C.ivory).rotateY(Math.PI / 2).translate(x + s * 4.75, y + 3.1, z)); }
+      if (i !== 3) for (const s of [0, 1]) S.stay(paint(new CylinderGeometry(R + 0.12, R + 0.12, bay, 7, 1, true, 0.12 + (s * Math.PI) / 2 + s * 0.12, Math.PI / 2 - 0.24).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2).translate(x, spring, z), i % 2 ? C.verd : C.verdD));
+      S.stay(paintLit(new SphereGeometry(0.32, 9, 7).translate(x, spring + 1.6, z), '#ffcb80', 2.6), box(0.05, 3.2, 0.05, x, spring + 3.4, z, C.brassD), ...bench(x + 2.6, z), ...bench(x - 1.2, z)); S.block(x + 2.6, y, z, 0.9, 0.5, 2.3); S.block(x - 1.2, y, z, 0.9, 0.5, 2.3); }
+    // Gable ends: the great wheels, turning in their own half-moons.
+    for (const z of [z0, z1]) S.stay(paint(new TorusGeometry(R + 0.1, 0.38, 6, 22, Math.PI).translate(x, spring, z), C.ivory), box(R * 2 + 0.8, 0.4, 0.7, x, spring, z, C.ivory));
+    // The clock over the middle bay.
+    S.stay(box(9.4, 5.4, bay + 0.4, x, spring + 3.6, mid, C.ivory), box(10.4, 0.5, bay + 1.4, x, spring + 6.4, mid, C.blush), box(10, 0.4, bay + 1, x, spring + 1.3, mid, C.blush), cyl(3.1, 3.3, 1.2, x, spring + 7.2, mid, C.bone, 16), lathe([[3, 0], [3.15, 1.2], [2.9, 2.6], [2.1, 4], [1, 4.9], [0.3, 5.2]], 18, C.verd, x, spring + 7.8, mid), cyl(0.7, 0.8, 1, x, spring + 13.3, mid, C.brass, 8), lathe([[1, 0], [0.5, 0.5], [0.12, 1.2], [0.3, 1.7], [0, 4]], 8, C.brass, x, spring + 13.8, mid)); for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2, p: BufferGeometry = paint(new TorusGeometry(3.1, 0.12, 4, 7, 1.35).rotateY(a).translate(x, spring + 8.2, mid), C.brass); S.stay(p); }
+    for (const s of [-1, 1]) { const f = (g: BufferGeometry) => g.rotateY((s * Math.PI) / 2).translate(x + s * 4.78, spring + 3.8, mid); S.stay(f(paint(new CylinderGeometry(2.45, 2.45, 0.2, 36).rotateX(Math.PI / 2), C.brass)), f(paintLit(new CylinderGeometry(2.2, 2.2, 0.26, 36).rotateX(Math.PI / 2), '#ffe2ae', 0.75))); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; S.stay(f(box(i % 6 ? 0.07 : 0.16, i % 6 ? 0.25 : 0.5, 0.05, Math.sin(a) * 1.92, Math.cos(a) * 1.92, 0.16, C.dark, 0, 0, -a))); } }
+    S.block(x, spring + 1, mid, 9.4, 5.4, bay); }
+
+  // ------------------------------------------------ viaduct
+  { const s = new Shape(); s.moveTo(-7.2, 0); s.lineTo(-7.2, 6.75); s.lineTo(6, 6.75); s.lineTo(WALL2 + 0.4, viaY(WALL2 + 0.4)); s.lineTo(WALL2 + 0.4, 0); s.lineTo(31.2, 0);
+    const arc = (x1: number, x0: number, spr: number, top: number) => { s.lineTo(x1, spr); s.bezierCurveTo(x1, top + 0.35, x0, top + 0.35, x0, spr); s.lineTo(x0, 0); }; arc(31.2, 24.6, 3.4, 7.2); s.lineTo(23.2, 0); arc(23.2, 16.4, 3.4, 6.8); s.lineTo(15, 0); arc(15, 7.6, 3.2, 6.3); s.lineTo(6.2, 0); s.lineTo(6.2, 3.2); s.bezierCurveTo(5.4, 6.5, 4, 6.35, 0, 6.35); s.bezierCurveTo(-4, 6.35, -5.4, 6.5, -6.2, 3.2); s.lineTo(-6.2, 0); s.closePath();
+    const g = plate(s, 4.2, C.blush, 9).translate(0, 0, VIA_Z); S.stay(g); S.solid.push(g.clone()); const e = plate(s, 4.2, C.ivory, 9); e.dispose();
+    for (const k of [-1, 1]) { for (let x = -7.2; x < WALL2; x += 1.97) { if (k > 0 && x > 7.6 && x < 10.6) continue; const x1 = Math.min(x + 1.97, WALL2 + 0.3), m = (x + x1) / 2; S.stay(box(x1 - x + 0.03, 0.2, 0.44, m, viaY(m) + 1.05, VIA_Z + k * 2.05, C.ivory, 0, 0, m > 6 ? 0.094 : 0), box(x1 - x + 0.03, 0.34, 0.3, m, viaY(m) - 0.05, VIA_Z + k * 2.14, C.ivory, 0, 0, m > 6 ? 0.094 : 0), lathe([[0.1, 0], [0.16, 0.3], [0.07, 0.55], [0.12, 0.95]], 5, C.ivory, m - 0.5, viaY(m), VIA_Z + k * 2.05), lathe([[0.1, 0], [0.16, 0.3], [0.07, 0.55], [0.12, 0.95]], 5, C.ivory, m + 0.5, viaY(m), VIA_Z + k * 2.05)); S.block(m, viaY(m) - 0.2, VIA_Z + k * 2.05, x1 - x, 1.35, 0.3); }
+      S.stay(...lampPost(-7, 6.75, VIA_Z + k * 2.05, 1, 3.6), ...lampPost(6.4, 6.75, VIA_Z + k * 2.05, -1, 3.6), ...lampPost(20, viaY(20), VIA_Z + k * 2.05, 1, 3.2));
+      // Ruby seats over the span: the bridge is a bridge from a movement.
+      S.stay(paint(gear(1.5, 20, 0.3, { spokes: 5, style: 'crescent' }).translate(0, 6.9, VIA_Z + k * 2.42), C.brass)); }
+    const steps = (a: Vector3, b: Vector3, wd: number, base: number) => { S.stay(...flight(a, b, wd, C.ivory, base)); S.ramp(a, b, wd); const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), n = V(-dz / L, 0, dx / L), ry = Math.atan2(dx, dz), sl = -Math.atan2(b.y - a.y, L), D = a.distanceTo(b); for (const k of [-1, 1]) { const m = a.clone().add(b).multiplyScalar(0.5).addScaledVector(n, k * (wd / 2 + 0.16)); S.stay(box(0.34, 0.7, D + 0.3, m.x, m.y + 0.28, m.z, C.blush, ry, sl), box(0.46, 0.12, D + 0.4, m.x, m.y + 0.68, m.z, C.ivory, ry, sl)); S.solid.push(box(0.34, 1.9, D, m.x, m.y + 0.2, m.z, C.ivory, ry, sl)); } };
+    steps(V(-15.6, T1, VIA_Z), V(-7.1, 6.75, VIA_Z), 3.6, 0.6); steps(V(9.1, T1, -12.6), V(9.1, viaY(9.1), VIA_Z + 2.1), 2.6, 0.6);
+    steps(V(21.4, T1, STAIR2_Z), V(WALL2 + 0.1, T2 + 0.02, STAIR2_Z), 3.8, 0.6); for (const z of STAIR3) steps(V(45.2, T2, z), V(WALL3 + 0.1, T3 + 0.02, z), 3.8, 8.6);
+    for (const z of [VIA_Z - 3, VIA_Z + 3]) S.stay(...lampPost(-16.4, T1, z, 1, 4.4)); }
+
+  // ------------------------------------------------ terraces
+  const wall = (x: number, y0: number, y1: number, gaps: [number, number][]) => { const z0 = -96, z1 = 128, h = y1 - y0; S.stay(box(4, h + 1.02, z1 - z0, x + 2, (y0 + y1) / 2 - 0.49, (z0 + z1) / 2, C.rose)); S.block(x + 2, y0 - 1, (z0 + z1) / 2, 4, h + 1.02, z1 - z0);
+    for (let z = z0 + 4; z < z1; z += 7) { if (gaps.some(([a, b]) => z > a - 1.4 && z < b + 1.4)) continue; const b = box(1.1, h, 1.3, x - 0.15, y0 + h / 2, z, C.blush); S.stay(b, box(1.4, 0.3, 1.6, x - 0.15, y1 - 0.9, z, C.ivory)); if (!gaps.some(([a, b2]) => z + 3.5 > a - 2.6 && z + 3.5 < b2 + 2.6)) S.stay(arch(3.8, h * 0.72, 0, 0, 0, C.ivory, 0).rotateY(-Math.PI / 2).translate(x - 0.06, y0 + 0.3, z + 3.5), arch(3.2, h * 0.66, 0, 0, 0, C.terra, 0).rotateY(-Math.PI / 2).translate(x - 0.12, y0 + 0.3, z + 3.5), arch(1, 1.6, 0, 0, 0, '#ffb35a', 1.1).rotateY(-Math.PI / 2).translate(x - 0.18, y0 + 1.6, z + 3.5)); }
+    let z = z0; for (const [a, b] of [...gaps, [z1, z1]] as [number, number][]) { if (a - z > 1) { S.stay(box(0.7, 0.35, a - z, x + 0.1, y1 - 0.1, (a + z) / 2, C.ivory)); const n = Math.max(1, Math.round((a - z) / 8)), pts: Vector3[] = []; for (let i = 0; i <= n; i++) pts.push(V(x + 0.35, y1, z + ((a - z) * i) / n)); rail(pts, y1 > 10 ? 3 : 2, 1); } z = b; } };
+  wall(WALL2, T1, T2, [[VIA_Z - 2.2, VIA_Z + 2.2], [STAIR2_Z - 2.1, STAIR2_Z + 2.1]]); wall(WALL3, T2, T3, STAIR3.map((z) => [z - 2.1, z + 2.1] as [number, number]));
+  // A low wall keeps the first street off the line.
+  { const pts: Vector3[] = []; for (let z = -26.4; z >= -92; z -= 8.2) pts.push(V(7, 1.2, z)); rail(pts); const p2: Vector3[] = []; for (let z = -20; z <= 124; z += 8) p2.push(V(7, 1.2, z)); rail(p2); }
+  // Wells and little squares.
+  for (const [x, y, z] of [[22, T1, 21.5], [22, T1, -62.5], [51.5, T2, 63.5], [71, T3, -54], [70, T3, 21.5]] as const) { S.stay(cyl(1.25, 1.35, 0.9, x, y + 0.45, z, C.bone, 12), cyl(1.45, 1.45, 0.14, x, y + 0.95, z, C.ivory, 12), cyl(1, 1, 0.05, x, y + 1.0, z, '#2c4a5c', 12), box(0.14, 2.4, 0.14, x, y + 1.9, z - 1.2, C.wood), box(0.14, 2.4, 0.14, x, y + 1.9, z + 1.2, C.wood), box(0.12, 0.12, 2.8, x, y + 2.8, z, C.brassD), paint(gear(0.55, 12, 0.14, { spokes: 4 }).translate(x, y + 2.8, z + 1.45), C.brass), box(0.03, 1.5, 0.03, x, y + 2, z, C.dark), cyl(0.2, 0.16, 0.36, x, y + 1.3, z, C.wood, 7)); S.stay(paint(new CylinderGeometry(0.05, 1.5, 0.9, 4).rotateY(Math.PI / 4).translate(x, y + 3.7, z), C.verd)); S.block(x, y, z, 2.4, 1.1, 2.4); S.stay(...bench(x - 3, z + 1.4, y)); }
+  for (let z = -86; z < 122; z += 17) { if (Math.abs(z - VIA_Z) > 5 && Math.abs(z + 14) > 5) S.stay(...lampPost(8, T1, z + 3, 1)); if (Math.abs(z - VIA_Z) > 6) S.stay(...lampPost(35.6, T2, z + 8, 1, 4)); S.stay(...lampPost(59.6, T3, z + 5, 1, 4)); }
+
+  // ------------------------------------------------ the last evening's lanterns, strung from the campanile
+  const string = (a: Vector3, b: Vector3, sag: number, every = 2.6, size = 0.2) => { const L = a.distanceTo(b), n = Math.max(3, Math.round(L / every)), p = new Vector3(), q = a.clone(); for (let i = 1; i <= n; i++) { const t = i / n; p.copy(a).lerp(b, t); p.y -= sag * 4 * t * (1 - t); const m = p.clone().add(q).multiplyScalar(0.5), dx = p.x - q.x, dz = p.z - q.z, dy = p.y - q.y; S.stay(box(0.045, 0.045, p.distanceTo(q), m.x, m.y, m.z, C.dark, Math.atan2(dx, dz), -Math.atan2(dy, Math.hypot(dx, dz)))); if (i < n) S.stay(paintLit(new SphereGeometry(i % 4 ? size : size * 1.5, 6, 4).translate(p.x, p.y - size * 1.4, p.z), i % 4 ? '#ffc070' : '#ff9a54', 3)); q.copy(p); } };
+  const gal = V(47, 51.4, 21); string(V(37, 51.3, 16), BAR.clone().setY(15.8), 6); string(V(38, 51.3, 26.6), V(STATION.x, 21.5, 69), 5); string(gal.clone().add(V(3.6, 0, -3.6)), V(74, 34, -38), 5); string(gal.clone().add(V(3.6, 0, 3.6)), V(74, 33, 76), 6); string(gal.clone().add(V(-3.6, 0, -3.6)), V(20, 11.5, VIA_Z), 5);
+  for (const [z, d] of [[-2, 3], [13, 4], [30, -5]] as const) string(V(33, 12.6, z), V(56.6, 21.6, z + d), 2.4, 1.7, 0.16); for (const z of [-46, -70, 34, 60, 78, 100]) string(V(7.2, 5.2, z), V(15.4, 6.4, z + 3), 0.8, 1.5, 0.15);
+  for (const z of [-46, -70, 34, 60, 78, 100]) S.stay(box(0.12, 4.2, 0.12, 7.2, 3.3, z, C.dark)); for (const z of [-2, 13, 30]) S.stay(box(0.12, 3.6, 0.12, 33, 10.9, z, C.dark));
+
+  // ------------------------------------------------ hands and wheels that really turn
+  const hands: Wheel[] = [], mid = (STATION.z0 + STATION.z1) / 2; for (const s of [-1, 1]) hands.push({ at: V(STATION.x + s * 5.08, T1 + 8.4, mid), axis: [s, 0, 0], rate: -1, phase: Math.PI, s: 1 });
+  // The campanile's two dials.
+  for (const s of [-1, 1]) hands.push({ at: V(47 + s * 3.44, 61.6, 21), axis: [s, 0, 0], rate: -1, phase: Math.PI, s: 1.12 }, { at: V(47, 61.6, 21 + s * 3.44), axis: [0, 0, s], rate: -1, phase: Math.PI, s: 1.12 });
+  ctx.add(wheels(H, paint(handGeo(1.95, 0.2, 0.08), STEEL), hands, brassMat({ emissive: '#10309a', emissiveIntensity: 0.35 })));
+  const drive: Wheel[] = [...pin]; for (const z of [STATION.z0, STATION.z1]) drive.push({ at: [STATION.x, T1 + 6.9, z], rate: 8, s: 1.28 }, { at: [STATION.x - 3, T1 + 5.95, z], rate: -8, phase: 0.2, s: 0.72 }, { at: [STATION.x + 3, T1 + 5.95, z], rate: -8, phase: 0.2, s: 0.72 }); for (const k of [-1, 1]) drive.push({ at: [0, 5, VIA_Z + k * 2.42], rate: -9, s: 0.5 });
+  for (let i = 0; i < 5; i++) drive.push({ at: [47, 14 + i * 7.8, 21], axis: [0, 1, 0], rate: i % 2 ? -10 : 10, s: 0.8 }); ctx.add(wheels(H, gear(1.55, 14, 0.4, { spokes: 5 }), drive)).castShadow = false; void archShape; void PlaneGeometry;
+}
+/** Paving for the whole town: one mesh. */
+export function paving(): BufferGeometry {
+  const P: number[] = [], N: number[] = [], CO: number[] = [], quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: [number, number, number]) => { for (const v of [a, c, b, a, d, c]) { P.push(v.x, v.y, v.z); N.push(0, 1, 0); CO.push(...col); } }, y = 1.216;
+  for (let z = -52; z < 96; z += 4) { const a = railX(z), b = railX(z + 4); quad(V(a, y, z), V(-9.15, y, z), V(-9.15, y, z + 4), V(b, y, z + 4), [0.64, 0.41, 0.28]); } quad(V(-39, y, 96), V(-9.15, y, 96), V(-9.15, y, 99), V(-39, y, 99), [0.64, 0.41, 0.28]);
+  for (const [x0, x1, h] of [[6.8, WALL2 + 0.2, T1], [WALL2 + 0.2, WALL3 + 0.2, T2], [WALL3 + 0.2, 79, T3]]) for (let z = -94; z < 126; z += 20) quad(V(x0, h + (h > 2 ? 0.036 : 0.016), z), V(x1, h + (h > 2 ? 0.036 : 0.016), z), V(x1, h + (h > 2 ? 0.036 : 0.016), z + 20), V(x0, h + (h > 2 ? 0.036 : 0.016), z + 20), h === T1 ? [0.6, 0.36, 0.28] : h === T2 ? [0.62, 0.42, 0.31] : [0.58, 0.4, 0.33]);
+  const g = new BufferGeometry(); return attrs(g, P, N, CO);
+}
+import { Float32BufferAttribute } from 'three';
+const attrs = (g: BufferGeometry, P: number[], N: number[], CO: number[]) => { g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3)); g.setAttribute('color', new Float32BufferAttribute(CO, 3)); return g; };
