@@ -217,6 +217,13 @@ export class Travel implements TravelSystem {
     save.data.visited[w.id] = (save.data.visited[w.id] ?? 0) + 1;
     save.touch();
     game.hud.caption(w.meta.name, w.meta.tagline);
+    // A hidden stop comes onto the map once every other station has been visited.
+    if (game.worlds.every((m) => m.hidden || save.data.visited[m.id]))
+      for (const m of game.worlds) {
+        if (!m.hidden || save.get('reveal:' + m.id, false)) continue;
+        save.set('reveal:' + m.id, true);
+        game.hud.note('You have been everywhere on the map. There is one more stop on it now.', 9);
+      }
   }
 
   // ---- leaving -----------------------------------------------------------

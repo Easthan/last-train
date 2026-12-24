@@ -17,7 +17,7 @@ const railY = (r: number) => Math.max(0, profile(r) - 3.4);
 const spiral = (deg: number, r: number, o: Partial<RailNode> = {}): RailNode => { const [x, z] = xz(deg, r); return { p: [x, railY(r), z], ...o }; };
 const arc = (deg: number, y: number, o: Partial<RailNode> = {}): RailNode => ({ p: [-345 + 345 * Math.cos(deg * DEG), y, -140 + 345 * Math.sin(deg * DEG)], ...o });
 export const arrival: RailNode[] = [
-  { p: [-742, 46, 640], speed: 44 }, { p: [-738, 45, 560] }, { p: [-722, 38, 330], speed: 42 }, { p: [-698, 24, 60] }, arc(180, 14, { speed: 36, roll: 0.03 }), arc(205, 9), arc(230, 6, { roll: 0.05 }), arc(255, 4), arc(280, 2.5, { speed: 32 }), arc(305, 1, { roll: 0.05 }), arc(330, 0.2, { speed: 26 }), arc(348, 0), { p: [0, 0, -132], speed: 17 }, { p: [0, 0, -60] }, { p: [0, 0, 0], speed: 7 },
+  { p: [-742, 46, 640], speed: 44 }, { p: [-738, 45, 560] }, { p: [-722, 38, 330], speed: 42 }, { p: [-698, 24, 60] }, arc(180, 14, { speed: 36, roll: 0.03 }), arc(205, 9), arc(230, 6, { roll: 0.05 }), arc(255, 4), arc(280, 2.5, { speed: 32 }), arc(305, 1, { roll: 0.05 }), arc(330, 0.2, { speed: 26 }), arc(348, 0), { p: [0, 0, -152], speed: 17 }, { p: [0, 0, -124] }, { p: [0, 0, -92] }, { p: [0, 0, -46] }, { p: [0, 0, 0], speed: 7 },
 ];
 export const departure: RailNode[] = [
   { p: [0, 0, 0], speed: 7 }, { p: [0, 0, 34], speed: 13 }, spiral(28, 334, { speed: 20 }), spiral(45, 318, { roll: 0.04 }), spiral(66, 299), spiral(90, 278, { speed: 27 }), spiral(112, 262, { roll: 0.06 }), spiral(135, 248), spiral(158, 235, { roll: 0.06 }), spiral(180, 222, { speed: 33 }), spiral(202, 208, { roll: 0.08 }), spiral(225, 195), spiral(247, 182, { roll: 0.1 }), spiral(270, 168, { speed: 40 }), spiral(292, 154, { roll: 0.12 }), spiral(315, 140), spiral(337, 128, { roll: 0.12 }), spiral(357, 120, { speed: 47 }),
@@ -79,7 +79,7 @@ export async function buildField(breathe: () => Promise<void>) {
   await breathe();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x > -46 && x < 40 && z > -190 && z < 60) { const y = x > -5 ? -0.75 : 1.17, k = j * N + i, w = smooth(-46, -30, x) * (1 - smooth(9, 26, x)) * smooth(-190, -150, z) * (1 - smooth(14, 50, z)); field[k] += (y - field[k]) * w; } }
   splat(roadLine.map(([x, y, z]) => (z > -190 && z < 55 && x > -46 ? [x, 1.17 + (y - 1.17) * Math.max(smooth(-30, -46, x), smooth(14, 50, z), smooth(-150, -190, z)), z] : [x, y, z]) as P3), 2.3, 12, 1); await breathe();
-  const rl: P3[] = []; for (let s = 36; s < out.nodeS[17]; s += 3) { const p = out.point(s); rl.push([p.x, p.y, p.z]); } splat(rl, 3.4, 17, 0.5, 0.34); await breathe();
+  const rl: P3[] = []; for (let s = 36; s < out.nodeS[17] + 48; s += 3) { const p = out.point(s); rl.push([p.x, p.y, p.z]); } splat(rl, 3.4, 17, 0.5, 0.34); await breathe();
   // River: from the pool to the edge, under both bridges.
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + i * G, z = Z0 + j * G, w = river(x, z); if (w) { const k = j * N + i; const bed = w[1] - 1.6; field[k] = Math.min(field[k], bed + (field[k] - bed) * smooth(w[2] - 1.2, w[2] + 3.4, w[0])); mask[k] *= smooth(w[2], w[2] + 3, w[0]); } }
   built = true;

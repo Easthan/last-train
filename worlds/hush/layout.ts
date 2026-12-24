@@ -68,8 +68,13 @@ function land(x: number, z: number): number {
     const s = stair(x, z); if (s !== null && p.r < PIT.r + 6) h = s; }
   // The bed under the rails.
   const lz = clamp(z, -84, 192), td = Math.hypot(x, z - lz); h += (-0.78 - h) * (1 - smooth(7, 30, td));
+  // Under the arches the line comes down through the air: keep the ground below it.
+  if (z > 185 && z < 330 && x > -26 && x < 26) { const top = lineY(z) - 0.9; if (h > top) h = top + (h - top) * smooth(7, 26, Math.abs(x)); }
   return h;
 }
+/** Height of the arriving rails at z, on the straight run in. */
+let drop: number[] | null = null;
+function lineY(z: number): number { if (!drop) { drop = []; for (let s = inn.length - 345; s < inn.length - 150; s += 1) { const p = inn.point(s); drop[Math.round(p.z)] = p.y; } let last = 0; for (let i = 180; i < 340; i++) last = drop[i] ??= last; } return drop[Math.round(z)] ?? 0; }
 /** The long stair cut straight down the quarry wall. */
 function stair(x: number, z: number): number | null {
   const c = Math.cos(STAIR.a), s = Math.sin(STAIR.a), dx = x - PIT.x, dz = z - PIT.z, al = dx * c + dz * s, ac = Math.abs(-dx * s + dz * c); if (al < PIT.floor || ac > 2.6) return null;

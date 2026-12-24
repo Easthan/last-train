@@ -122,8 +122,8 @@ export async function buildGarden(k: Kit): Promise<Part> {
     update(dt, t) { since.value = cinder.awake ? cinder.since : 0; if (done !== open > 0.999) { open = done ? Math.min(1, open + dt / 5.5) : 0; G.uBloom.value = smooth(0, 1, open); } if (done) { halo.visible = true; halo.rotation.y = t * 0.12; halo.position.y = damp(halo.position.y, hy + 0.5 + 0.18 * Math.sin(t * 0.5), 1, dt); halo.scale.setScalar(0.2 + 0.8 * G.uBloom.value); } for (const [m, a, d] of near) m.visible = a.distanceTo(ctx.focus) < d; const see = (low ? 105 : 190) * (bells.get('vesper').r > 60 ? 2.4 : 1); for (const [full, ghost, c] of swap) { full.visible = c.distanceTo(ctx.focus) < see * 0.92 + (low ? 45 : 0); ghost.visible = !full.visible; } for (const [m, a, d] of murk) m.visible = a.distanceTo(ctx.focus) < see + d; void HUT; },
     tour: [
       { name: 'smoking-garden', at: [gx, height(gx, gz) + 0.2, gz], look: [216, -182, 206], via: 'jump', before: () => bells.ring(cinder, true) },
-      { name: 'gardeners-house', at: [HX - 2.6, hy + 0.2, HZ - 1.2], look: [HX, hy + 1.2, HZ], path: [[226, -190, 230], [HX - 11.5, -189.5, HZ - 4.2]] },
-      { name: 'cathedral-chimney', at: [CATH.x + dx * 7, CY + 0.2, CATH.z + dz * 7], look: [CATH.x - dx * 12, CY + 13, CATH.z - dz * 12], path: [[HX - 11.5, -189.5, HZ - 4.2], [232, -189, 252], [240, -189, 268], [258, -189, 272], [CATH.x + dx * 20, CY, CATH.z + dz * 20]] },
+      { name: 'gardeners-house', at: [HX - 2.6, hy + 0.2, HZ - 1.2], look: [HX, hy + 1.2, HZ], path: [[226, -186.4, 230], [HX - 11.5, -186.9, HZ - 4.2]] },
+      { name: 'cathedral-chimney', at: [CATH.x + dx * 7, CY + 0.2, CATH.z + dz * 7], look: [CATH.x - dx * 12, CY + 13, CATH.z - dz * 12], path: [[HX - 11.5, -186.9, HZ - 4.2], [232, -189, 252], [240, -189, 268], [258, -189, 272], [CATH.x + dx * 20, CY, CATH.z + dz * 20]] },
     ],
   };
 }

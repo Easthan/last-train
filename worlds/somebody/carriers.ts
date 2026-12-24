@@ -6,7 +6,7 @@ import { beamGeo, bone, drum, lathe, plates, rbox, tube } from './kit';
 import type { Built, World } from './parts';
 
 export async function build(w: World): Promise<Built> {
-  const { ctx } = w, k = ctx.quality === 'high' ? 1 : 0.55, mat = ctx.stream.share(painted()), r = rng('carriers'), V = (x: number, y: number, z: number) => new Vector3(x, y, z), UP = V(0, 1, 0);
+  const { ctx } = w, k = ctx.quality === 'high' ? 0.8 : 0.55, mat = ctx.stream.share(painted()), r = rng('carriers'), V = (x: number, y: number, z: number) => new Vector3(x, y, z), UP = V(0, 1, 0);
   const heads: { p: Vector3; fwd: Vector3 }[] = [], coats = [[PAL.mint, '#7fbaa6', PAL.mint, PAL.cream], [PAL.cream, PAL.white, '#e8d3b0'], [PAL.powder, '#7695c0', PAL.powder, PAL.cream], [PAL.rose, '#d98f86', PAL.cream]];
   for (let s = 52, n = 0; s < inn.length - 330; s += 43, n++) {
     const p = inn.point(s), t = inn.tangent(s).setY(0).normalize(), sd = V(0, 0, 0).crossVectors(t, UP).normalize(), base = height(p.x, p.z), H = p.y - base; if (H < 12) continue; const S = Math.min(1.25, Math.max(0.62, H / 80)), hold = p.y - 0.95, sh = hold - 15 * S, hip = base + (sh - base) * 0.56, cols = coats[n % 4], g: BufferGeometry[] = [], P = (a: number, y: number, f = 0) => p.clone().setY(y).addScaledVector(sd, a).addScaledVector(t, f);

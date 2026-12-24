@@ -267,7 +267,7 @@ void main(){
   #include <clipping_planes_fragment>
   gM=mat3(modelMatrix); vec3 p=vP,E=vCam-p; float dist=length(E); vec3 V=E/dist,n=normalize(vN); if(dot(n,V)<0.) n=-n; float NV=dot(n,V); vec2 u=abs(n.y)>.7?p.zx:abs(n.z)>.7?p.xy:p.zy; int kind=int(vMat.b*255.+.5); bool roof=abs(n.y)>.7;
   float inn=uIndoors,fr=.045+.955*pow(1.-NV,5.); vec3 add=vec3(0.); float cover=.03; vec3 tint=vec3(.55,.68,.66)*skyAt(-V)*.03; vec3 R=reflect(-V,n);
-  if(inn>.5&&dot(n,vec3(0.)-vec3(p.x,p.y-1.4,0.))>0.){ vec3 e=roomSeen(p+n*.05,R,1.5,true); add+=e*(fr*.9+.035); vec3 q=p+n*.05; for(int i=0;i<8;i++){ vec3 d=uLamps[i].xyz-q; float w=uLamps[i].w; if(w<=0.) continue; float g=max(0.,dot(normalize(d),R)); add+=uLampTint*uLamp*pow(g,2600.)*1.6*min(1.,w)*(.3+fr*2.)+uLampTint*uLamp*pow(g,90.)*.03; } }
+  if(inn>.5&&dot(n,vec3(0.)-vec3(p.x,p.y-1.4,0.))>0.){ vec3 e=roomSeen(p+n*.05,R,1.5,true); add+=e*(fr*.55+.004); vec3 q=p+n*.05; for(int i=0;i<8;i++){ vec3 d=uLamps[i].xyz-q; float w=uLamps[i].w; if(w<=0.) continue; float g=max(0.,dot(normalize(d),R)); add+=uLampTint*uLamp*pow(g,2600.)*1.6*min(1.,w)*(.3+fr*2.)+uLampTint*uLamp*pow(g,90.)*.012; } }
   else { vec3 w=toW(R); add+=min(ltSkyColor(normalize(vec3(w.x,abs(w.y)*.6+.02,w.z))),vec3(3.))*(fr+.10)*mix(.8,1.1,texture2D(uNoise,vec2(u.x*.15+uSlide*.004,u.y*.3)).r); cover+=.12; }
   // Stained fans in the saloon.
   if(kind==1&&p.y>vAn.y){ vec2 q=vec2(p.z-vAn.z,(p.y-vAn.y)/.26); float r=length(q),a=atan(q.y,q.x)/3.14159*9.; float i=floor(a),fa=abs(fract(a)-.5); vec3 c=r<.3?uTints[3]:r<.52?(mod(i,2.)>.5?uTints[0]:uTints[1]):(mod(i,3.)<.5?uTints[2]:mod(i,3.)<1.5?uTints[5]:uTints[4]); float lead=max(smoothstep(.022,.014,min(abs(r-.3),abs(r-.52))),smoothstep(.012,.006,(.5-fa)*r*.349)*step(.05,r)); vec3 sk=skyAt(-V)*1.15+skyAt(vec3(p.x>0.?1.:-1.,.5,0.))*.35; c*=mix(.75,1.25,texture2D(uNoise,u*1.6).r); add=mix(c*(sk+uLampTint*uLamp*(.05+.35*(1.-inn))),vec3(.03)*uLamp+.012,lead)+add*.6; cover=mix(.86,1.,lead); }
@@ -286,7 +286,7 @@ void main(){
   float hz=uGlass.z; if(hz>.01){ float k=smoothstep(.25,1.,edge+.25*texture2D(uNoise,u*.7).r)*hz*.5*(1.-dr.z); add+=(skyAt(-V)*.6+uLampTint*uLamp*.06*inn)*k; cover=mix(cover,.8,k); }
   float ds=uGlass.w; if(ds>.01){ float k=ds*(.12+.55*smoothstep(.3,1.,edge)*texture2D(uNoise,u*1.3).r+.25*smoothstep(.62,.8,texture2D(uNoise,u*7.).g)); add+=ltHorizon*.35*k; cover=mix(cover,.8,k); }
   if(uMed.z>.01){ float sp=smoothstep(.78,.92,texture2D(uNoise,u*5.).b)*smoothstep(.2,.9,edge); add+=(ltSunColor*.10+.04)*sp*uMed.z; }
-  float smear=pow(max(0.,dot(-toW(V),ltSunDir)),40.); add+=ltSunColor*smear*.10*(.4+texture2D(uNoise,u*vec2(.8,2.)).r);
+  float smear=pow(max(0.,dot(-toW(V),ltSunDir)),40.); add+=ltSunColor*smear*.05*(.4+texture2D(uNoise,u*vec2(.8,2.)).r);
   vec3 col=add+tint; if(inn<.5){ float far=smoothstep(28.,60.,dist)*uLamp; col+=uLampTint*vec3(1.,.85,.7)*far*.55; cover=max(cover,far*.6); float f=1.-exp(-ltFog.x*dist); col*=1.-f; cover*=1.-f; } gl_FragColor=vec4(max(col,0.),clamp(cover,0.,1.));
 }`;
 

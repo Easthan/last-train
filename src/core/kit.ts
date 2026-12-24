@@ -42,7 +42,7 @@ export function grain<M extends MeshLambertMaterial | MeshStandardMaterial>(m: M
 /** Its own light: lamps, screens, embers. strength above 1 blooms. */
 export const glow = (color: ColorRepresentation, strength = 2) => { const m = new MeshBasicMaterial({ color }); m.color.multiplyScalar(strength); return m; };
 /** Light that adds to what is behind it: beams, halos, sparks. */
-export const beam = (color: ColorRepresentation, opacity = 0.4) => new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, defines: { LT_ADDITIVE: '' } } as object);
+export const beam = (color: ColorRepresentation, opacity = 0.4) => Object.assign(new MeshBasicMaterial({ color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false }), { defines: { LT_ADDITIVE: '' } });
 
 /** Give every vertex a colour: one colour, or a function of position and normal. */
 export function paint(g: BufferGeometry, c: ColorRepresentation | ((p: Vector3, n: Vector3, out: Color) => void)): BufferGeometry {
