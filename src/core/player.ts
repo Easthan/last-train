@@ -34,6 +34,7 @@ export class Player {
   readonly safe = new Vector3();
   /** On top of the terrain, not in a room under it. */
   private over: HeightFn | null = null;
+  private held = false; private wedged = 0;
   private carried = new Vector3(); private wasOn = false;
   private wantFly = false; private bob = 0; private bobAmp = 0; private eyeDrop = 0; private stepDist = 0; private coyote = 0; private jumpBuf = 0; private safeT = 0;
   private eyeY = 0; private kick = 0;
@@ -43,7 +44,7 @@ export class Player {
   setFlying(on: boolean) { this.wantFly = on; }
   teleport(p: Vector3 | [number, number, number], look?: Vector3 | [number, number, number]) {
     if (Array.isArray(p)) this.position.set(...p); else this.position.copy(p);
-    this.velocity.set(0, 0, 0); this.safe.copy(this.position); this.eyeDrop = 0; this.over = this.physics?.topAt(this.position) ?? null;
+    this.velocity.set(0, 0, 0); this.safe.copy(this.position); this.eyeDrop = 0; this.grounded = false; this.ground = null; this.carried.set(0, 0, 0); this.wasOn = false; this.wedged = 0; this.over = this.physics?.topAt(this.position) ?? null;
     if (look) this.lookAt(Array.isArray(look) ? new Vector3(...look) : look);
   }
   lookAt(t: Vector3) {
@@ -109,6 +110,8 @@ export class Player {
     this.wasOn = was && !this.grounded && this.velocity.dot(up) < t.jump * 0.8 && this.carried.lengthSq() > 0;
     const moved = this.position.distanceTo(before);
     if (this.grounded && !was && this.mode === 'walk') { if (fall > 3) { this.eyeDrop = Math.min(0.35, fall * 0.022); this.onLand?.(fall); } const b = this.ground?.collider?.bounce; if (b) this.launch(this.velocity.clone().addScaledVector(up, b)); }
+    // Wedged and pushing for over a second: back to the last good ground.
+    this.wedged = this.held && !this.ground && input.move.x ** 2 + input.move.y ** 2 > 0.05 && moved < 0.006 ? this.wedged + dt : 0; if (this.wedged > 1.1 && !this.aboard) { const s = this.safe.clone(); this.teleport(s); }
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.grounded && moved > 0.001) { this.stepDist += moved; const stride = input.sprint ? 2.5 : 1.75; if (this.stepDist > stride) { this.stepDist = 0; this.onStep?.(this.ground?.collider?.tag, input.sprint); } this.bob += moved * (Math.PI / stride) * 1; }
     this.bobAmp = damp(this.bobAmp, this.grounded ? clamp(speed / t.sprint) : 0, 8, dt); this.eyeDrop = damp(this.eyeDrop, 0, 9, dt); this.kick = damp(this.kick, input.sprint && speed > t.walk * 1.1 ? 1 : 0, 4, dt);
@@ -121,9 +124,12 @@ export class Player {
     const a = this.position.clone().addScaledVector(up, LEG + RADIUS), b = this.position.clone().addScaledVector(up, TALL - RADIUS);
     const push = P.resolve(a, b, RADIUS);
     if (push.lengthSq() > 0) { this.position.add(push); const nn = push.clone().normalize(), into = this.velocity.dot(nn); if (into < 0) this.velocity.addScaledVector(nn, -into); }
+    // Resting on edges (a narrow gap, a steep V): held up by the body, not the feet.
+    this.held = push.lengthSq() > 1e-9 && push.dot(up) > push.length() * 0.6;
     const rising = this.velocity.dot(up) > 0.5;
     const g = P.ground(this.position, up, LEG + RADIUS, this.mode === 'walk' && was && !rising ? 0.42 : 0.03, this.over);
     this.grounded = false;
+    if (!g && this.held && !rising && this.mode === 'walk') { this.grounded = true; this.ground = null; return; }
     if (!g) { this.ground = null; this.over = up.y > 0.99 ? P.topAt(this.position) : null; return; }
     const slope = g.normal.dot(up), gap = this.position.clone().sub(g.point).dot(up);
     if (gap <= 0.03 || (was && !rising && this.mode === 'walk')) {

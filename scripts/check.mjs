@@ -31,7 +31,7 @@ async function run(quality, size) {
     let walked = 0; let lastWalk = track.doorOut;
     for (let i = 0; i < tour.length; i++) {
       const t = tour[i]; await lt((n) => window.__LT.before(n), i); await lt(() => window.__LT.step(0.2, null));
-      if (quality === 'high' && !quick && t.via !== 'jump') { for (const p of [...(t.path ?? []), t.at]) { const r = await lt((q) => window.__LT.walkTo(q), p); if (!r.ok) { fail(`cannot walk to "${t.name}": stuck at ${r.pos}, ${r.left} m short, ${r.dy} m of height left`); await view(`stuck ${t.name}`, await lt((l) => { window.__LT.look(l); return window.__LT.shot(); }, p)); break; } } walked++; lastWalk = t.at; }
+      if (!quick && t.via !== 'jump' && (quality === 'high' || i < 3)) { for (const p of [...(t.path ?? []), t.at]) { const r = await lt((q) => window.__LT.walkTo(q), p); if (!r.ok) { fail(`cannot walk to "${t.name}": stuck at ${r.pos}, ${r.left} m short, ${r.dy} m of height left`); await view(`stuck ${t.name}`, await lt((l) => { window.__LT.look(l); return window.__LT.shot(); }, p)); break; } } walked++; lastWalk = t.at; }
       await lt((s) => { const w = window.__LT.game.player.position; if (Math.hypot(w.x - s.at[0], w.z - s.at[2]) > 3 || Math.abs(w.y - s.at[1]) > 4) window.__LT.teleport(s.at, s.look); }, t);
       const s = await lt(async (l) => { await window.__LT.step(0.8, null); window.__LT.look(l); return window.__LT.shot(0.1); }, t.look), p = await lt(() => window.__LT.state());
       if (p.mode === 'walk' && t.at[1] - p.pos[1] > (p.grounded ? 8 : 1.6)) fail(`nothing to stand on at "${t.name}": fell from ${t.at[1].toFixed(1)} to ${p.pos[1]}`); await view(t.name, s);
@@ -46,6 +46,9 @@ async function run(quality, size) {
       const blocked = await lt(() => window.__LT.sweep()); if (blocked.length) blocked.forEach(fail); else ok('nothing stands in the way of the train');
       for (const f of [0.3, 0.7, 0.97]) await view(`departure ${Math.round(f * 100)}`, await lt(([s, d]) => window.__LT.ride(s, d), [track.arrival + track.departure * f, f < 0.5 ? 1 : 0])); await lt(() => window.__LT.endRide());
       const grew = await lt(() => window.__LT.churn()); if (grew.length) fail(`chunks leak when the player goes away and comes back: ${grew.join(', ')} after two rounds (use c.group, c.solid and c.onFree inside a region, and ctx.stream.share for what chunks have in common)`); else ok('chunks are freed and rebuilt cleanly');
+      const cb = await lt(() => window.__LT.callbacks()); if (cb.bad.length) cb.bad.forEach((m) => fail(`callback failed, ${m}`)); else ok('music and arrival callbacks run'); report.cost = cb;
+      if (cb.slice > 500) fail(`create() works for ${cb.slice.toFixed(0)} ms without await ctx.breathe(): the ride would freeze`); else if (cb.slice > 60) notes.push(`longest stretch of create() without ctx.breathe(): ${cb.slice.toFixed(0)} ms (aim for under 10)`);
+      if (cb.ms > 5) fail(`update() takes ${cb.ms.toFixed(1)} ms a frame`); else if (cb.ms > 1.2) notes.push(`update() takes ${cb.ms.toFixed(1)} ms a frame (aim for under 1)`); if (cb.kb > 300) fail(`update() allocates ${cb.kb.toFixed(0)} KB a frame`); else if (cb.kb > 12) notes.push(`update() allocates ${cb.kb.toFixed(0)} KB a frame (aim for none: reuse vectors)`);
       const used = await lt(() => window.__LT.useAll()); if (used.bad.length) used.bad.forEach((m) => fail('using ' + m)); else ok(`used ${used.n} prompts`);
       // Leave and come back twice: whatever stays the second time is a leak.
       const heap = () => lt(async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => setTimeout(r, 700)); window.gc?.(); } return { mb: performance.memory.usedJSHeapSize / 1e6, timers: window.__LT.running() }; });
