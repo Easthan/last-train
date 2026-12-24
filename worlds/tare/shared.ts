@@ -60,7 +60,7 @@ export function hour<M extends Material>(m: M, o: HourOpts = {}): M {
         float mo = tN(vTL*vec3(.55,.16,.55)) * .6 + tN(vTL*2.3) * .4 * far + .2 * (1.-far);
         diffuseColor.rgb *= .84 + .3 * mo;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72,.8,.78), smoothstep(.55,.9, tN(vTL*vec3(1.3,.07,1.3))) * .55 * step(abs(vTN.y), .5));
-        if (vTN.y > .9 && far > .01) { vec2 g = vTL.xz / 1.7; g.x += .5 * floor(mod(g.y, 2.)); vec2 gi = floor(g), gf = abs(fract(g) - .5), gw = fwidth(g); float ga = clamp(1. - max(gw.x, gw.y) * 2.5, 0., 1.) * far;
+        if (vTN.y > .9 && far > .01 && diffuseColor.g < max(diffuseColor.r, diffuseColor.b) * 1.04) { vec2 g = vTL.xz / 1.7; g.x += .5 * floor(mod(g.y, 2.)); vec2 gi = floor(g), gf = abs(fract(g) - .5), gw = fwidth(g); float ga = clamp(1. - max(gw.x, gw.y) * 2.5, 0., 1.) * far;
           float jo = max(smoothstep(.5 - .018 - gw.x, .5 - .005, gf.x), smoothstep(.5 - .018 - gw.y, .5 - .005, gf.y)); diffuseColor.rgb *= 1. + ga * ((tH(vec3(gi, 3.)) - .5) * .15 - jo * .26); } }`}
       ${o.windows ? `if (abs(vTN.y) < .55) {
         vec2 tn = normalize(vTN.xz + 1e-5); float u = dot(vTL.xz, vec2(-tn.y, tn.x)), v = vTL.y; float face = floor(atan(tn.y, tn.x) * 4. + 20.);
@@ -74,9 +74,9 @@ export function hour<M extends Material>(m: M, o: HourOpts = {}): M {
         float band = smoothstep(.45, .485, abs(f.y)) * aa; diffuseColor.rgb *= 1. - .34 * band; diffuseColor.rgb *= 1. + .12 * rim * aa;
         vec3 pane = mix(vec3(.10,.23,.27), vec3(.20,.36,.38), f.y + .5);
         diffuseColor.rgb = mix(diffuseColor.rgb, pane, wa * .92);
-        vec3 lampc = mix(vec3(1.,.52,.18), vec3(1.,.74,.38), fract(r * 37.)); lampc = mix(lampc, vec3(.45,.95,.9), step(.93, fract(r * 91.)));
+        vec3 lampc = mix(vec3(1.,.46,.13), vec3(1.,.66,.28), fract(r * 37.)); lampc = mix(lampc, vec3(.45,.95,.9), step(.93, fract(r * 91.)));
         float fl = .8 + .2 * sin(ltTime * (.4 + r) + r * 60.);
-        tGlow += lampc * on * mix(win * mix(1., mull, .75), .16, 1. - aa) * mix(.5, 1.7, tDusk) * fl * (.75 + .5 * (f.y + .5));
+        tGlow += lampc * on * mix(win * mix(1., mull, .75), .16, 1. - aa) * mix(.5, 1.15, tDusk) * fl * (.75 + .5 * (f.y + .5));
       }` : ''}
       ${lit ? 'diffuseColor.rgb *= mix(vec3(1.), vec3(.40,.50,.86), tDusk);' : `diffuseColor.rgb *= mix(.55, 1.5, tDusk) * (.9 + .1 * sin(ltTime * 2.1 + vTW.x * 1.7 + vTW.z));`}`)
       .replace('#include <opaque_fragment>', `${lit ? 'outgoingLight += tGlow;' : ''}
@@ -96,7 +96,7 @@ export function makeMats(ctx: WorldContext): Mats {
     /** The same, with arched windows on every steep face. Give it faceted walls (facet()). 2.6 m wide by 3.6 m high cells. */
     window: s(hour(new MeshLambertMaterial({ vertexColors: true }), { windows: true })),
     /** Polished metal that mirrors the sky. For what you walk close to. */
-    brass: s(hour(new MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.32 }), { plain: true })),
+    brass: s(hour(new MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.46 }), { plain: true })),
     /** Lanterns: dim by day, blooming by night. */
     lamp: s(hour(new MeshBasicMaterial({ vertexColors: true, color: new Color(1.7, 1.7, 1.7) }), { lamp: true, plain: true })),
     /** Awnings, banners, sails: moves along its normals in the wind. */

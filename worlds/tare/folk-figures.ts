@@ -30,9 +30,10 @@ export function figure(kind: Kind): BufferGeometry {
   head.push(paint(at(ball(0.02 * k, 0, 0, 0, 6), 0, Y - 0.02, 0.142 * k, 0, [0.8, 1.2, 0.9]), skin), paint(rod([-0.03, Y - 0.066 * k, 0.126 * k], [0, Y - 0.077 * k, 0.131 * k], 0.006, 3), '#a85a4a'), paint(rod([0.03, Y - 0.066 * k, 0.126 * k], [0, Y - 0.077 * k, 0.131 * k], 0.006, 3), '#a85a4a'));
   if (kind === 'elder') head.push(paint(at(turned([[0.004, -0.46], [0.05, -0.26], [0.085, -0.08], [0.06, 0]], 8, 0, true), 0, Y - 0.07, 0.09, 0, [1.2, 1, 0.7]), '#f2ece0'));
   else head.push(paint(at(ball(0.15 * k, 0, 0, 0, 8), 0, Y + 0.02, -0.03, 0, [1, 1.05, 0.95]), kind === 'porter' ? '#4b3530' : kind === 'weigher' ? '#6b5a50' : '#3a2e34'));
-  const R = small ? 0.36 : kind === 'weigher' ? 0.62 : kind === 'elder' ? 0.56 : 0.52, hy = Y + (small ? 0.16 : 0.1) * k;
-  hat.push(paint(turned([[0.12, hy + 0.02], [R * 0.8, hy - 0.035], [R, hy - 0.05], [R * 0.98, hy - 0.025], [R * 0.6, hy + 0.05], [0.17, hy + 0.13], [0.08, hy + 0.2], [0.03, hy + 0.26]], 14, 0, true), (v, n, o) => { const r = Math.hypot(v.x, v.z) / R; o.set(n.y < -0.2 ? '#5d4438' : r > 0.9 ? C.brass : kind === 'weigher' ? C.teal : kind === 'child' ? '#d9a24c' : kind === 'porter' ? C.clay : C.porcelain); if (n.y > 0 && r < 0.9) o.multiplyScalar(0.86 + 0.18 * Math.abs(Math.sin(r * 22))); }));
-  hat.push(paint(hoop(0.045, 0.014, 0, hy + 0.3, 0, false, 8), C.brass));
+  // A bell for a hat: everyone here hangs, and everyone rings a little.
+  const R = (small ? 0.235 : kind === 'weigher' ? 0.29 : 0.26) * (small ? 1.05 : 1), hy = Y + 0.045 * k, H = kind === 'weigher' ? 0.44 : kind === 'elder' ? 0.38 : 0.3;
+  hat.push(paint(turned([[R * 0.8, hy + 0.01], [R * 1.12, hy - 0.035], [R * 1.1, hy], [R * 0.86, hy + H * 0.22], [R * 0.76, hy + H * 0.55], [R * 0.52, hy + H * 0.82], [R * 0.16, hy + H * 0.97], [0.03, hy + H]], 14, 0, true), (v, n, o) => { const t = (v.y - hy) / H; o.set(n.y < -0.3 ? '#5d4438' : t < 0.1 || (t > 0.5 && t < 0.62) ? C.brass : kind === 'weigher' ? C.teal : kind === 'child' ? '#d9a24c' : kind === 'porter' ? C.clay : C.porcelain); }));
+  hat.push(paint(hoop(0.045, 0.014, 0, hy + H + 0.04, 0, false, 8), C.brass));
   // What they carry.
   if (kind === 'elder') { robes.push(...sleeve(-1, [-0.2, 0.98, 0.3], main, trim)); robes.push(...sleeve(1, [0.3, 1.08, 0.32], main, trim)); fixed.push(paint(rod([0.31, 0.02, 0.36], [0.3, 1.95, 0.34], 0.022, 6), C.darkWood), paint(hoop(0.11, 0.018, 0.3, 2.06, 0.34, false, 12), C.brass), paint(ball(0.035, 0.3, 2.06, 0.34, 6), C.oldBrass)); }
   if (kind === 'porter') { robes.push(...sleeve(-1, [-0.24, 1.02, 0.28], main, trim), ...sleeve(1, [0.24, 1.02, 0.28], main, trim)); let y = 0.72; for (const [w, h, d, c, r] of [[0.7, 0.38, 0.46, C.wood, 0.05], [0.58, 0.32, 0.42, C.teal, -0.12], [0.44, 0.3, 0.36, C.cloth, 0.2]] as [number, number, number, string, number][]) { fixed.push(paint(bevel(w, h, d, 0.04, 0, y + h / 2, -0.5, r), c), paint(bevel(w + 0.02, 0.05, d + 0.02, 0.01, 0, y + h * 0.5, -0.5, r), C.oldBrass)); y += h; } fixed.push(paint(rod([-0.2, 1.4, 0.08], [-0.2, 1.45, -0.5], 0.03, 5), C.darkWood), paint(rod([0.2, 1.4, 0.08], [0.2, 1.45, -0.5], 0.03, 5), C.darkWood)); }
@@ -44,7 +45,7 @@ export function figure(kind: Kind): BufferGeometry {
   // Elders stoop.
   if (kind === 'elder') for (const g of [...robes, ...head, ...hat]) { const P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) - 0.7); P.setZ(i, P.getZ(i) + t * t * 0.16); P.setY(i, P.getY(i) - t * 0.09); } }
   const S = small ? 0.64 : 1; if (S !== 1) for (const g of [...robes, ...fixed, ...head, ...hat, ...glow]) g.scale(S, S, S);
-  const hatTop = (hy + 0.33 - (kind === 'elder' ? 0.1 : 0)) * S, hz = kind === 'elder' ? 0.17 : 0;
+  const hatTop = (hy + H + 0.08 - (kind === 'elder' ? 0.1 : 0)) * S, hz = kind === 'elder' ? 0.17 : 0;
   // Line, pulley, and the weight that is theirs. Lines have b = -1: the shader keeps them from vanishing with distance.
   const line = [paint(rod([0, hatTop, hz], [0, PULLEY, 0], 0.006, 4), '#7d7462'), paint(rod([0.03, PULLEY + 0.08, 0], [0.03, PULLEY + 3.2, 0], 0.006, 4, 0.001), '#7d7462')];
   const pulley = [paint(at(hoop(0.1, 0.022, 0, 0, 0, false, 12), 0.1, PULLEY, 0), C.brass), paint(bevel(0.03, 0.22, 0.05, 0.008, 0.1, PULLEY + 0.07, 0), C.oldBrass)];
@@ -56,7 +57,7 @@ export function figure(kind: Kind): BufferGeometry {
 /** The same people from thirty metres: robe, hat, line and weight. */
 export function distantFigure(): BufferGeometry {
   const g = (c: string, p: P2, n = 8) => paint(turned(p, n, 0, true), c), line = '#7d7462';
-  return stamped([{ g: [robe([[0.44, 0.24], [0.33, 0.75], [0.19, 1.38], [0.1, 1.5]], '#e6e0d2', C.brass, 9)], a: 0, b: 1 }, { g: [g(C.bone, [[0.36, 0], [0.33, 0.42]], 9), paint(rod([-0.2, 1.3, 0], [-0.2, 1.02, 0.33], 0.1, 4), C.clay), paint(rod([0.2, 1.3, 0], [0.22, 1.05, 0.33], 0.1, 4), C.clay)], a: 0 }, { g: [paint(ball(0.15, 0, 1.66, 0, 6), '#e7ccaa'), g('#d9b77c', [[0.12, 1.77], [0.54, 1.7], [0.2, 1.86], [0.03, 2.0]], 10)], a: 1 },
+  return stamped([{ g: [robe([[0.44, 0.24], [0.33, 0.75], [0.19, 1.38], [0.1, 1.5]], '#e6e0d2', C.brass, 9)], a: 0, b: 1 }, { g: [g(C.bone, [[0.36, 0], [0.33, 0.42]], 9), paint(rod([-0.2, 1.3, 0], [-0.2, 1.02, 0.33], 0.1, 4), C.clay), paint(rod([0.2, 1.3, 0], [0.22, 1.05, 0.33], 0.1, 4), C.clay)], a: 0 }, { g: [paint(ball(0.15, 0, 1.66, 0, 6), '#e7ccaa'), g('#d9b77c', [[0.2, 1.72], [0.29, 1.68], [0.21, 1.85], [0.03, 2.03]], 10)], a: 1 },
     { g: [paint(rod([0, 2, 0], [0, PULLEY, 0], 0.006, 3), line), paint(rod([0.03, PULLEY, 0], [0.03, PULLEY + 3.2, 0], 0.006, 3, 0.001), line)], a: 2, b: -1, f: (y) => (y < PULLEY - 0.5 ? 0 : 2) }, { g: [paint(rod([0.62, 1.6, 0], [0.2, PULLEY, 0], 0.006, 3), line)], a: 3, b: -1, f: (y) => (y > PULLEY - 0.5 ? 2 : 3) }, { g: [g(C.brass, [[0.01, 1.2], [0.115, 1.48], [0.03, 1.62]], 6).translate(0.62, 0, 0)], a: 3 }]);
 }
 export const FOLK_VERT_HEAD = /* glsl */ `attribute vec2 aPart; attribute vec4 aA; attribute vec4 aL; attribute vec3 aTint;`;

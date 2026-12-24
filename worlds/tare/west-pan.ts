@@ -144,7 +144,7 @@ export async function buildPan(city: City): Promise<Part> {
   ctx.interact({ at: spot, radius: 3, label: () => 'Set the feather against the coin', enabled: () => !setting, use() { setting = true; [74, 81, 86, 93].forEach((m, i) => ctx.audio.fm(midi(m), { at: ctx.audio.now + 1.2 + i * 0.22, dur: 2.4, gain: 0.07, ratio: 3.01, index: 1.2, reverb: 0.7, to: ctx.audio.sfx })); } });
 
   // Lamplight inside the rooms, whatever the hour outside. The zones ride with the pan.
-  const glowZones = [ROOMS.weigh, ROOMS.lamp, ROOMS.tea].map((q) => { const p = room(q, 21, 0.5); return ctx.env.zone([p[0] - L.panX, 1.6, p[2]], 6.6, 2.6, { ambient: 1.7, skyLight: '#ffe9cf', groundLight: '#b08f74', sunIntensity: 0.6, tint: '#fffaf2', shadowTint: '#8a7466', horizon: '#c9a47c', fog: 0.0005 }); });
+  const glowZones = [ROOMS.weigh, ROOMS.lamp, ROOMS.tea].map((q) => { const p = room(q, 21, 0.5); return ctx.env.zone([p[0] - L.panX, 1.6, p[2]], 6.6, 2.6, { contrast: 0.98, saturation: 0.8, ambient: 2.9, skyLight: '#fff0de', groundLight: '#b08f74', sunIntensity: 0.6, tint: '#fffaf2', shadowTint: '#8a7466', horizon: '#c9a47c', fog: 0.0005 }); });
   let told = settled > 0;
   return {
     update(dt, t) {

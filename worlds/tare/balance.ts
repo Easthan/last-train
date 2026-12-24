@@ -79,7 +79,7 @@ export class Balance {
       this.held.ring.getWorldPosition(_v).y -= 1.02; if (this.fly < 1) { this.fly = Math.min(1, this.fly + dt * 1.6); const k = ease(this.fly); _w.copy(this.flyFrom).lerp(_v, k); _w.y += Math.sin(k * Math.PI) * 1.6; } else _w.copy(_v); this.weight.visible = true; this.weight.position.copy(_w); this.weight.rotation.y = time * 0.5;
     } else this.weight.visible = false;
     // Nearly weightless on foot while the weight is out; never aboard the train.
-    if (this.live) { const p = this.ctx.player, T = p.tuning, on = this.light && !p.aboard; T.gravity = on ? 4.4 : DEFAULT_TUNING.gravity; T.jump = on ? 8.6 : DEFAULT_TUNING.jump; T.maxFall = on ? 7.5 : DEFAULT_TUNING.maxFall; T.airControl = on ? 0.6 : DEFAULT_TUNING.airControl; }
+    if (this.live) { const p = this.ctx.player, T = p.tuning, on = this.light && !p.aboard; T.gravity = on ? 4.4 : DEFAULT_TUNING.gravity; T.jump = on ? 8.6 : DEFAULT_TUNING.jump; T.maxFall = on ? (p.position.y < -60 || p.position.y > 170 ? 40 : 7.5) : p.position.y < -60 || p.position.y > 150 ? 70 : DEFAULT_TUNING.maxFall; T.airControl = on ? 0.6 : DEFAULT_TUNING.airControl; }
   }
 }
 export type { Material };

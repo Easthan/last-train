@@ -56,7 +56,9 @@ export async function buildFar(city: City): Promise<Part> {
     const d = Math.hypot(x, z); all.push({ f, x, y, z, s, near: d < 430, c: r.pick(tones), sector: Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 5.999), m: new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r() * 6), new Vector3(s, s, s)) });
   };
   for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, d = r.range(130, 430); put(Math.cos(a) * d * 1.35, r.range(-120, 130), Math.sin(a) * d, r.range(0.7, 1.35)); }
-  for (let i = 0; i < (high ? 420 : 200); i++) { const a = r() * Math.PI * 2, d = 430 + 1250 * Math.pow(r(), 0.8); put(Math.cos(a) * d, r.range(-230, 240) + r.sign() * r() * 60, Math.sin(a) * d, r.range(1, 1.5) + d / 900); }
+  for (let i = 0; i < (high ? 420 : 130); i++) { const a = r() * Math.PI * 2, d = 430 + 1250 * Math.pow(r(), 0.8); put(Math.cos(a) * d, r.range(-230, 240) + r.sign() * r() * 60, Math.sin(a) * d, r.range(1, 1.5) + d / 900); }
+  // Company for the train above the morning cloud and down in the dark, where its gates are.
+  for (let i = 0; i < (high ? 70 : 34); i++) { const deep = i % 2, p = deep ? out.point(out.length * r.range(0.45, 1.25)) : inn.point(inn.length * r.range(-0.2, 0.3)), a = r() * 6.28, d = r.range(45, 260); put(p.x + Math.cos(a) * d, p.y + r.range(-110, 90), p.z + Math.sin(a) * d, r.range(0.8, 1.5)); }
   await ctx.breathe();
   // Near ones by family and side; far ones by family and sector pair, so what is behind you costs nothing.
   const groups = new Map<string, T[]>(); for (const t of all) { const k = t.near ? `n${t.f}${t.z > 0 ? 1 : 0}` : `f${high ? t.sector : t.sector >> 1}${high ? t.f : t.f % 2}`; let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(t); }

@@ -216,11 +216,11 @@ export async function buildFulcrum(city: City): Promise<Part> {
       const t = balance.tilt, ang = -Math.asin((L.swing * t) / L.arm); beam.rotation.z = ang; pend.rotation.z = 0.105 * Math.sin(time * 0.72) + ang * 0.25; needle.rotation.z = -t * 1.2; lift(dt);
       model.rotation.z = -t * 0.3; modelPans.forEach((p, i) => { const s = i ? 1 : -1; p.position.set(s * 3.6 * Math.cos(t * 0.3), 4 - s * 3.6 * Math.sin(t * 0.3), -31.5); });
       if (lifted) { feather.position.y += dt * (0.5 + 0.4 * Math.sin(time * 2)); feather.position.x += dt * 0.6; feather.rotation.y += dt; if (feather.position.y > 40) { lifted = 0; feather.position.set(257.6, 1.32, 0); } }
-      const p = ctx.player; if (!p.aboard && balance.live) { if (p.position.y > 290 && p.velocity.y < -4) fell = true; if (fell && p.grounded && p.position.y < 200) { fell = false; ctx.secret('round', 'Down comes round to up'); } if (p.position.y > 230) { p.velocity.y = Math.max(p.velocity.y, -34); } if (fell && p.position.y < 60 && p.position.y > 0) p.velocity.y = Math.max(p.velocity.y, -(5 + p.position.y * 0.45)); }
+      const p = ctx.player; if (!p.aboard && balance.live) { if (p.position.y > 290 && p.velocity.y < -4) fell = true; if (fell && p.grounded && p.position.y < 200) { fell = false; ctx.secret('round', 'Down comes round to up'); } if (p.position.y > 230) { p.velocity.y = Math.max(p.velocity.y, -60); } if (fell && p.position.y < 90 && p.position.y > 0) p.velocity.y = Math.max(p.velocity.y, -(5 + p.position.y * 0.6)); }
     },
     tour: [
       { name: 'platform', at: [0, 0.1, 50], look: [0, 60, 0] }, { name: 'plaza', at: [10, 0.1, 31], look: [-6, 50, 0] }, { name: 'weighing hall', at: [0, 0.1, -25.6], look: [0, 5, -38], path: [[25, 0.1, 18], [23, 0.1, -8]] },
-      { name: 'the great beam', at: [40, L.beamY + 0.1, 0], look: [240, 70, 0], via: 'jump', before: () => balance.snap(0) }, { name: 'gallery', at: [0, L.beamY + 0.1, 15.5], look: [0, 0, 0], path: [[0.5, L.beamY + 0.1, 0]] },
+      { name: 'the great beam', at: [40, L.beamY + 0.1, 0], look: [240, 70, 0], via: 'jump', before: () => balance.snap(0) }, { name: 'gallery', at: [0, L.beamY + 0.1, 19.5], look: [0, L.beamY + 9, 0], path: [[0.5, L.beamY + 0.1, 0]] },
       { name: 'bridge west', at: [-100, 0.1, 0], look: [-240, 20, 0], via: 'jump' },
     ],
   };

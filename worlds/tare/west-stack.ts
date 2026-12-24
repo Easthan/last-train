@@ -100,7 +100,7 @@ export async function buildStack(city: City): Promise<Part> {
   let found = ctx.save.get('found', false), swing = 9, bobT = 9, fest = found ? 1 : 0; U.uFest.value = fest; ctx.track(() => { U.uFest.value = 0; });
   ctx.interact({ at: [X + 6.6, LOW + 1.4, 5.6], radius: 3.6, label: 'Ring the bell on the line', use() { swing = 0; bobT = Math.min(bobT, 0.8); ring(lowBell, 0, 1); ring(topBell, 2.6, 0.75); if (!found) ctx.hud.note('A long way above you, something answers.'); } });
   ctx.interact({ at: [X, TOP + 1.8, 0], radius: 4.5, label: 'Touch the hanging weight', use() { bobT = 0; ring(topBell, 0, 1); ring(lowBell, 2.6, 0.8); swing = -2.6; ctx.secret('line', 'The line has no end'); if (!found) { found = true; ctx.save.set('found', true); balance.sway(0.05); ctx.hud.note('Far below, the bell on the line rings. It is the same line.'); } } });
-  ctx.env.zone([X, LOW + 10, 0], 40, 9, { horizon: '#8d7f78', ambient: 1.55, skyLight: '#ffdcb0', groundLight: '#8a6a58', sunColor: '#ffc890', sunIntensity: 1.2, fog: 0.0016, tint: '#fff5e8', shadowTint: '#6f6a86', bloom: 0.7 });
+  ctx.env.zone([X, LOW + 10, 0], 40, 9, { horizon: '#8d7f78', contrast: 0.99, saturation: 0.72, ambient: 2.7, skyLight: '#ffeed8', groundLight: '#a08a7c', sunColor: '#ffc890', sunIntensity: 1.2, fog: 0.0016, tint: '#fff5e8', shadowTint: '#6f6a86', bloom: 0.7 });
   let spin = 0;
   return {
     update(dt, t) {
