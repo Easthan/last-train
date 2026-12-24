@@ -47,7 +47,7 @@ function skin(kind: 'carp' | 'dragon', L: number, scales: [number, number], shee
         col = mix(ivory, indigo*1.5, blot); float sc = (1.-headK)*smoothstep(.985,.9,al); col = mix(col, mix(gold, indigo, .55-.5*blot), rim*.95*sc); col = mix(col, mix(indigo, gold, blot), inner*.4*sc); col *= 1. + .28*tone*sc;
         // Face: gill line, brow, mouth.
         float gill = smoothstep(.006,.0,abs(al - .112 - .012*cos(ar*6.283)))*step(-.8,up); col = mix(col, indigo, gill*.9); float crown = smoothstep(.05,.035, length(vec2((al-.052)*1.0, (abs(up)>.0 && up>0. ? sin(ar*6.2831853)*.045 : 1.)))); col = mix(col, verm, crown); col = mix(col, indigo, smoothstep(.012,.004,al)*.8);
-        col *= mix(.5, 1., smoothstep(-1.,.4,up)); ${kind === 'dragon' ? 'col = mix(col, gold*1.1, smoothstep(-.72,-.86,up)*sc*.55*step(.35, abs(fract(al*75.)-.5)*2.)); ' : ''} glowK = .22*rim*sc + .25*blot*inner; 
+        col *= mix(.5, 1., smoothstep(-1.,.4,up)); ${kind === 'dragon' ? 'col = mix(col, gold*1.1, smoothstep(-.72,-.86,up)*sc*.55*step(.35, abs(fract(al*75.)-.5)*2.)); ' : ''} glowK = .3*rim*sc + .3*blot*inner; ${kind === 'carp' ? 'col += gold*(rim*.5+inner*.35)*sc*(.4+.6*blot)*.6;' : ''} 
       } else if (vK.x < 1.5) { float ray = abs(fract(al*${sheet.toFixed(1)}) - .5)*2.; col = mix(ivory, vec3(.42,.66,.90), smoothstep(.1,1.,ar)); col = mix(col, indigo, smoothstep(.72,.95,ray)*.65); col = mix(col, gold, smoothstep(.9,1.,ar)*.7 + smoothstep(.12,.0,ar)*.4); col *= .72 + .3*ar; glowK = .15; }
       else if (vK.x < 2.5) { col = mix(vec3(1.,.55,.16)*2.6, vec3(1.,.9,.6)*3.4, smoothstep(.2,.9, abs(vA.y))); glowK = 1.; }
       else { col = mix(ivory, gold, al); glowK = .4; }
@@ -57,7 +57,7 @@ function skin(kind: 'carp' | 'dragon', L: number, scales: [number, number], shee
       vec3 lit = col;
       #endif
       lit *= uLum; lit = mix(lit, vec3(.004,.018,.045), uDark);
-      ${kind === 'carp' ? 'float dp = clamp((20.95 - vFW.y), 0., 8.); lit = mix(vec3(.03,.16,.32)*(1.-uDark), lit*vec3(.78,.95,1.), exp(-dp*.26));' : ''}
+      ${kind === 'carp' ? 'float dp = clamp((20.95 - vFW.y), 0., 8.); lit = mix(vec3(.03,.16,.32)*(1.-uDark), lit*vec3(.78,.95,1.), exp(-dp*.15));' : ''}
       outgoingLight = lit; diffuseColor.a = uAlpha;
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'meg-fish-' + kind + L; return { m, u };
