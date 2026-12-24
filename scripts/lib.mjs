@@ -11,7 +11,7 @@ export async function loadPlaywright() {
 export async function openGame({ url, width = 1280, height = 720, query = '', phone = false } = {}) {
   let server = null; const cache = `node_modules/.vite-${process.pid}-${count++}`;
   if (!url) { server = await createServer({ logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, cacheDir: cache, optimizeDeps: { include: ['three', 'three-mesh-bvh', 'three/examples/jsm/utils/BufferGeometryUtils.js'] } }); await server.listen(); url = `http://127.0.0.1:${server.httpServer.address().port}/`; }
-  const { chromium } = await loadPlaywright(); const opts = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--js-flags=--expose-gc'] };
+  const { chromium } = await loadPlaywright(); const opts = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-precise-memory-info', '--js-flags=--expose-gc'] };
   let browser; try { browser = await chromium.launch(opts); } catch (e) { if (!existsSync('/opt/pw-browsers/chromium')) throw e; browser = await chromium.launch({ ...opts, executablePath: '/opt/pw-browsers/chromium' }); }
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone }); const page = await ctx.newPage(); page.setDefaultTimeout(240000); const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); else if (/THREE\.|WebGL:|GL_INVALID/.test(m.text()) && m.type() === 'warning' && !/GPU stall|software/i.test(m.text())) errors.push('warning: ' + m.text()); });

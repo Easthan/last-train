@@ -53,7 +53,7 @@ Your folder is `worlds/<id>/` and nothing else. It is found automatically; there
 | `ctx.stream.region(at, radius, build)` | A chunk: built when the player is near, freed when far. Use `c.group.add(obj)`, `c.solid(obj)`, `c.onFree(fn)`: only these are freed with the chunk, not `ctx.add`, `ctx.interact` or `ctx.onTick` called inside it (pass their removers to `c.onFree`). `ctx.stream.share(x)` for geometry and materials used by several chunks. |
 | `ctx.env.set / to / zone` | Sky, sun, fog, clouds, stars, aurora, rain, snow, wind, rim, exposure and grade. `to(preset, seconds)` changes over time, `zone(at, radius, feather, preset)` by place. All values are in `EnvPreset`. |
 | `ctx.player` | `position velocity launch() teleport() setFlying() frozen killY`, `tuning` (speed, jump, gravity), `gravityField` (walk on spheres, walls, ceilings). Set `tuning`, `killY` and `gravityField` any time, also in `create`: they belong to your world and start when the player steps out. A jump keeps the speed of a moving platform. |
-| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". |
+| `ctx.interact({ at, radius, label, use, enabled })` | A prompt for touch, keys and pad. Labels are plain verbs: "Open the hatch". Not offered through walls, unless you pass `through: true`. |
 | `ctx.action({ label, use, enabled })` | One extra button for your mechanic: Q, pad Y, or a labelled button on touch. |
 | `ctx.secret(id, title)` | Record a find. `ctx.save.get/set` is your own drawer; `ctx.items` (`giveItem hasItem takeItem`) are objects carried between worlds, run by the train team. |
 | `ctx.audio` | `note fm pluck pad hit bed spot clock file`. All stop by themselves on leaving. `spot(at)` is sound from a place. Schedule music with `clock`, never `setInterval`. |
@@ -99,7 +99,7 @@ Cloud machines have no graphics card, so we count instead. Totals include the tr
 
 ## The check
 
-`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; anything solid (or the ground) in the train's way; not being able to step off, walk the tour to within 1.6 m of each stop's height, or walk back the same way and board; a prompt that throws when used; chunks that leave things behind when the player goes and returns; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
+`npm run check -- <id>` opens the world in headless Chrome at PC and phone size. It fails on: console errors; track rules broken; anything solid (or the ground) in the train's way; not being able to step off, walk the tour to within 1.6 m of each stop's height, or walk back the same way and board; a prompt that throws when used; an exception in `music`, `onArrive` or `onDepart`; `create` working over 500 ms without a breath, or `update` over 5 ms or 300 KB a frame; chunks that leave things behind when the player goes and returns; draw calls or triangles over the limit; memory left behind; anything loaded from outside. Pictures and `report.json` go to `.shots/<id>/`. **Look at the pictures.** Passing means it works, not that it is good.
 
 ## Quality bar
 

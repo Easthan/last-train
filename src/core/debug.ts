@@ -52,6 +52,12 @@ export function installDebug(g: Game) {
     },
     /** Use every prompt and action once, as a player eventually will. */
     async useAll() { const w = world(), bad: string[] = []; let n = 0; for (const i of [...w.interactables]) { if (i.enabled && !i.enabled()) continue; const l = typeof i.label === 'function' ? i.label() : i.label; try { i.use(); n++; await api.step(0.2, null); } catch (e) { bad.push(`"${l}": ${String((e as Error).message)}`); } if (world() !== w) break; } return { n, bad }; },
+    /** Everything a world is called back for, at least once; and what its update costs. */
+    async callbacks() {
+      const w = world(), bad: string[] = [], I = w.instance, m = I.music, go = (n: string, f?: () => void) => { try { f?.(); } catch (e) { bad.push(`${n}: ${String((e as Error).message)}`); } };
+      if (!m) bad.push('no music'); else { if (!w.musicOn) go('music.start', () => { m.start(); w.musicOn = true; }); go('music.update', () => m.update?.(0.1, g.focus)); go('music.departure', () => m.departure()); } await tick(); go('onDepart', () => I.onDepart?.()); await api.step(0.5, null); go('onArrive', () => I.onArrive?.()); await api.step(0.2, null);
+      const mem = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0; (window as unknown as { gc?: () => void }).gc?.(); const h0 = mem(), t0 = performance.now(), N = 240; for (let i = 0; i < N; i++) I.update(1 / 60, w.time + i / 60); return { bad, ms: (performance.now() - t0) / N, kb: Math.max(0, mem() - h0) / 1024 / N, slice: g.buildSlice };
+    },
     running() { return running.size; },
     /** Free the current world, leaving only the train, to measure what is left behind. */
     unload() { const w = world(); w.scene.remove(g.train.root); w.physics.unmount(g.train.physics); g.unloadWorld(w); return g.renderer.info.memory; },
