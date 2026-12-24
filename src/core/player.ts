@@ -1,6 +1,6 @@
 /** First-person body: walks, climbs steps, jumps, swims, flies, and can stand on any "down". */
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import type { Physics, GroundHit } from './physics';
+import type { Physics, GroundHit, HeightFn } from './physics';
 import type { Input } from './input';
 import { clamp, damp } from './rng';
 
@@ -32,6 +32,8 @@ export class Player {
   onLand?: (speed: number) => void;
   onFall?: () => void;
   readonly safe = new Vector3();
+  /** On top of the terrain, not in a room under it. */
+  private over: HeightFn | null = null;
   private carried = new Vector3(); private wasOn = false;
   private wantFly = false; private bob = 0; private bobAmp = 0; private eyeDrop = 0; private stepDist = 0; private coyote = 0; private jumpBuf = 0; private safeT = 0;
   private eyeY = 0; private kick = 0;
@@ -41,7 +43,7 @@ export class Player {
   setFlying(on: boolean) { this.wantFly = on; }
   teleport(p: Vector3 | [number, number, number], look?: Vector3 | [number, number, number]) {
     if (Array.isArray(p)) this.position.set(...p); else this.position.copy(p);
-    this.velocity.set(0, 0, 0); this.safe.copy(this.position); this.eyeDrop = 0;
+    this.velocity.set(0, 0, 0); this.safe.copy(this.position); this.eyeDrop = 0; this.over = this.physics?.topAt(this.position) ?? null;
     if (look) this.lookAt(Array.isArray(look) ? new Vector3(...look) : look);
   }
   lookAt(t: Vector3) {
@@ -120,22 +122,23 @@ export class Player {
     const push = P.resolve(a, b, RADIUS);
     if (push.lengthSq() > 0) { this.position.add(push); const nn = push.clone().normalize(), into = this.velocity.dot(nn); if (into < 0) this.velocity.addScaledVector(nn, -into); }
     const rising = this.velocity.dot(up) > 0.5;
-    const g = P.ground(this.position, up, LEG + RADIUS, this.mode === 'walk' && was && !rising ? 0.42 : 0.03);
+    const g = P.ground(this.position, up, LEG + RADIUS, this.mode === 'walk' && was && !rising ? 0.42 : 0.03, this.over);
     this.grounded = false;
-    if (!g) { this.ground = null; return; }
+    if (!g) { this.ground = null; this.over = up.y > 0.99 ? P.topAt(this.position) : null; return; }
     const slope = g.normal.dot(up), gap = this.position.clone().sub(g.point).dot(up);
     if (gap <= 0.03 || (was && !rising && this.mode === 'walk')) {
       if (slope < 0.62) {
         // Too steep to stand on: no climbing, slide off.
         const out = g.normal.clone().addScaledVector(up, -slope); if (out.lengthSq() > 1e-6) out.normalize();
         if (gap < 0) { const rise = -gap; if (rise > 0.02) { this.position.copy(old); const into = this.velocity.dot(out); if (into < 0) this.velocity.addScaledVector(out, -into); this.position.addScaledVector(this.velocity, h * 0.5); const g2 = P.ground(this.position, up, LEG + RADIUS, 0.1); if (g2) { const k = g2.point.clone().sub(this.position).dot(up); if (k > 0) this.position.addScaledVector(up, k); } } else this.position.addScaledVector(up, rise); }
-        this.velocity.addScaledVector(out, 9 * h); this.ground = g; return;
+        this.velocity.addScaledVector(out, 9 * h); this.ground = g; this.over = P.topAt(this.position); return;
       }
       if (rising && gap > -0.02) { this.ground = null; return; }
       this.position.addScaledVector(up, -gap); this.eyeY += gap;
       this.grounded = this.mode === 'walk'; this.ground = g;
       const v = this.velocity.dot(up); if (v < 0) this.velocity.addScaledVector(up, -v);
     } else this.ground = null;
+    this.over = up.y > 0.99 ? P.topAt(this.position) : null;
   }
   /** Eye in the current frame, with step smoothing and a slight sway. */
   eye(outP: Vector3, outQ: Quaternion, dt: number) {

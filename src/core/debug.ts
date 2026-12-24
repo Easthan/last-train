@@ -41,7 +41,7 @@ export function installDebug(g: Game) {
       const w = world(), out: string[] = [], line = worldLine(w.arrival, w.departure), m = new Matrix4(), o = new Vector3(), d = new Vector3(), seen = new Set<unknown>(); w.physics.unmount(g.train.physics);
       for (let s = 2; s < line.length - 4; s += 4) { line.pose(s, m); o.setFromMatrixPosition(m); if ((s - 2) % 60 === 0) await w.stream.settle(o.clone()); d.set(0, 0, -1).transformDirection(m); const where = s <= line.stop ? `${s} m along the arrival` : `${Math.round(s - line.stop)} m along the departure`; if (out.length > 5) break;
         for (const [x, y] of [[0, 0.7], [-1.45, 1.6], [1.45, 1.6], [-1.3, 3.9], [1.3, 3.9], [0, 2.6]]) { const h = w.physics.raycast(o.set(x, y, 0).applyMatrix4(m), d, 4.2); if (h && h.collider && !seen.has(h.collider) && !h.collider.object && h.collider.tag !== 'train' && !(s > line.stop - 1 && s < line.stop + 1)) { seen.add(h.collider); out.push(`something solid (${h.collider.tag ?? 'untagged'}) stands in the train's way ${where}, near ${v3(o)}`); break; } }
-        o.setFromMatrixPosition(m); const y = w.physics.height(o.x, o.z), up = d.setFromMatrixColumn(m, 1).y; if (y !== null && up > 0.7 && y > o.y + 0.35 && y < o.y + 3.6) { out.push(`the ground covers the track ${where}, near ${v3(o)}`); s += 60; } }
+        o.setFromMatrixPosition(m); const up = d.setFromMatrixColumn(m, 1).y; if (up > 0.7 && w.physics.levels(o.x, o.z).some((y) => y > o.y + 0.35 && y < o.y + 3.6)) { out.push(`the ground covers the track ${where}, near ${v3(o)}`); s += 60; } }
       w.physics.mount(g.train.physics, dockMatrix(line, line.stop)); await w.stream.settle(g.focus); return out;
     },
     /** Go in and out of every chunk's reach a few times; anything that keeps growing is a leak. */

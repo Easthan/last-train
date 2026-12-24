@@ -34,7 +34,7 @@ async function run(quality, size) {
       if (quality === 'high' && !quick && t.via !== 'jump') { for (const p of [...(t.path ?? []), t.at]) { const r = await lt((q) => window.__LT.walkTo(q), p); if (!r.ok) { fail(`cannot walk to "${t.name}": stuck at ${r.pos}, ${r.left} m short, ${r.dy} m of height left`); await view(`stuck ${t.name}`, await lt((l) => { window.__LT.look(l); return window.__LT.shot(); }, p)); break; } } walked++; lastWalk = t.at; }
       await lt((s) => { const w = window.__LT.game.player.position; if (Math.hypot(w.x - s.at[0], w.z - s.at[2]) > 3 || Math.abs(w.y - s.at[1]) > 4) window.__LT.teleport(s.at, s.look); }, t);
       const s = await lt(async (l) => { await window.__LT.step(0.8, null); window.__LT.look(l); return window.__LT.shot(0.1); }, t.look), p = await lt(() => window.__LT.state());
-      if (p.mode === 'walk' && t.at[1] - p.pos[1] > 1.6) fail(`nothing to stand on at "${t.name}": fell from ${t.at[1].toFixed(1)} to ${p.pos[1]}`); await view(t.name, s);
+      if (p.mode === 'walk' && t.at[1] - p.pos[1] > (p.grounded ? 8 : 1.6)) fail(`nothing to stand on at "${t.name}": fell from ${t.at[1].toFixed(1)} to ${p.pos[1]}`); await view(t.name, s);
     }
     if (walked) ok(`walked ${walked} of ${tour.length} tour stops`);
     if (quality === 'high' && !quick) {

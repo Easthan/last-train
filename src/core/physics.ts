@@ -16,6 +16,7 @@ export interface Collider {
 }
 export interface GroundHit { y: number; point: Vector3; normal: Vector3; collider: Collider | null }
 
+export type HeightFn = (x: number, z: number) => number | null;
 const CELL = 24;
 const key = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768);
 const _m = new Matrix4(), _b = new Box3(), _ray = new Ray(), _seg = new Line3(), _tri = new Triangle(), _p1 = new Vector3(), _p2 = new Vector3(), _v = new Vector3(), _n = new Vector3();
@@ -25,7 +26,7 @@ export class Physics {
   private grid = new Map<number, Set<Collider>>();
   private loose = new Set<Collider>();
   private cells = new Map<Collider, number[]>();
-  private heights: ((x: number, z: number) => number | null)[] = [];
+  private heights: HeightFn[] = [];
   private mounts: { p: Physics; m: Matrix4; inv: Matrix4 }[] = [];
   /** Height of the water surface at a point, or null for dry. Players in it swim. */
   water: ((p: Vector3) => number | null) | null = null;
@@ -34,6 +35,10 @@ export class Physics {
   addHeight(fn: (x: number, z: number) => number | null): () => void { this.heights.push(fn); return () => { const i = this.heights.indexOf(fn); if (i >= 0) this.heights.splice(i, 1); }; }
   height(x: number, z: number): number | null { let h: number | null = null; for (const f of this.heights) { const y = f(x, z); if (y !== null && (h === null || y > h)) h = y; } return h; }
 
+  /** Every terrain surface at a point, lowest first. */
+  levels(x: number, z: number): number[] { return this.heights.map((f) => f(x, z)).filter((y) => y !== null).sort((a, b) => a - b); }
+  /** The highest terrain a body at this height is on top of. */
+  topAt(p: Vector3): HeightFn | null { let best: HeightFn | null = null, by = -Infinity; for (const f of this.heights) { const y = f(p.x, p.z); if (y !== null && y <= p.y + 0.5 && y > by) { by = y; best = f; } } return best; }
   /** Make a mesh solid where it stands now. InstancedMesh gives one collider per instance. Returns a remover. */
   add(object: Object3D, opts: { moving?: boolean; tag?: string; bounce?: number } = {}): (() => void) & { colliders: Collider[] } {
     const made: Collider[] = [];
@@ -106,18 +111,16 @@ export class Physics {
     }
     return normal ? { distance: best, normal, collider: hit } : null;
   }
-  /** What is underfoot: looks from `above` metres over `foot` to `below` metres under it. */
-  ground(foot: Vector3, up: Vector3, above: number, below: number): GroundHit | null {
+  /** What is underfoot: looks from `above` metres over `foot` to `below` metres under it. `over`: the terrain the body was on top of a moment ago; if that rose past it, it is lifted. */
+  ground(foot: Vector3, up: Vector3, above: number, below: number, over: HeightFn | null = null): GroundHit | null {
     const o = foot.clone().addScaledVector(up, above);
     const h = this.raycast(o, _v.copy(up).negate().clone(), above + below);
     let res: GroundHit | null = h && { y: 0, point: o.clone().addScaledVector(up, -h.distance), normal: h.normal, collider: h.collider };
-    if (up.y > 0.99) {
-      const y = this.height(foot.x, foot.z);
-      // Ground far overhead is a hill we are inside (cave, sea bed, tunnel): leave the player be.
-      if (y !== null && y <= foot.y + (res ? 0.5 : 1.5) && y >= foot.y - below && (!res || y > res.point.y)) {
-        const e = 0.4, gx = (this.height(foot.x + e, foot.z) ?? y) - (this.height(foot.x - e, foot.z) ?? y), gz = (this.height(foot.x, foot.z + e) ?? y) - (this.height(foot.x, foot.z - e) ?? y);
-        res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
-      }
+    // Each height function is its own floor: a wave can roll over a sea bed, a hill over a cave.
+    if (up.y > 0.99) for (const f of this.heights) {
+      const y = f(foot.x, foot.z); if (y === null || y > foot.y + (h ? 0.5 : f === over ? 1e4 : 1.5) || y < foot.y - below || (res && y <= res.point.y)) continue;
+      const e = 0.4, gx = (f(foot.x + e, foot.z) ?? y) - (f(foot.x - e, foot.z) ?? y), gz = (f(foot.x, foot.z + e) ?? y) - (f(foot.x, foot.z - e) ?? y);
+      res = { y, point: new Vector3(foot.x, y, foot.z), normal: new Vector3(-gx, 2 * e, -gz).normalize(), collider: null };
     }
     if (res) res.y = res.point.y;
     return res;

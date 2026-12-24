@@ -35,7 +35,7 @@ export const DEFAULT_ENV: EnvPreset = {
   fog: 0.0011, fogFalloff: 0.006, fogBase: 0, fogMax: 1,
   clouds: 0.35, cloudColor: '#ffffff', cloudShade: '#a9b7c9', cloudScale: 1, cloudSpeed: 1,
   stars: 0, aurora: 0, auroraColor: '#63f0c0', rain: 0, snow: 0, windX: 2, windZ: 0.6, rim: 0.4,
-  exposure: 1, contrast: 1.03, saturation: 0.95, tint: '#ffffff', shadowTint: '#8088a0', bloom: 0.5, vignette: 0.35,
+  exposure: 1, contrast: 1.03, saturation: 0.95, tint: '#ffffff', shadowTint: '#8088a0', bloom: 0.5, vignette: 0.24,
 };
 const COLORS = ['zenith', 'horizon', 'ground', 'sunColor', 'skyLight', 'groundLight', 'cloudColor', 'cloudShade', 'auroraColor', 'tint', 'shadowTint'] as const;
 const NUMS = (Object.keys(DEFAULT_ENV) as (keyof EnvPreset)[]).filter((k) => !(COLORS as readonly string[]).includes(k));
