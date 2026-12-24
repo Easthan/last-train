@@ -1,6 +1,6 @@
 // The Paper Theatre: a pop-up book on somebody's desk, read by lamplight at forty metres a second.
 import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, Path, PlaneGeometry, Shape as Shape2, ShapeGeometry, TorusGeometry, Vector3 } from 'three';
-import { bump, clamp, cloudMat, col, lerp, motes, PassageDef, Puff, puffs, rng, Score, seam, Shape, sheet, smooth, Space, Track } from '../kit';
+import { bump, clamp, lerp, motes, PassageDef, Puff, puffs, rng, Score, seam, Shape, sheet, smooth, Space, Track } from '../kit';
 
 const PG = -1.05; // the paper
 const N = 4, FIRST = 190, STEP = 480, LONG = 462, WIDE = 185, HINGE = 8.5;
@@ -150,17 +150,19 @@ const def: PassageDef = {
       const near = ['#c8503f', '#d98a3d', '#4f7f8f', '#b9486a', '#e0b050'], mid = ['#8d4a78', '#5a5f9e', '#a8586a', '#4a6c94'], far = ['#4b4588', '#5b4a92', '#3f5590'], roofs = ['#3a2a55', '#7a2f4a', '#2f4468', '#55305e'];
       for (const sd of [-1, 1]) {
         await ctx.breathe(); const rows: [number, number, number, string[]][] = [[27, 11, 0.9, near], [56, 14, 1.35, mid], [96, 19, 2, far]];
-        for (const [j, [x, gap, k, cs]] of rows.entries()) { await ctx.breathe(); for (let s = s0 + 18 + q() * 8; s < s0 + LONG - 14; s += gap * q.range(0.85, 1.35)) { if (j === 0 && Math.floor((s - s0) / 62) % 3 === 2) continue; if (low && q() < 0.25) continue; const w = q.range(8, 13), h = q.range(9, 17); p.card(house(w, h, q.pick(cs), q.pick(roofs), q), { s, x: sd * (x + q.range(-3, 3)), k: k * 0.95, trig: T0(s, 0) + j * 16 }); } }
+        for (const [j, [x, gap, k, cs]] of rows.entries()) { await ctx.breathe(); for (let s = s0 + 18 + q() * 8; s < s0 + LONG - 14; s += gap * q.range(0.85, 1.35)) { if (j === 0 && Math.floor((s - s0) / 62) % 3 === 2) continue; if (sd === A && j < 2 && s > s0 + (j ? 190 : 200) && s < s0 + (j ? 262 : 252)) continue; if (low && q() < 0.25) continue; const w = q.range(8, 13), h = q.range(9, 17); p.card(house(w, h, q.pick(cs), q.pick(roofs), q), { s, x: sd * (x + q.range(-3, 3)), k: k * 0.95, trig: T0(s, 0) + j * 16 }); } }
         for (let i = 0; i < 6; i++) lamp(s0 + 40 + i * 76, sd * 44, 5, 15), lamp(s0 + 60 + i * 76, sd * 76, 8, 22, '#ff7f4a', 0.4);
         for (let i = 0; i < 17; i++) { const s = s0 + 22 + i * 26; p.card([{ p: [[-0.9, 0], [0.9, 0], [0.3, 0.9], [0.22, 7], [-0.22, 7], [-0.3, 0.9]], c: INK, rim: 0.2 }, { p: [[-0.6, 7], [0.6, 7], [1, 9], [-1, 9]], c: LIT, rim: 0.2 }, { p: [[-1.3, 9], [1.3, 9], [0, 10.4]], c: INK, rim: 0.2 }], { s, x: sd * 13.5 }); lamp(s, sd * 13.3, 8, 4.5, '#ffb050', 0.8); if (i % 3 === 1) p.card([{ p: Array.from({ length: 15 }, (_, j) => [7 - j, j === 0 || j === 14 ? 0 : 1.7 + 0.6 * Math.abs(Math.sin(j * 1.3))] as P2), c: '#3f7f5a', hi: '#8fbf6a', rim: 0.25 }], { s: s + 13, x: sd * 14.5 }); }
+      await ctx.breathe();
         // steeples and a clock
         const S1 = s0 + 250 - sd * 60, tw: Part[] = [{ p: rect(0, 0, 9, 42), c: '#6a4a90', holes: [archW(0, 6, 3, 7), archW(0, 18, 3, 7)] }, { p: rect(0, 1, 8, 38), c: LIT, rim: 0, z: -0.7 }, { p: circ(0, 34, 3.4, 16), c: '#fff4dc', rim: 0.3, z: 0.4 }, { p: [[-0.2, 34], [0.2, 34], [0.2, 36.6], [-0.2, 36.6]], c: INK, rim: 0, z: 0.7 }, { p: [[0, 33.8], [1.8, 34.6], [1.7, 35], [0, 34.2]], c: INK, rim: 0, z: 0.7 }, { p: [[-6, 42], [6, 42], [0, 62]], c: '#c8503f', z: 0.3 }, { p: star(1.6, LIT)[0].p.map(([a, b]) => [a, b + 64] as P2), c: LIT, rim: 0.2 }];
         p.card(tw, { s: S1, x: sd * 78, k: 1.15, trig: T0(S1, 0) + 20 });
       }
-      for (const [s, x, f] of [[s0 + 150, A * 17, 1], [s0 + 156, A * 19, 1]] as [number, number, number][]) p.card(s === s0 + 150 ? girl() : cat, { s, x, k: s === s0 + 150 ? 1.5 : 0.9, flip: f }); lamp(s0 + 151, A * 16.6, 2.6, 4, '#ffb65a', 0.9);
+      for (const [s, x, f] of [[s0 + 214, A * 19, 1], [s0 + 221, A * 21, 1]] as [number, number, number][]) p.card(s === s0 + 214 ? girl() : cat, { s, x, k: s === s0 + 214 ? 1.5 : 0.9, flip: f }); lamp(s0 + 215, A * 18.6, 2.6, 4, '#ffb65a', 0.9);
       ['#4f7f8f', '#b9486a', '#d98a3d', '#6a4a90', '#c8503f'].forEach((c, i) => p.card(folk(c, i % 3), { s: s0 + 176 + i * 5.6 + (i > 2 ? 9 : 0), x: B * (17 + (i % 2) * 2.5), k: 1.35 + (i % 3) * 0.15 }));
       p.card([{ p: [[-0.3, 0], [0.1, 0], [0.4, 3], [1.4, 0], [1.8, 0], [0.7, 3.6], [-0.6, 3.6], [-1.6, 0], [-1.2, 0], [-0.2, 3]], c: INK, rim: 0.15 }, { p: [[-3, 2.6], [2.8, 6], [2.3, 7], [-3.3, 3.4]], c: '#e0b050', rim: 0.2 }], { s: s0 + 193, x: B * 17, k: 1.3 });
       for (const [i, c] of [[0, '#8f7fc0'], [1, '#6f78b8'], [2, '#a58ac4']] as [number, string][]) for (const sd of [-1, 1]) { const s = s0 + 90 + i * 130 + sd * 25, x = sd * (66 + i * 12), y = 62 + i * 7; p.card(cloud(34 + i * 6, c), { s, x, y, mode: 'drop', trig: T0(s, 0), sway: 1 }); p.strings(s, x, y + 6, [-9, 9], T0(s, 0)); }
+      await ctx.breathe();
       // the curtain and its frame, across the line
       const fr: Part[] = [{ p: [[-120, 0], [120, 0], [120, 84], [70, 96], [0, 108], [-70, 96], [-120, 84]], c: '#8e2338', holes: [[[-46, 0.2], [46, 0.2], [46, 44], [34, 60], [16, 69], [0, 72], [-16, 69], [-34, 60], [-46, 44]]] }, { p: circ(0, 88, 9, 18), c: LIT, rim: 0.8, z: 0.5 }];
       for (const x of [-1, 1]) for (let i = 0; i < 4; i++) fr.push({ p: [[x * (52 + i * 17), 1], [x * (62 + i * 17), 1], [x * (58 + i * 17), 40], [x * (63 + i * 17), 78 - i * 3], [x * (53 + i * 17), 78 - i * 3], [x * (55 + i * 17), 40]], c: i % 2 ? '#c23a44' : '#e0b050', rim: 0.4, z: 0.4 });
@@ -212,7 +214,7 @@ const def: PassageDef = {
       const wood = '#c98a4a', dk = '#8a4f38', post = (x: number): Part[] => [{ p: [[x - 3.4, 0], [x - 2, 0], [x - 0.8, 118], [x - 1.8, 118]], c: wood }, { p: [[x + 3.4, 0], [x + 2, 0], [x + 0.8, 118], [x + 1.8, 118]], c: wood }, ...Array.from({ length: 9 }, (_, i) => ({ p: [[x - 2.8 + i * 0.14, 6 + i * 12], [x + 2.6 - i * 0.14, 14 + i * 12], [x + 2.6 - i * 0.14, 15.4 + i * 12], [x - 2.8 + i * 0.14, 7.4 + i * 12]] as P2[], c: dk, rim: 0.25 }))];
       p.card([...post(-15), ...post(15), { p: [[-A * 0 - 34, 117], [104, 117], [104, 120], [15, 128], [-34, 121]].map(([x, y]) => [x * A, y] as P2), c: wood }, { p: circ(A * 86, 116, 4.4, 16), c: '#e23b2e', z: 0.6 }, { p: circ(A * 86, 116, 1.6, 10), c: rimC, rim: 0, z: 0.9 }, { p: circ(-A * 28, 116, 4.4, 16), c: '#e23b2e', z: 0.6 }, { p: circ(-A * 28, 116, 1.6, 10), c: rimC, rim: 0, z: 0.9 }], { s: HOIST, x: 0, face: 'line', trig: HOIST - 20, thick: 0.8 });
       // the rope, and the whole town and half the forest pulling on it
-      const cs = ['#4f7f8f', '#b9486a', '#d98a3d', '#6a4a90', '#c8503f', '#5a8f5a'], fl = B > 0 ? 1 : -1; void fl;
+      const cs = ['#4f7f8f', '#b9486a', '#d98a3d', '#6a4a90', '#c8503f', '#5a8f5a'];
       for (let i = 0; i < 13; i++) { const s = HOIST - 14 - i * 5.4; if (i % 5 === 3) p.card(i > 5 ? deer : fox, { s, x: B * 28, k: i > 5 ? 1.1 : 1.25, flip: -B, sway: 0.5 }); else p.card(folk(cs[i % 6], i % 3, -0.24, 1), { s, x: B * 28, k: 1.45, flip: -B, sway: 0.5 }); }
       p.card([{ p: [[8, 114], [8.5, 114], [70, 4.6], [90, 3.9], [90, 3.5], [70, 4.1]].map(([x, y]) => [x * B, y] as P2), c: '#ffe2a0', rim: 0.12 }], { s: HOIST - 6, x: B * 28, trig: HOIST - 10, h: 120 });
       await ctx.breathe(); p.mesh([s0, s0 + LONG + 60]);
@@ -231,9 +233,8 @@ const def: PassageDef = {
 
     // ---- the moon ----
     {
-      const g = new Group(), s = new Shape(), face = new Shape(), R = 1; void face; void R;
+      const g = new Group(), s = new Shape();
       const flatP = (p: P2[], z: number, c: string | Color, d = 0) => s.add(d ? new ExtrudeGeometry(toShape(p), { depth: d, bevelEnabled: false }) : new ShapeGeometry(toShape(p)), { p: [0, 0, z] }, typeof c === 'string' ? c : () => c);
-      for (const f of [0, Math.PI]) { void f; }
       flatP(circ(0, 0, 1.03, 40), -0.03, '#fff8e6', 0.05); flatP(circ(0, 0, 0.985, 40), 0.03, new Color(2.0, 1.62, 0.95)); for (const [x, y, q] of [[-0.55, 0.45, 0.17], [0.5, 0.58, 0.12], [0.66, -0.3, 0.15], [-0.35, -0.68, 0.12], [0.1, 0.8, 0.07], [-0.78, -0.1, 0.08]]) flatP(circ(x, y, q, 14), 0.035, new Color(1.6, 1.12, 0.56));
       const lid = (x: number) => { const o: P2[] = []; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI; o.push([x + Math.cos(a) * 0.16, 0.12 + Math.sin(a) * 0.1]); } for (let i = 8; i >= 0; i--) { const a = Math.PI + (i / 8) * Math.PI; o.push([x + Math.cos(a) * 0.13, 0.12 + Math.sin(a) * 0.065]); } return o; }; for (const x of [-0.3, 0.3]) flatP(lid(x), 0.04, '#6a3a3c'); flatP(move(lid(0), 0, -0.4, 0.9), 0.04, '#6a3a3c'); flatP(circ(-0.5, -0.12, 0.09, 12), 0.04, new Color(2.2, 1.0, 0.65)); flatP(circ(0.5, -0.12, 0.09, 12), 0.04, new Color(2.2, 1.0, 0.65));
       const mm = sky.matte({ side: DoubleSide }, { rim: 0, fogScale: 0.5, fragment: 'if (vColor.r > 1.3) gl_FragColor.rgb = vColor.rgb * (0.62 + 0.1 * kn(vKPos * 6.0));' }), disc = new Mesh(s.build(), mm); g.add(disc);
@@ -246,10 +247,10 @@ const def: PassageDef = {
       const v = new Vector3(), up = new Vector3(0, 1, 0), look = (o: { quaternion: { setFromAxisAngle(a: Vector3, b: number): unknown } }, s1: number) => { const f = tr.at(s1); o.quaternion.setFromAxisAngle(up, Math.atan2(-A * -f.fwd.z, -A * f.fwd.x)); };
       sp.onTick((_, t) => {
         const n = t.s; let ms = 0, mx = 0, my = 0, mr = 20, tilt = 0.12 * Math.sin(t.time * 0.7), stringTop = 200, show = true;
-        if (n < S(1) - 60) { const fall = smooth(S(0) + 215, S(0) + 330, n); ms = S(0) + 235; mx = 80; my = lerp(43, -26, fall * fall) + (1 - smooth(S(0) - 90, S(0) + 70, n)) * 150; mr = 17; tilt += fall * 1.4; stringTop = fall > 0.02 ? 0 : 200; }
+        if (n < S(1) - 60) { const fall = smooth(S(0) + 238, S(0) + 330, n); ms = S(0) + 235; mx = 80; my = lerp(35, -26, fall * fall) + (1 - smooth(S(0) - 90, S(0) + 70, n)) * 150; mr = 17; tilt += fall * 1.4; stringTop = fall > 0.02 ? 0 : 200; }
         else if (n < S(2) - 90) { ms = S(1) + 263; mx = 58; my = lerp(-24, 25, smooth(S(1) - 20, S(1) + 110, n)) + Math.sin(t.time) * 0.6; mr = 15; tilt = 0.35 + 0.06 * Math.sin(t.time * 1.3); stringTop = 0; if (n > S(1) + 340) my -= smooth(S(1) + 340, S(2) - 95, n) * 60; }
         else if (n < S(3) - 60) { ms = lerp(S(2) + 85, S(2) + 385, clamp((n - S(2) - 60) / 330)); mx = 50; my = lerp(-26, 9, smooth(S(2) + 10, S(2) + 120, n)) + Math.sin(t.time * 1.1) * 1.4 - 50 * smooth(S(2) + 365, S(3) - 65, n); mr = 15; tilt = 0.1 * Math.sin(t.time * 1.1 + 1); stringTop = 0; }
-        else { const k = smooth(HOIST - 160, HOIST - 5, n), free = smooth(HOIST + 5, HOIST + 160, n); ms = HOIST + Math.max(0, n - HOIST - 12) * smooth(HOIST + 12, HOIST + 40, n); mx = lerp(86, 124, free); my = lerp(-6, 41, k) + 9 * free + 26 * (smooth(S(3) - 20, S(3) + 90, n) - 1); mr = lerp(20, 27, k); stringTop = n < HOIST + 10 ? 116 : 0; }
+        else { const k = smooth(HOIST - 160, HOIST - 5, n), free = smooth(HOIST + 5, HOIST + 160, n); ms = HOIST + Math.max(0, n - HOIST - 12) * smooth(HOIST + 12, HOIST + 40, n) + 36 * free; mx = lerp(86, 124, free); my = lerp(-6, 41, k) + 9 * free + 26 * (smooth(S(3) - 20, S(3) + 90, n) - 1); mr = lerp(20, 27, k); stringTop = n < HOIST + 10 ? 116 : 0; }
         show = n > S(0) - 100; g.visible = show; const f = tr.offFlat(ms, A * mx, 0); g.position.set(f.x, f.y + PG + my, f.z); look(g, ms); g.rotateZ(tilt); g.scale.setScalar(mr);
         line.visible = show && stringTop > 0; if (line.visible) { line.position.set(f.x, f.y + PG + my + mr * 0.98, f.z); line.scale.set(14, Math.max(0.1, stringTop - my - mr), 14); }
         const sea2 = n > S(2) - 40 && n < S(3) - 60, top = n >= S(3) - 60; boat.visible = sea2; her.visible = sea2 || top;
@@ -266,7 +267,7 @@ const def: PassageDef = {
       // the lamp that is the sun here
       const l = new Shape(); l.cyl(62, 70, 14, { p: [0, 7, 0] }, '#1f5a52', 28).beam(new Vector3(0, 10, 0), new Vector3(70, 210, 0), 8, '#d9a94e').beam(new Vector3(70, 210, 0), new Vector3(-60, 330, 0), 8, '#d9a94e').ball(11, { p: [70, 210, 0] }, '#a87a34', 2);
       l.add(sheet(28, 6, (u, w, o) => { const a = u * 6.2832, q = 16 + w ** 1.4 * 74; o.set(Math.cos(a) * q, -w * 74, Math.sin(a) * q); }), { p: [-66, 336, 0], r: [0, 0, -0.35] }, '#2f7a6a').ball(24, { p: [-86, 284, 0] }, () => new Color(4, 2.9, 1.5), 2);
-      const lp = sp.mesh(l.build(), big, { p: at(S(1) + 200, A * 470), r: [0, A > 0 ? 0 : Math.PI, 0] }, S(1), 1500); void lp;
+      sp.mesh(l.build(), big, { p: at(S(1) + 200, A * 470), r: [0, A > 0 ? 0 : Math.PI, 0] }, S(1), 1500);
       const cone: Puff[] = [{ p: at(S(1) + 200, A * 390).add(new Vector3(0, 270, 0)), size: 230, a: 0.5, color: '#ffb260' }]; glow(sp, cone);
       // a cup of tea as big as a hill, and books like cliffs
       const cup = new Shape(); cup.lathe([[0.001, 0], [44, 0], [48, 6], [66, 40], [72, 108], [68, 108], [62, 44], [0.001, 90]], {}, (p) => (p.y > 60 && p.y < 72 ? '#e2492f' : '#f2e6da'), 36).torus(30, 7, { p: [B * 84, 60, 0], s: [1, 1.1, 1] }, '#f2e6da', 28).lathe([[0.001, -2], [96, 2], [104, 9], [92, 5], [0.001, 3]], {}, '#dfcfe0', 36);
@@ -282,9 +283,9 @@ const def: PassageDef = {
     }
     { const sN = 200, pos: number[] = [], idx: number[] = [], nor: number[] = [], cl: number[] = []; for (let i = 0; i <= sN; i++) { const s = 176 + ((L - 290) * i) / sN, f = tr.at(s); for (const [j, x] of [-HINGE - 1.5, -3, 3, HINGE + 1.5].entries()) { const q = tr.offFlat(s, x, 0); pos.push(q.x, f.p.y + PG - (j % 3 ? 0.1 : 0.5), q.z); nor.push(0, 1, 0); const c = new Color(j % 3 ? '#2f6a6a' : '#173a46'); cl.push(c.r, c.g, c.b); if (i && j) { const a = (i - 1) * 4 + j - 1; idx.push(a, a + 1, a + 4, a + 4, a + 1, a + 5); } } }
       const g = new BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', cl]] as [string, number[]][]) g.setAttribute(n, new Float32BufferAttribute(a, 3)); g.setIndex(idx); sp.mesh(g, sky.matte({ side: DoubleSide }, { rim: 0, grain: 0.7, grainSize: 0.5, glowVertex: 0.25 })); }
+    { const th = new Shape().box(5.2, 0.14, 0.42, {}, '#e9c98a').build(), l = []; for (let s = 180; s < L - 120; s += 5) { const f = tr.at(s); l.push({ p: f.p.clone().add(new Vector3(0, PG - 0.06, 0)), q: f.quat, at: s }); } sp.scatter(th, sky.matte({}, { rim: 0, glowVertex: 0.2 }), l, { reach: 420, group: 500 }); }
     // the binding rings
     { const g = new Shape().add(new TorusGeometry(HINGE, 0.24, 7, 24, Math.PI), {}, '#e8b95a').build(), m = sky.matte({}, { rim: 0.6, glowVertex: 0.25 }), l = []; for (let s = 200; s < L - 130; s += 96) for (const d of [0, 5]) { const f = tr.at(s + d); l.push({ p: f.p.clone().add(new Vector3(0, PG, 0)), q: f.quat, at: s }); } sp.scatter(g, m, l, { reach: 420, group: 400 }); }
-    const inkLid: Puff[] = []; void inkLid; void cloudMat; void bump; void col;
     sp.onTick((_, t) => { uS.value = t.s; for (const x of turns) x.u.value = smooth(x.a, x.b, t.s); });
     motes(sp, { count: low ? 130 : 260, size: 0.05, color: '#ffdca0', color2: '#fff4dc', box: 60, twinkle: 0.4, opacity: (u) => 0.7 * bump(0.06, 0.12, 0.88, 0.95, u), drift: [0.2, 0.12, 0.1] });
     Score.for(sp, { root: 55, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 5, 3, 4, 0, 2, 3, 4], tempo: 108, beats: 3, echo: 0.4, tune: [[4, 1], [7, 1], [9, 1], [8, 2], [7, 1], [5, 2], [4, 1], [2, 3], [3, 1], [5, 1], [7, 1], [6, 2], [4, 1], [7, 3]],

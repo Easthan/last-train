@@ -40,7 +40,7 @@ vec3 glimpse(float kind, float sd, vec2 p, vec2 a, float t){
   return c;
 }`;
 
-function archShape(w: number, h: number, seg = 10) { const s = new Shape2(), r = w / 2, y = h - r; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, y); s.absarc(0, y, r, 0, Math.PI, false); s.lineTo(-r, 0); void seg; return s; }
+function archShape(w: number, h: number) { const s = new Shape2(), r = w / 2, y = h - r; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, y); s.absarc(0, y, r, 0, Math.PI, false); s.lineTo(-r, 0); return s; }
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 const def: PassageDef = {
@@ -144,16 +144,17 @@ const def: PassageDef = {
 
     // The well: a round shaft of doors the line climbs around.
     const C = new Vector3(); { let n = 0; for (let s = W0 + 180; s < W1 - 180; s += 20) { C.add(tr.at(s).p); n++; } C.multiplyScalar(1 / n); }
-    const RAD = tr.at((W0 + W1) / 2).p.clone().setY(0).distanceTo(C.clone().setY(0)); let wi = 0;
+    let wi = 0;
     for (let s = W0 + 120; s < W1 - 40; s += low ? 66 : 58) { const y = tr.at(s).p.y; facade(K, beside(s, h * r.range(56, 76), -r.range(60, 80) - (y - C.y) * 0.2, 0.18, 0), 60, 170 + (wi++ % 3) * 26, s, r, { min: 6, wild: 0.4 }); }
     for (let i = 0; i < 9; i++) { const s = W0 + 150 + i * 80, x = h * r.range(18, 30), z = r.range(2.5, 6); const m = beside(s, x, r.range(-3, 3), 0.4, r.pick([0, 0.8, -0.7, Math.PI])); door(K, mul(m, S(z)), s, r); slab(K, mul(m, T(0, 1.05 * z, -0.35 * z)), 1.5 * z, 2.5 * z, 0.6 * z, s, '#fff1e0'); }
     await ctx.breathe();
 
+    for (let i = 0; i < 6; i++) { const s = W1 - 30 + i * 26, k = i % 2 ? 1 : -1; facade(K, beside(s, k * r.range(80, 120), -r.range(50, 75), 0.45), 56, r.range(100, 160), s, r, { min: 7, wild: 0.3 }); }
     // The nave: doors for giants.
-    const N0 = W1 + 150, navy: { s: number; k: number }[] = [];
+    const N0 = W1 + 150;
     for (let s = N0, i = 0; s < DOOR - 60; s += 92, i++) for (const k of [-1, 1]) {
       const m = beside(s, k * 66, -34, 0.22), z = 38 + 9 * smooth(0, 5, i); door(K, mul(m, T(0, 3, 0.1), S(z)), s, r, { kind: (i * 2 + (k > 0 ? 1 : 0) * 5 + ctx.seed) % KINDS, leaf: LEAF[(i * 3 + (k > 0 ? 4 : 0)) % 9] });
-      slab(K, mul(m, T(0, 75, -9)), 86, 150, 16, s, WALL[i % 6]); slab(K, mul(m, T(0, 152, -9)), 92, 4, 22, s, '#fff6e8'); navy.push({ s, k });
+      slab(K, mul(m, T(0, 75, -9)), 86, 150, 16, s, WALL[i % 6]); slab(K, mul(m, T(0, 152, -9)), 92, 4, 22, s, '#fff6e8');
       for (const x of [-1, 1]) for (let j = 0; j < 3; j++) { const zz = r.range(4.5, 6.5); door(K, mul(m, T(x * 35, 8 + j * 34 + r() * 8, 0.1), S(zz)), s + x * 10, r); }
     }
     // The end wall, with the last door cut out of it.
@@ -245,7 +246,6 @@ const def: PassageDef = {
       for (const [i, a] of by) { const ig = new InstancedBufferGeometry(); for (const n of Object.keys(g0.attributes)) ig.setAttribute(n, g0.attributes[n]); ig.setAttribute('aT', new InstancedBufferAttribute(new Float32Array(a.map((d) => d.at)), 1)); const im = new InstancedMesh(ig, m, a.length); im.frustumCulled = false;
         a.forEach((d, j) => { d.m.decompose(P, Q, V); const k = clamp(V.x * 0.38, 1.3, 7); im.setMatrixAt(j, mul(new Matrix4().compose(P, Q, new Vector3(1, 1, 1)), T(V.x * (j % 2 ? 0.62 : -0.62), -0.03 * V.x, V.x * 0.32), S(k))); }); sp.add(im, [i * 700, i * 700 + 700], 300); }
     }
-    void wi; void RAD;
 
     const veil: Puff[] = []; for (let i = 0; i < 26; i++) { const s = r.range(90, DOOR - 100); veil.push({ p: tr.offFlat(s, r.sign() * r.range(60, 150), r.range(-75, -45)), size: r.range(30, 52), a: s > W0 && s < W1 ? 0.18 : 0.5, color: '#f4e6ee' }); }
     puffs(sp, veil, { shade: '#a99bd0' });
