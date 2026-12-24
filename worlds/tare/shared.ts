@@ -59,7 +59,9 @@ export function hour<M extends Material>(m: M, o: HourOpts = {}): M {
       ${o.plain ? '' : `{ float far = smoothstep(260., 60., length(vTW - cameraPosition));
         float mo = tN(vTL*vec3(.55,.16,.55)) * .6 + tN(vTL*2.3) * .4 * far + .2 * (1.-far);
         diffuseColor.rgb *= .84 + .3 * mo;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72,.8,.78), smoothstep(.55,.9, tN(vTL*vec3(1.3,.07,1.3))) * .55 * step(abs(vTN.y), .5)); }`}
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72,.8,.78), smoothstep(.55,.9, tN(vTL*vec3(1.3,.07,1.3))) * .55 * step(abs(vTN.y), .5));
+        if (vTN.y > .9 && far > .01) { vec2 g = vTL.xz / 1.7; g.x += .5 * floor(mod(g.y, 2.)); vec2 gi = floor(g), gf = abs(fract(g) - .5), gw = fwidth(g); float ga = clamp(1. - max(gw.x, gw.y) * 2.5, 0., 1.) * far;
+          float jo = max(smoothstep(.5 - .018 - gw.x, .5 - .005, gf.x), smoothstep(.5 - .018 - gw.y, .5 - .005, gf.y)); diffuseColor.rgb *= 1. + ga * ((tH(vec3(gi, 3.)) - .5) * .15 - jo * .26); } }`}
       ${o.windows ? `if (abs(vTN.y) < .55) {
         vec2 tn = normalize(vTN.xz + 1e-5); float u = dot(vTL.xz, vec2(-tn.y, tn.x)), v = vTL.y; float face = floor(atan(tn.y, tn.x) * 4. + 20.);
         vec2 cell = vec2(2.6, 3.6), q = vec2(u, v) / cell, id = floor(q), f = fract(q) - .5; vec2 px = fwidth(q); float aa = clamp(1.4 - max(px.x, px.y) * 2.2, 0., 1.);

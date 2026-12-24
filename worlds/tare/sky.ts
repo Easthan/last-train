@@ -1,9 +1,9 @@
 /** Light that belongs to height: morning at the crowns, gold at the station, dusk below, night in the depths. */
 import { type EnvPreset, type EnvZone, smooth, type WorldContext } from '../../src/core';
 export const GOLD: Partial<EnvPreset> = {
-  zenith: '#3b8790', horizon: '#d8d3ae', ground: '#7f9a94', sunAzimuth: 305, sunElevation: 17, sunColor: '#ffcf8c', sunIntensity: 3.3, sunSize: 2.6, sunGlow: 0.5,
-  ambient: 1.25, skyLight: '#b9dcd8', groundLight: '#a8876a', fog: 0.0017, fogFalloff: 0.0018, fogBase: 0, fogMax: 0.97, clouds: 0.42, cloudColor: '#fff3da', cloudShade: '#8fb3b1', cloudScale: 1.3, cloudSpeed: 1.4,
-  stars: 0, aurora: 0, rain: 0, snow: 0, windX: 3, windZ: 1, rim: 0.55, exposure: 1.02, contrast: 1.07, saturation: 0.96, tint: '#fffaf0', shadowTint: '#6f8f98', bloom: 0.6, vignette: 0.38,
+  zenith: '#2f8794', horizon: '#efd3a0', ground: '#6f9a9a', sunAzimuth: 305, sunElevation: 17, sunColor: '#ffcf8c', sunIntensity: 4.1, sunSize: 2.6, sunGlow: 0.5,
+  ambient: 1.05, skyLight: '#b4d4e2', groundLight: '#a8876a', fog: 0.00125, fogFalloff: 0.0018, fogBase: 0, fogMax: 0.97, clouds: 0.42, cloudColor: '#fff3da', cloudShade: '#8fb3b1', cloudScale: 1.3, cloudSpeed: 1.4,
+  stars: 0, aurora: 0, rain: 0, snow: 0, windX: 3, windZ: 1, rim: 0.55, exposure: 1.02, contrast: 1.12, saturation: 1.02, tint: '#fffaf0', shadowTint: '#6f8f98', bloom: 0.6, vignette: 0.38,
 };
 const MORNING: Partial<EnvPreset> = { zenith: '#4f93c4', horizon: '#fbe6cf', ground: '#e9d8c6', sunElevation: 27, sunColor: '#fff0cf', sunIntensity: 3.6, ambient: 1.5, skyLight: '#cfe6f5', groundLight: '#d8c0a6', fog: 0.0012, clouds: 0.3, tint: '#fffdf8', shadowTint: '#8a93b4' };
 const DUSK: Partial<EnvPreset> = { zenith: '#23406f', horizon: '#c98572', ground: '#4a4668', sunElevation: 4, sunColor: '#ff9a62', sunIntensity: 2.0, sunGlow: 0.6, ambient: 1.05, skyLight: '#93a2d0', groundLight: '#7a5a64', fog: 0.0024, cloudColor: '#f2a688', cloudShade: '#4c5580', stars: 0.35, tint: '#fff2ec', shadowTint: '#5f6796', bloom: 0.8 };
