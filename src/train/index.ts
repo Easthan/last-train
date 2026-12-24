@@ -1,25 +1,58 @@
-/** Plain stand-in carriages with the right measurements. The train team replaces this file's insides. */
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3, DoubleSide } from 'three';
-import { CAR, carZ, matte, mergeGeometries, Physics, shiny, glow } from '../core';
+/** The Last Train itself: five carriages, their light, weather on the glass, motion and sound. See layout.ts for where things are. */
+import { BufferGeometry, Group, Matrix4, Mesh, Vector2, Vector3, Vector4, BoxGeometry, type ShaderMaterial } from 'three';
+import { CAR, carZ, clamp, damp, mergeGeometries, Physics, smooth } from '../core';
 import type { Game, TrainMotion, TrainSystem } from '../core/types';
 import type { Interactable } from '../core/space';
-export function createTrain(game: Game): TrainSystem {
-  const root = new Group(); root.name = 'train'; const cars: Group[] = [], physics = new Physics(), W = CAR.width / 2, H = CAR.height, L = CAR.length, paint = shiny('#5b1f2a', { roughness: 0.3, metalness: 0.25 }), wood = matte('#7d5535'), cloth = matte('#2f5a55'), roof = matte('#e7dcc4'), lamp = glow('#ffd9a0', 1.6), glass = new MeshStandardMaterial({ color: '#a9c4cc', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0.2, side: DoubleSide, depthWrite: false });
-  const doors: { m: Mesh; side: number; x: number }[] = []; const solid = new Group();
-  for (let i = 0; i < CAR.count; i++) {
-    const c = new Group(), ph = new Group(); ph.position.z = carZ(i); const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: typeof wood | typeof paint | typeof lamp, hard = true) => { const b = new Mesh(new BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; c.add(b); if (hard) { const k = new Mesh(b.geometry); k.position.copy(b.position); ph.add(k); } return b; };
-    box(CAR.width, 0.2, CAR.pitch, 0, -0.1, 0, wood); box(CAR.width, 0.12, CAR.pitch, 0, H - 0.4, 0, roof); box(CAR.width - 0.5, 0.25, L, 0, H - 0.2, 0, paint, false); box(2, 0.7, 4, 0, -0.75, 7, paint, false); box(2, 0.7, 4, 0, -0.75, -7, paint, false);
-    for (const s of [-1, 1]) { const x = s * (W - 0.08), d = CAR.doorWidth / 2, len = L / 2 - d; for (const e of [-1, 1]) { const z = e * (d + len / 2); box(0.12, 0.95, len, x, 0.475, z, paint); box(0.12, 0.55, len, x, 2.45, z, paint); for (let k = 0; k <= 4; k++) box(0.12, 1.3, 0.22, x, 1.55, e * (d + 0.11 + (k * (len - 0.22)) / 4), paint); const g = new Mesh(new BoxGeometry(0.02, 1.3, len), glass); g.position.set(x, 1.55, z); g.renderOrder = 5; c.add(g); const gp = new Mesh(g.geometry); gp.position.copy(g.position); ph.add(gp); }
-      const dm = box(0.1, 2.6, CAR.doorWidth, x, 1.35, 0, shiny('#7a2c38')); doors.push({ m: dm, side: s, x }); for (const z of [-7.5, -5, -2.7, 2.7, 5, 7.5]) { box(0.95, 0.45, 0.6, s * 0.95, 0.25, z, cloth); box(0.95, 0.95, 0.14, s * 0.95, 0.75, z + 0.3, cloth); } }
-    for (const e of [-1, 1]) { if ((i === 0 && e < 0) || (i === CAR.count - 1 && e > 0)) box(CAR.width, 2.7, 0.12, 0, 1.35, e * (CAR.pitch / 2 - 0.1), paint); else for (const s of [-1, 1]) box(0.9, 2.7, 0.12, s * 1.1, 1.35, (e * L) / 2 - e * 0.1, paint); }
-    for (const z of [-6, -2, 2, 6]) box(0.5, 0.05, 0.9, 0, H - 0.5, z, lamp, false); fuse(c, new Set(doors.map((d) => d.m))); cars.push(c); root.add(c); solid.add(ph);
-  }
-  solid.updateMatrixWorld(true); physics.add(solid, { tag: 'carpet' });
-  const board: Interactable = { at: new Vector3(0, 1.5, carZ(1) - 9.2), radius: 3, label: 'Read the route map', use: () => game.hud.toggleMap(), remove() {} };
-  return { root, cars, physics, interactables: [board], setDoors(side, open) { const s = side === 'left' ? -1 : 1; for (const d of doors) if (d.side === s) d.m.position.z = open * 1.5; for (const c of physics.colliders) { const b = c.box; const cx = (b.min.x + b.max.x) / 2; if (Math.sign(cx) === s && b.max.y - b.min.y > 2.5 && b.max.z - b.min.z > 1.5 && b.max.z - b.min.z < 1.7) c.enabled = open < 0.6; } }, update(_dt: number, _m: TrainMotion) {} };
+import { Geo } from './geo';
+import { anchors, type Anchor } from './layout';
+import { lightMask } from './openings';
+import { buildShell, gangway } from './shell';
+import { cabinMaterial, glassMaterial, guestMaterial, hullMaterial, live, noiseTexture, type Room } from './material';
+import { roomVolume } from './volume';
+import { ROOMS } from './cars';
+
+export interface TrainBody extends TrainSystem {
+  /** Named places in straight train space for passengers and carried things. */
+  anchors: Record<string, Anchor>;
+  /** Light a mesh of your own like the room it stands in. Uses vertex colours (paint()). */
+  guest(mesh: Mesh, car: number): Mesh;
 }
-/** One mesh per material in each carriage. */
-function fuse(car: Group, skip: Set<Mesh>) {
-  const by = new Map<unknown, Mesh[]>(); for (const m of car.children as Mesh[]) if (!skip.has(m)) by.set(m.material, [...(by.get(m.material) ?? []), m]);
-  for (const list of by.values()) { const gs = list.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); }), one = new Mesh(mergeGeometries(gs)!, list[0].material); one.castShadow = one.receiveShadow = list[0].castShadow; one.renderOrder = list[0].renderOrder; list.forEach((m) => m.removeFromParent()); car.add(one); }
+export function createTrain(game: Game): TrainBody {
+  const high = game.quality === 'high', root = new Group(); root.name = 'train'; const cars: Group[] = [], physics = new Physics(), rooms: Room[] = [], guests: ShaderMaterial[] = [], detailed: Mesh[][] = [], joints: ShaderMaterial[] = [];
+  live.uNoise.value = noiseTexture();
+  for (let i = 0; i < CAR.count; i++) {
+    const car = new Group(), plan = ROOMS[i], k = high ? 1 : 0.6, hull = new Geo(k), room = new Geo(k), glass = new Geo(k), walls: BufferGeometry[] = []; car.name = `car-${i}`; buildShell({ hull, room, glass, walls }, i, plan.trim); const shellEnd = room.mark(); plan.furnish(room, glass);
+    const lamps = Array.from({ length: 8 }, (_, n) => plan.lamps[n] ?? new Vector4()), r: Room = { mask: lightMask(i, high), vol: roomVolume(room, shellEnd), lamps, pal: plan.pal, wall: plan.wall, ceil: plan.ceil, ends: [i === 0 ? -10.2 : -10, i === CAR.count - 1 ? 10.2 : 10], high }; rooms.push(r);
+    const put = (g: Geo, m: ShaderMaterial, name: string) => { const o = new Mesh(g.build(), m); o.name = `${name}-${i}`; car.add(o); return o; };
+    const h = put(hull, hullMaterial(r), 'hull'), c = put(room, cabinMaterial(r), 'room'), w = put(glass, glassMaterial(r), 'glass'); h.castShadow = h.receiveShadow = c.receiveShadow = true; w.renderOrder = 6; detailed.push([c]);
+    if (i < CAR.count - 1) { const j = new Geo(k); gangway(j); const m = cabinMaterial(r), o = put(j, m, 'gangway'); o.receiveShadow = true; o.frustumCulled = false; joints.push(m); }
+    for (const s of room.solids) { const b = new BoxGeometry(s.max[0] - s.min[0], s.max[1] - s.min[1], s.max[2] - s.min[2]); b.translate((s.max[0] + s.min[0]) / 2, (s.max[1] + s.min[1]) / 2, (s.max[2] + s.min[2]) / 2); walls.push(b); }
+    physics.addGeometry(mergeGeometries(walls)!, new Matrix4().makeTranslation(0, 0, carZ(i)), { tag: 'carpet' }); cars.push(car); root.add(car); guests.push(guestMaterial(r));
+  }
+  const leaf = new BoxGeometry(0.12, 2.6, 1.66), leaves = ([-1, 1] as const).flatMap((s) => cars.map((_, i) => ({ s, c: physics.addGeometry(leaf, new Matrix4().makeTranslation(s * 1.48, 1.3, carZ(i))) })));
+  const board: Interactable = { at: new Vector3(0, 1.5, carZ(1) - 9.2), radius: 3, label: 'Read the route map', use: () => game.hud.toggleMap(), remove() {} };
+  const interactables = new Set<Interactable>([board]);
+
+  let roll = 0, lampAt = 0.3, swing = new Vector2(), swingV = new Vector2(), lastV = 0, t = 0, wet = 0, frost = 0, sway = 0; const flow = live.uFlow.value, glassW = live.uGlass.value, med = live.uMed.value, tmp = new Matrix4(), tmp2 = new Matrix4(), col = new Vector3();
+  return {
+    root, cars, physics, interactables, anchors: anchors(),
+    guest(mesh, car) { mesh.material = guests[car]; mesh.receiveShadow = true; return mesh; },
+    setDoors(side, open) { const e = smooth(0, 1, open); if (side === 'left') live.uDoor.value.x = e; else live.uDoor.value.y = e; const s = side === 'left' ? -1 : 1; for (const l of leaves) if (l.s === s) l.c.enabled = open < 0.6; },
+    update(dt, m: TrainMotion) {
+      const v = m.speed, env = m.env; t += dt; live.uT.value = t; live.uSpeed.value = damp(live.uSpeed.value, v, 3, dt); roll = (roll + (v * dt) / 0.46) % (Math.PI * 200); live.uRoll.value = -roll; live.uSlide.value = (live.uSlide.value + v * dt) % 100000; live.uBeat.value = (live.uBeat.value + dt * (0.5 + v * 0.09)) % (Math.PI * 200);
+      // Lamps wake as the world darkens.
+      const h = env.horizon, z = env.zenith, day = (h.r + h.g + h.b) * 0.22 + (z.r + z.g + z.b) * 0.12 + env.sun.intensity * (env.sunColor.r + env.sunColor.g + env.sunColor.b) * 0.05 * smooth(-3, 12, env.value('sunElevation')), want = 0.16 + 0.84 * (1 - smooth(0.16, 0.7, day)); lampAt = damp(lampAt, want, 1.1, dt); live.uLamp.value = lampAt * (1 + 0.012 * Math.sin(t * 23) + 0.02 * Math.sin(t * 1.7));
+      // Things that hang swing with the train.
+      const acc = clamp((v - lastV) / Math.max(dt, 1e-3), -6, 6); lastV = v; sway = damp(sway, Math.min(1, v / 22), 2, dt); const gx = Math.sin(t * 1.9) * 0.018 * sway + m.roll * 0.5, gz = acc * 0.045; swingV.x += ((gx - swing.x) * 26 - swingV.x * 1.5) * dt; swingV.y += ((gz - swing.y) * 26 - swingV.y * 1.5) * dt; swing.addScaledVector(swingV, dt); swing.clampLength(0, 0.5); live.uSwing.value.copy(swing);
+      // Glass: wet, frozen, misted or dusty, by what is outside.
+      const is = (k: string) => (m.medium === k ? 1 : 0); med.x = damp(med.x, is('sea') || is('deep'), 1.6, dt); med.y = damp(med.y, is('deep'), 1.6, dt); med.z = damp(med.z, is('space'), 1.2, dt); med.w = damp(med.w, is('under'), 1.2, dt);
+      const rain = clamp(env.value('rain')), snow = clamp(env.value('snow')); wet = damp(wet, rain * (1 - med.x), rain > wet ? 0.8 : 0.12, dt); frost = damp(frost, Math.max(snow * 0.85, med.z * 0.3), 0.35, dt); glassW.set(Math.max(wet, 0), frost, Math.max(wet * 0.35, frost * 0.4, med.x * 0.25), med.w * 0.7);
+      flow.x += dt * (0.55 + v * 0.09); flow.y = damp(flow.y, clamp(v * 0.085, 0, 3.2), 2, dt); if (flow.x > 4000) flow.x = 0;
+      // The body rides on its springs.
+      if (sway > 0.01) cars.forEach((c, i) => { const p = t * 1.55 + i * 1.9, q = t * 6.3 + i * 2.7; tmp.makeRotationZ((Math.sin(p) * 0.0035 + Math.sin(q) * 0.0007) * sway); tmp2.makeTranslation(Math.sin(p * 0.83 + 1) * 0.012 * sway, (Math.sin(q * 1.31) * 0.0025 + Math.sin(p * 1.7) * 0.004) * sway, 0); c.matrix.multiply(tmp).multiply(tmp2); c.matrixWorldNeedsUpdate = true; });
+      root.updateMatrixWorld(true); joints.forEach((j, i) => { (j.uniforms.uNext.value as Matrix4).copy(cars[i].matrixWorld).invert().multiply(cars[i + 1].matrixWorld); }); guests.forEach((g, i) => (g.uniforms.uCar.value as Matrix4).copy(cars[i].matrixWorld));
+      // Is the camera aboard? Then rooms are clear of the weather. Far away, rooms are not drawn at all.
+      const cam = game.camera.position; let best = 1e9, inn = false; cars.forEach((c, i) => { col.copy(cam).applyMatrix4(tmp.copy(c.matrixWorld).invert()); const d = Math.max(0, Math.abs(col.z) - 10.6, Math.abs(col.x) - 1.6, col.y - 3.2, -col.y - 0.2); best = Math.min(best, d); if (Math.abs(col.x) < 1.52 && col.y > -0.1 && col.y < 2.9 && Math.abs(col.z) < 10.8) inn = true; for (const o of detailed[i]) o.visible = d < 90; }); live.uIndoors.value = inn || game.player.aboard ? 1 : 0;
+    },
+  };
 }

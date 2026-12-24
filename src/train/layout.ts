@@ -5,7 +5,7 @@
 import { CAR, carZ } from '../core/trainspace';
 export type P3 = [number, number, number];
 export const CARS = ['lantern', 'saloon', 'dining', 'sleeper', 'garden'] as const;
-export const IN = { wall: 1.4, spring: 2.12, crown: 2.78, end: 10 } as const;
+export const IN = { wall: 1.4, spring: 2.28, crown: 2.78, end: 10 } as const;
 
 /** An opening in a side wall. side -1 left, 1 right. The arch rises from `spring` to `head`. */
 export interface Win { side: -1 | 1; z: number; w: number; sill: number; spring: number; head: number; tint?: 'fan' | 'port' }
@@ -15,7 +15,7 @@ export const WINDOWS: Win[][] = [
   [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.86, 1.62, 2.24, 'fan')),
   [-8.28, -5.5, -2.72, ...trio].flatMap((z) => both(z, 2.15, 0.92, 1.72, 2.22)).filter((w) => !(w.side === 1 && w.z > 3 && w.z < 8)),
   [...[-8.28, -5.5, -2.72, ...trio].map((z): Win => ({ side: -1, z, w: 1.9, sill: 0.9, spring: 1.7, head: 2.2 })), ...[-7.6, -3.45, 3.45, 7.6].map((z): Win => ({ side: 1, z, w: 1.5, sill: 0.95, spring: 1.6, head: 2.15 }))],
-  [-8.6, -6.6, -4.6, -2.6, 2.6, 4.6, 6.6, 8.6].flatMap((z) => both(z, 1.82, 0.62, 1.86, 2.2)),
+  [...[-8.6, -6.6, -4.6, -2.6, 2.6, 4.6, 6.6].flatMap((z) => both(z, 1.82, 0.62, 1.86, 2.2)), ...both(8.12, 0.86, 0.62, 1.86, 2.2)],
 ];
 
 export type SeatKind = 'armchair' | 'sofa' | 'chair' | 'stool' | 'bench' | 'bunk';
