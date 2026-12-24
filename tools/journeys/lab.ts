@@ -1,11 +1,14 @@
 // A test bench for journeys: opens one place, puts a stand-in train on its path and photographs the ride.
-import { ACESFilmicToneMapping, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import { CustomToneMapping, ShaderChunk, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { PLACES } from 'the-places';
 import { Shape } from '../../src/journeys/kit/geo';
+import { dress } from '../../src/journeys/dress';
 import type { Space } from '../../src/journeys/kit/space';
 
+// The same curve as the game's final pass (src/core/post.ts), without its bloom.
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 x ) { x = max(x, 0.0) * .82; return clamp((x*(2.35*x+.08))/(x*(2.2*x+.62)+.12),0.,1.); }');
 const R = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-R.toneMapping = ACESFilmicToneMapping; R.toneMappingExposure = 1; R.info.autoReset = false;
+R.toneMapping = CustomToneMapping; R.toneMappingExposure = 1; R.info.autoReset = false;
 document.body.append(R.domElement);
 const LEN = 20, CARS = 5;
 function carriage() {
@@ -28,6 +31,7 @@ const api = {
     const def = PLACES.find((p) => p.id === id); if (!def) throw new Error('no place ' + id);
     const t0 = performance.now(); let slice = performance.now(), worst = 0;
     sp = (await def.build({ seed, quality, breathe: async () => { worst = Math.max(worst, performance.now() - slice); await new Promise((r) => setTimeout(r)); slice = performance.now(); } }, { enter: (enter as never) ?? def.from[0], exit: (exit as never) ?? def.to[0] })) as Space;
+    dress(sp, { enter: (enter as never) ?? def.from[0], exit: (exit as never) ?? def.to[0] });
     worst = Math.max(worst, performance.now() - slice);
     train = new Group(); for (let i = 0; i < CARS; i++) train.add(new Mesh(cg, cm)); sp.scene.add(train);
     tt = 0;

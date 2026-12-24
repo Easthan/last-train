@@ -47,3 +47,9 @@ body{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",G
 .title h1{font-size:clamp(52px,11vw,132px);line-height:.92;letter-spacing:-.025em}.title p{font-style:italic;font-size:clamp(18px,2.4vw,24px)}
 @media(prefers-reduced-motion:reduce){.next{animation:none}.caption,.note,.prompt{transition:opacity .2s}}
 [data-check] .caption,[data-check] .notes{display:none}
+
+.dive{display:none;position:absolute;right:calc(108px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:70px;height:70px}.dive svg{width:36px;height:36px}[data-device=touch] .dive.on{display:grid}
+.action{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:none;gap:10px;align-items:center;min-height:46px;padding:9px 18px;border:0;border-radius:23px;background:#10131fc0;font-size:17px}.action.on{display:flex}.action kbd{font:600 13px/22px ui-sans-serif,system-ui,sans-serif;min-width:22px;text-align:center;border-radius:5px;background:var(--ink);color:var(--night)}
+[data-device=touch] .action{bottom:calc(116px + env(safe-area-inset-bottom))}[data-device=touch] .action kbd{display:none}.open .action,.open .dive{display:none!important}
+@media(orientation:portrait){.caption{bottom:33%}}
+@media(max-height:500px){.foot{padding-top:6px!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;flex-wrap:nowrap!important}.about h2{font-size:20px!important}.about p{font-size:14.5px!important}.about small{display:none}.menu.on{align-items:start}.box{gap:7px!important;padding:12px 0 18px!important;width:min(620px,90vw)!important}.box h2{display:none}.row{font-size:16px!important}.row input{height:26px!important}.keys{font-size:14px!important}.stop{width:90px}.stop span{font-size:13px}.rd{width:42px;height:42px}.menu{overflow:auto;touch-action:pan-y}}

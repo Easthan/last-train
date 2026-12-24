@@ -1,5 +1,5 @@
 // Falling Star: the train falls with a broken comet, burns, and comes out of the fire into silence over a country at dusk.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, IcosahedronGeometry, Mesh, Quaternion, SphereGeometry, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, IcosahedronGeometry, Mesh, Quaternion, ShaderMaterial, SphereGeometry, Vector3, Vector4 } from 'three';
 import { bump, cloudGeo, cloudMat, col, fbm, flock, lerp, motes, noise3, PassageDef, Pose, Puff, puffs, rng, Score, seam, sheet, Shape, smooth, Space, Track, warp } from '../kit';
 
 // The country below, drawn by rays: a real distance down, with a horizon that curves while the train is still high.
@@ -163,6 +163,7 @@ const def: PassageDef = {
       });
       // puffs follows its mesh only through this shift
       (halo.material as unknown as { vertexShader: string }).vertexShader = (halo.material as unknown as { vertexShader: string }).vertexShader.replace('vec3 c = aP.xyz', 'vec3 c = modelMatrix[3].xyz + aP.xyz');
+      { const m = halo.material as ShaderMaterial; m.fragmentShader = m.fragmentShader.replace('vec4(col, a)', 'vec4(col, a * pow(1.0 - min(1.0, kFog * 90.0), 2.0))'); }
     }
 
     // Down here the clouds are real: lit from below the edge of the world, then all around.

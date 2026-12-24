@@ -1,7 +1,9 @@
 // The Long Dive: past a drowned fairground whose wheel still turns, under the skin of the sea, and down into a cathedral of kelp.
 import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import { bump, col, fbm, flock, lerp, motes, noise2, PassageDef, Pose, Puff, puffs, rng, Score, seam, Shape, sheet, smooth, Space, terrain, Track, tube } from '../kit';
-import { AVOID, caustic, shafts, shoals, trainUniforms, water } from './parts/deepwater';
+import { bump, col, fbm, flock, lerp, motes, noise2, PassageDef, Pose, rng, Score, seam, Shape, sheet, smooth, Space, terrain, Track, tube } from '../kit';
+import { AVOID, caustic, glows, shafts, shoals, trainUniforms, water } from './parts/deepwater';
+
+type Glow = { p: Vector3; size: number; a: number; color: string };
 
 const def: PassageDef = {
   id: 'the-dive', title: 'The Long Dive', from: ['sea', 'land', 'sky'], to: ['deep'], seconds: 66,
@@ -27,7 +29,7 @@ const def: PassageDef = {
     });
     const sky = sp.sky;
     const sea = water(sp, {
-      y: Y, a: A - 130, b: dip + 260, cross: dip + 24, foam: 0.8, deep: '#12455a', shallow: '#3fa394', reach: [0, u(nave) * L + 200],
+      y: Y, a: A - 130, b: dip + 260, cross: dip + 24, foam: 0.8, veil: (x) => 1 - smooth(0.004, 0.05, x), deep: '#12455a', shallow: '#3fa394', reach: [0, u(nave) * L + 200],
       below: [
         { u: 0, top: '#48b89a', horizon: '#127a78', bottom: '#052f3c', glow: '#d8ffb0', glowSize: 6, glowAmount: 0.4, sun: wetSun, sunColor: '#e6ffc4', sunLight: 1.9, disc: 0, hemi: 0.95, hemiSky: '#9ff0d0', hemiGround: '#1c5a5c', fog: 0.0062, clouds: 0, stars: 0, mist: 0 },
         { u: u(dip) + 0.03 }, { u: u(nave), top: '#5fae62', horizon: '#0f5f56', bottom: '#052a30', fog: 0.0074, sunLight: 2.0, hemi: 0.75, glow: '#d8f088', glowAmount: 0.55 },
@@ -55,7 +57,7 @@ const def: PassageDef = {
 
     // The wheel. Half in the evening, half in the sea, and it has never been told to stop.
     const iron = sky.matte({ side: 2 }, { rim: 0.35, grain: 0.7, grainSize: 2.2, fragment: `{ float dry = smoothstep(${(Y - 1).toFixed(1)}, ${(Y + 4).toFixed(1)}, vKW.y); gl_FragColor.rgb *= mix(vec3(0.62, 1.05, 0.9), vec3(1.0), dry); } ${wet}` });
-    const lamp = sky.matte({}, { rim: 0, glowVertex: 1.0, fogScale: 0.6 });
+    const lamp = sky.matte({}, { rim: 0, glowVertex: 1.0, fogScale: 0.85 });
     const R = 80, N = 22, hubS = dip + 45, wf = tr.at(hubS), side = V(-wf.fwd.z, 0, wf.fwd.x).multiplyScalar(-hand).normalize();
     const hub = wf.p.clone().addScaledVector(side, 104); hub.y = Y + 14;
     const wq = new Quaternion().setFromUnitVectors(V(0, 0, 1), side.clone().applyAxisAngle(V(0, 1, 0), hand * 0.22).negate());
@@ -65,7 +67,9 @@ const def: PassageDef = {
     {
       const s = new Shape(), b = new Shape(), P = (a: number, d: number, z: number) => V(Math.cos(a) * d, Math.sin(a) * d, z);
       for (const z of [-3.4, 3.4]) { s.torus(R, 0.75, { p: [0, 0, z] }, rust, 90).torus(R * 0.86, 0.4, { p: [0, 0, z] }, rust, 70).torus(R * 0.36, 0.45, { p: [0, 0, z] }, rust, 40); }
+      await ctx.breathe();
       for (let i = 0; i < N; i++) {
+        if (i % 6 === 5) await ctx.breathe();
         const a = (i / N) * Math.PI * 2, c = ((i + 0.5) / N) * Math.PI * 2, e = ((i + 1) / N) * Math.PI * 2;
         for (const z of [-3.4, 3.4]) { s.beam(P(a, 4, z * 1.5), P(a, R, z), 0.42, rust); s.beam(P(a, R * 0.86, z), P(c, R, z), 0.34, rust).beam(P(c, R, z), P(e, R * 0.86, z), 0.34, rust); }
         s.beam(P(a, R, -3.4), P(a, R, 3.4), 0.5, rust); s.beam(P(a, R * 0.36, -3.4), P(a, R * 0.86, 3.4), 0.24, rust);
@@ -73,7 +77,7 @@ const def: PassageDef = {
         for (let k = 1; k < 6; k++) if ((i * 3 + k) % 7 < 5) b.ball(0.42, { p: P(a, R * (0.36 + k * 0.1), 4.2) }, '#ffd58a', 0);
       }
       s.cyl(4.4, 4.4, 15, { r: [Math.PI / 2, 0, 0] }, rust, 20).torus(5.6, 0.6, { p: [0, 0, 7] }, '#e2b45c', 24); b.ball(2.2, { p: [0, 0, 8.4] }, '#ffc460', 1);
-      spin.add(newMesh(s, iron), newMesh(b, lamp));
+      await ctx.breathe(); spin.add(newMesh(s, iron), newMesh(b, lamp)); await ctx.breathe();
       const l = new Shape(); for (const z of [-9.5, 9.5]) for (const x of [-34, 34]) { l.beam(V(0, 0, z), V(x, -104, z * 1.9), 2.2, rust); for (let i = 1; i < 6; i++) l.beam(V(x * i / 6, -104 * i / 6, z * (1 + 0.15 * i)), V(-x * i / 6, -104 * i / 6, z * (1 + 0.15 * i)), 0.6, rust); }
       wheel.add(newMesh(l, iron));
     }
@@ -113,7 +117,7 @@ const def: PassageDef = {
       const post = new Shape().cyl(0.22, 0.3, 11, { p: [0, 0, 0] }, '#35524e', 6).torus(1.1, 0.12, { p: [0, 5.4, 0] }, '#35524e', 12), glow = new Shape().ball(0.85, { p: [-1.1, 4.6, 0] }, '#ffb64a', 1).ball(0.85, { p: [1.1, 4.6, 0] }, '#ffb64a', 1), pl: Pose[] = [];
       for (let q = 110; q < A + 130; q += 46) for (const k of [-1, 1]) { const p = tr.offFlat(q + (k > 0 ? 0 : 23), k * 17, 0); p.y = Y + 0.2 + noise2(q, k) * 2.4; pl.push({ p, r: [r.range(-0.1, 0.1), Math.atan2(tr.at(q).fwd.x, tr.at(q).fwd.z), r.range(-0.12, 0.12)] }); }
       const [m1] = sp.scatter(post.build(), iron, pl), [m2] = sp.scatter(glow.build(), lamp, pl); sp.onTick((_, t) => { m1.visible = m2.visible = t.s < dip + 150; });
-      const halo: Puff[] = pl.map((p) => ({ p: (p.p as Vector3).clone().add(V(0, 4.8, 0)), size: 5, a: 0.16, color: '#ff8a2c' })); puffs(sp, halo, { add: true, s: [0, dip + 60], reach: 0, drift: 0, near: 0.1 });
+      const halo: Glow[] = pl.map((p) => ({ p: (p.p as Vector3).clone().add(V(0, 4.8, 0)), size: 6, a: 0.45, color: '#ff8a2c' })); glows(sp, halo, [0, dip + 60]);
     }
     await ctx.breathe();
 
@@ -129,8 +133,8 @@ const def: PassageDef = {
       for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283; b.ball(0.42, { p: [Math.cos(a) * 17, 13.2, Math.sin(a) * 17] }, i % 2 ? '#ffc45a' : '#ff7a52', 0); if (i % 4 === 0) for (let k = 0; k < 4; k++) b.ball(0.3, { p: [Math.cos(a) * (14 - k * 3), 15.8 + k * 1.3, Math.sin(a) * (14 - k * 3)] }, '#ffe09a', 0); }
       const wake = { value: 0 }, bm = sky.matte({}, { rim: 0, fogScale: 0.5, uniforms: { uWake: wake }, head: 'uniform float uWake;', fragment: 'gl_FragColor.rgb = vColor.rgb * mix(0.15, 3.0, uWake);' });
       const car = new Group(); car.position.copy(p); car.rotation.z = 0.07; const turn = new Group(); car.add(turn); turn.add(newMesh(s, iron), newMesh(b, bm)); sp.add(car, [A, nave + 60], 0);
-      const gl = puffs(sp, [{ p: p.clone().add(V(0, 9, 0)), size: 26, a: 0.34, color: '#ff9a4a' }], { add: true, s: [cS - 170, nave], reach: 0, drift: 0, near: 0.05 }); 
-      sp.onTick((_, t) => { wake.value = smooth(cS - 170, cS - 95, t.s); turn.rotation.y = hand * (t.time * 0.25 + smooth(cS - 170, cS + 200, t.s) * 5); gl.visible = gl.visible && wake.value > 0.3; });
+      glows(sp, [{ p: p.clone().add(V(0, 9, 0)), size: 34, a: 0.6, color: '#ff9a4a' }], [cS - 170, nave], wake);
+      sp.onTick((_, t) => { wake.value = smooth(cS - 170, cS - 95, t.s); turn.rotation.y = hand * (t.time * 0.25 + smooth(cS - 170, cS + 200, t.s) * 5); });
     }
     await ctx.breathe();
 
@@ -142,20 +146,23 @@ const def: PassageDef = {
         vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz; vec3 av = avoid(w, 9.0) * aLeaf; transformed += transpose(mat3(instanceMatrix)) * av * 0.6; }`,
       fragment: `{ float back = pow(max(dot(-kV, kSunDir) * 0.5 + 0.5, 0.0), 2.0); gl_FragColor.rgb += vColor.rgb * mix(vec3(1.0, 0.75, 0.3), vec3(0.7, 0.9, 0.35), back) * kSunColor * (0.14 + 1.1 * back) * vLeaf * (0.35 + 0.65 * smoothstep(${(Y - 150).toFixed(1)}, ${(Y - 30).toFixed(1)}, vKW.y)); gl_FragColor.rgb *= 0.8 + 0.4 * kn(vec3(vKPos.x * 1.5, vKPos.y * 0.6, vKPos.z * 1.5)); }`,
     });
-    const kelp = (H: number, bend: number, stems: number, blades: number, len: number, seed: number) => {
+    const kelp = async (H: number, bend: number, stems: number, blades: number, len: number, seed: number) => {
+      await ctx.breathe();
       const q = rng(seed), s = new Shape(), leafAt: number[] = [];
       const push = (g: Parameters<Shape['add']>[0], c: Parameters<Shape['add']>[2], leaf: boolean) => { s.add(g, {}, c); const n = s.parts[s.parts.length - 1].getAttribute('position').count; for (let i = 0; i < n; i++) leafAt.push(leaf ? 1 : 0); };
       for (let k = 0; k < stems; k++) {
+        if (k) await ctx.breathe();
         const a0 = (k / stems) * 6.283, curve = (t: number) => { const y = t * H, b = smooth(0.55, 1, t) ** 1.3, w = (stems > 1 ? 2.5 : 0) * (1 - t * 0.4) + 0.8 * smooth(0.12, 0, t); return V(Math.cos(a0 + t * 9) * w + bend * b + Math.sin(t * 5 + seed) * 1.6, y - Math.abs(bend) * 0.35 * b * b, Math.sin(a0 + t * 9) * w + Math.cos(t * 4 + seed) * 1.6); };
         push(tube(Array.from({ length: 12 }, (_, i) => curve(i / 11)), (t) => (stems > 1 ? 1.05 : 0.7) * (1 - t * 0.65) + 0.9 * smooth(0.06, 0, t), { seg: 16, ring: 5 }), (p) => col('#6d5a24', '#a9a23c', p.y / H), false);
         for (let i = 0; i < blades; i++) {
+          if (i % 24 === 23) await ctx.breathe();
           const t = 0.1 + 0.9 * ((i + q()) / blades) ** 0.85, c = curve(t), a = i * 2.4 + k, up = q.range(0.7, 2.6), l = len * q.range(0.6, 1.3) * (1.1 - 0.3 * t), w = l * q.range(0.055, 0.09), dx = Math.cos(a), dz = Math.sin(a), hue = q(), cl = col('#4f5a1c', hue > 0.7 ? '#b8752a' : '#7f8a30', q()).multiplyScalar(0.8 + 0.35 * t);
           push(sheet(1, stems > 1 && blades > 55 ? 5 : 3, (u0, v, o) => { const x = (u0 - 0.5) * 2, wd = w * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.06)) ** 0.7, d = l * v; o.set(c.x + dx * d * 0.62 - dz * x * wd, c.y + d * up - 0.28 * l * v * v * (up + 0.9) + Math.abs(x) * wd * 0.35 + Math.sin(v * 11 + i) * 0.18 * x, c.z + dz * d * 0.62 + dx * x * wd); }), () => cl, true);
         }
       }
-      const g = s.build(); g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(leafAt), 1)); return g;
+      await ctx.breathe(); const g = s.build(); g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(leafAt), 1)); return g;
     };
-    const H = 118, NB = low ? 60 : 104; const arch = kelp(H, 30, 3, NB, 11, 1); await ctx.breathe(); const arch2 = kelp(H * 0.94, 32, 3, NB >> 1, 14, 2); await ctx.breathe(); const lone = kelp(H * 0.8, 3, 1, low ? 30 : 46, 11, 3); await ctx.breathe();
+    const H = 118, NB = low ? 60 : 84; const arch = await kelp(H, 30, 3, NB, 11, 1); await ctx.breathe(); const arch2 = await kelp(H * 0.94, 32, 3, NB * 0.55 | 0, 14, 2); await ctx.breathe(); const lone = await kelp(H * 0.8, 3, 1, low ? 30 : 40, 11, 3); await ctx.breathe();
     const L1: (Pose & { at: number })[] = [], L2: typeof L1 = [], L3: typeof L1 = [], n0 = nave - 190;
     for (let s = n0, i = 0; s < out + 70; s += 46, i++) for (const k of [-1, 1]) for (const row of [0, 1, 2]) {
       const f = tr.at(s), p = tr.offFlat(s + row * 23, k * ([33, 74, 122][row] + 5 * noise2(i, k + row * 9)), 0); if (tr.near(p.x, p.z).d < 27) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 1; const inward = V(-f.fwd.z, 0, f.fwd.x).multiplyScalar(-k);
@@ -201,12 +208,12 @@ const def: PassageDef = {
 
     // The promenade goes on along the seabed, lamps still lit, as far as the trees; tents lean where the tide left them.
     {
-      const post = new Shape().cyl(0.3, 0.45, 15, { p: [0, 7.5, 0] }, '#35524e', 6).torus(1.2, 0.16, { p: [0, 15.2, 0] }, '#35524e', 12), glow = new Shape().ball(0.95, { p: [-1.2, 14.4, 0] }, '#ffb64a', 1).ball(0.95, { p: [1.2, 14.4, 0] }, '#ffb64a', 1), pl: Pose[] = [], halo: Puff[] = [], s = new Shape();
-      for (let q = dip + 130, i = 0; q < out + 40; q += 41, i++) for (const k of [-1, 1]) { if (r() < (q > nave ? 0.45 : 0.15)) continue; const p = tr.offFlat(q, k * 21, 0); p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 0.5; pl.push({ p, r: [r.range(-0.12, 0.12), Math.atan2(tr.at(q).fwd.x, tr.at(q).fwd.z), r.range(-0.16, 0.16)] }); halo.push({ p: p.clone().add(V(0, 14.6, 0)), size: 7, a: 0.3, color: '#ff9a3c' }); }
-      const range: [number, number] = [dip, out + 150]; sp.scatter(post.build(), iron, pl)[0].userData.k = 1; sp.scatter(glow.build(), lamp, pl); puffs(sp, halo, { add: true, s: range, reach: 0, drift: 0, near: 0.1 });
-      for (let i = 0; i < 16; i++) { const q = lerp(dip + 90, nave - 160, i / 15), k = i % 2 ? 1 : -1, d = r.range(38, 90), p = tr.offFlat(q, k * d, 0), R0 = r.range(7, 14), th = i % 3 ? '#cf4a3c' : '#2f8c8c'; p.y = floor(p.x, p.z, tr.near(p.x, p.z)); const tilt: [number, number, number] = [r.range(-0.2, 0.2), r() * 6, r.range(-0.2, 0.2)], c = (w: Vector3) => (Math.floor(Math.atan2(w.z - p.z, w.x - p.x) * 7 / Math.PI + 14) % 2 ? '#d8ccae' : th); if (tr.dist(p.clone().add(V(-hand * 0, 9, 0))) < 24) continue;
+      const post = new Shape().cyl(0.3, 0.45, 15, { p: [0, 7.5, 0] }, '#35524e', 6).torus(1.2, 0.16, { p: [0, 15.2, 0] }, '#35524e', 12), glow = new Shape().ball(0.95, { p: [-1.2, 14.4, 0] }, '#ffb64a', 1).ball(0.95, { p: [1.2, 14.4, 0] }, '#ffb64a', 1), pl: Pose[] = [], halo: Glow[] = [], s = new Shape();
+      for (let q = dip + 130, i = 0; q < out + 40; q += 41, i++) for (const k of [-1, 1]) { if (r() < (q > nave ? 0.45 : 0.15)) continue; const p = tr.offFlat(q, k * 21, 0); p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 0.5; pl.push({ p, r: [r.range(-0.12, 0.12), Math.atan2(tr.at(q).fwd.x, tr.at(q).fwd.z), r.range(-0.16, 0.16)] }); halo.push({ p: p.clone().add(V(0, 14.6, 0)), size: 9, a: 0.5, color: '#ff9a3c' }); }
+      const range: [number, number] = [dip, out + 150]; sp.scatter(post.build(), iron, pl)[0].userData.k = 1; sp.scatter(glow.build(), lamp, pl); glows(sp, halo, range);
+      for (let i = 0; i < 16; i++) { const q = lerp(dip + 90, nave - 160, i / 15), k = i % 2 ? 1 : -1, d = r.range(38, 90), p = tr.offFlat(q, k * d, 0), R0 = r.range(7, 14), th = i % 3 ? '#cf4a3c' : '#2f8c8c'; p.y = floor(p.x, p.z, tr.near(p.x, p.z)); const tilt: [number, number, number] = [r.range(-0.2, 0.2), r() * 6, r.range(-0.2, 0.2)], c = (w: Vector3) => (Math.floor(Math.atan2(w.z - p.z, w.x - p.x) * 7 / Math.PI + 14) % 2 ? '#e8dcbe' : th); if (tr.dist(p.clone().add(V(-hand * 0, 9, 0))) < 24) continue;
         s.cyl(R0, R0 * 1.04, 7, { p: p.clone().add(V(0, 3, 0)), r: tilt }, c, 28).cone(R0 * 1.12, R0 * 1.1, { p: p.clone().add(V(0, 6.4 + R0 * 0.55, 0)), r: tilt }, c, 28); }
-      sp.mesh(s.build(), iron, {}, [A, nave + 100], 0);
+      sp.mesh(s.build(), sky.matte({ side: 2 }, { rim: 0.25, grain: 0.3, grainSize: 5, fragment: `gl_FragColor.rgb *= vec3(0.8, 1.0, 0.92) * (0.75 + 0.35 * kn(vKW * vec3(0.7, 0.12, 0.7))); ${wet}` }), {}, [A, nave + 100], 0);
     }
     // Blue dusk: pale bells drift up out of the dark, the first lights of what lies below.
     {
@@ -215,6 +222,15 @@ const def: PassageDef = {
       const jm = sky.matte({ side: 2, transparent: true, depthWrite: false }, { rim: 0, vertex: `{ float ph = instanceMatrix[3][0] * 0.3 + kTime * 1.6; float k = 1.0 + 0.13 * sin(ph + position.y * 1.2); transformed.xz *= k; transformed.y += sin(ph) * 0.12; transformed.x += sin(kTime * 0.8 + position.y * 1.4 + ph) * 0.12 * max(0.0, -position.y); }`, fragment: '{ float e = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 1.6); gl_FragColor.rgb = vColor.rgb * (0.35 + 1.5 * e); gl_FragColor.a = 0.25 + 0.7 * e; }' }), jl: Pose[] = [];
       for (let i = 0; i < 26; i++) { const x = r.range(out + 70, L - 95), k = i % 2 ? 1 : -1, z = r.range(2.5, 9); jl.push({ p: tr.offFlat(x, k * (z * 1.4 + r.range(12, 70)), r.range(-22, 26)), s: z, r: [r.range(-0.3, 0.3), q() * 6, r.range(-0.3, 0.3)] }); }
       const [j] = sp.scatter(s.build(), jm, jl); sp.onTick((_, t) => { j.visible = t.s > out - 150; });
+    }
+
+    { // coral has moved into the fairground
+      const s = new Shape(), q = rng(12), tint = ['#e8604a', '#f0a04a', '#c8508a', '#e8d070', '#7a5ac0'];
+      s.add(tube([V(-2.6, -0.6, 0), V(-1, 1, 0.4), V(1.2, 0.9, -0.3), V(2.8, -0.8, 0.2)], (t) => 1.5 - Math.abs(t - 0.5), { seg: 8, ring: 7 }), {}, '#5f5a4c');
+      for (let i = 0; i < 16; i++) { const a = q() * 6.28, d = q() * 2.6, h = q.range(1.2, 4.2); s.cone(q.range(0.22, 0.5), h, { p: [Math.cos(a) * d, 0.8 + h * 0.4, Math.sin(a) * d * 0.6], r: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] }, tint[i % 3], 5); }
+      for (const [x, a] of [[-2, 0.3], [1.6, -0.5]]) s.add(sheet(8, 5, (u0, v, o) => { const t = (u0 - 0.5) * 2.3; o.set(x + Math.sin(t) * v * 3.4, 0.6 + Math.cos(t) * v * 3.8 * (0.9 + 0.1 * Math.cos(u0 * 25)), a + Math.sin(u0 * 9) * 0.25 * v); }), {}, x < 0 ? '#c8508a' : '#f0a04a');
+      const cl: (Pose & { at: number })[] = []; for (let i = 0; i < (low ? 50 : 84); i++) { const x = r.range(dip + 40, out + 40), p = at(x, r.sign() * r.range(13, 95), 0); if (tr.near(p.x, p.z).d < 12) continue; p.y = floor(p.x, p.z, tr.near(p.x, p.z)) - 0.3; cl.push({ p, r: [0, r() * 6, 0], s: r.range(0.7, 2.1), at: x }); }
+      sp.scatter(s.build(), sky.matte({ side: 2 }, { rim: 0.3, grain: 0.4, grainSize: 1.5, fragment: `gl_FragColor.rgb += vColor.rgb * 0.12; ${wet}` }), cl, { reach: 230, group: 160 });
     }
 
     // Gulls over the fair.
