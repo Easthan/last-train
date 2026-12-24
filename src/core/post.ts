@@ -16,7 +16,7 @@ export class Post {
     float l2=dot(c,vec3(.299,.587,.114)); c+= (shade-.5)*.11*(1.-smoothstep(0.,.55,l2));
     c=mix(vec3(.45),c,g.y); vec2 q=v-.5; q.x*=mix(1.,res.x/res.y,.35); c*=1.-fx.x*smoothstep(.25,.95,length(q)*1.25);
     c=clamp(c,0.,1.); c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
-    c+=(r(gl_FragCoord.xy+fx.y)-.5)*.018; gl_FragColor=vec4(c,1.); }`, { t: { value: null }, b: { value: null }, g: { value: [1, 1, 1, 0.5] }, tint: { value: new Color() }, shade: { value: new Color() }, fx: { value: [0.3, 0, 0] }, res: { value: new Vector2(1, 1) } });
+    c+=(r(gl_FragCoord.xy+fx.y)-.5)*.011; gl_FragColor=vec4(c,1.); }`, { t: { value: null }, b: { value: null }, g: { value: [1, 1, 1, 0.5] }, tint: { value: new Color() }, shade: { value: new Color() }, fx: { value: [0.3, 0, 0] }, res: { value: new Vector2(1, 1) } });
   constructor(private r: WebGLRenderer, private quality: Quality) { this.quad = new Mesh(new PlaneGeometry(2, 2), this.final); this.quad.frustumCulled = false; this.scene.add(this.quad); }
   resize(w: number, h: number) {
     if (this.target?.width === w && this.target.height === h) return; this.free();
