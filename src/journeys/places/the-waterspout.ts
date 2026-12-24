@@ -41,7 +41,7 @@ const def: PassageDef = {
     const last = out === 'deep' ? [{ u: 1 }] : out === 'under' ? [{ u: u(L - 330) }, { u: u(L - 250), ...DARK }, seam('under', 0.975), seam('under', 1)] : [{ u: u(L - 260), top: '#081238', horizon: '#40568e' }, seam('sky', 0.975), seam('sky', 1)];
     const sp = new Space(ctx, tr, {
       keys: [seam(ends.enter, 0), seam(ends.enter, 0.02), ...above, ...last],
-      speed: [[0, 46], [u(c0), 47], [u(sIn), 50], [u(sIn + 200), 46], [u(lit), 45], [u(sOut), 52], [u(sOut + 200), 48], [1, 44]],
+      speed: [[0, wet ? 54 : 46], [u(c0), wet ? 54 : 47], [u(sIn), 50], [u(sIn + 200), 46], [u(lit), 45], [u(sOut), 52], [u(sOut + 200), 48], [1, 44]],
       rails: [[0, wet ? 'water' : 'none'], [u(150), 'none']],
       weather: [{ u: 0 }, { u: u(200), rain: 0.7 }, { u: u(sIn - 60), rain: 1, spray: 0.4 }, { u: u(sIn), rain: 1, spray: 1 }, { u: u(sIn + 120), spray: 0.15 }, { u: u(sOut - 60), spray: 0.3 }, { u: u(sOut), spray: 1, rain: 0.6 }, { u: u(sOut + 130), spray: 0.1 }, ...(out === 'deep' ? [{ u: u(dive - 40), spray: 0.4 }, { u: u(dive + 30), bubbles: 1 }, { u: 1, bubbles: 0.2 }] : [{ u: 1 }])],
     });
@@ -73,7 +73,7 @@ const def: PassageDef = {
         c = mix(c, kSky(Q), clamp(smoothstep(0.45, 1.0, e) * 0.8 + uCalm * 0.35, 0.0, 1.0)); col = vec4(c, 1.0);`,
     });
     // Canyon walls: towers of cloud shoulder to shoulder, with gaps where the last light comes in.
-    { const tw = [tower(ctx.seed, low ? 6 : 9)]; await ctx.breathe(); tw.push(tower(ctx.seed + 3, low ? 6 : 9)); await ctx.breathe();
+    { await ctx.breathe(); const tw = [tower(ctx.seed, low ? 8 : 9)]; await ctx.breathe(); tw.push(tower(ctx.seed + 3, low ? 8 : 9)); await ctx.breathe();
       const near: (Pose & { at?: number })[][] = [[], []], k0 = wet ? 330 : 95;
       for (let s = k0; s < sIn - 40; s += low ? 100 : 80) for (const k of [-1, 1]) {
         const gap = k === -hand ? noise2(s * 0.011, 4 + ctx.seed) > 0.52 : false, d = r.range(125, 185), f = tr.at(s).p.y; let y = f - r.range(130, 190);
@@ -81,6 +81,7 @@ const def: PassageDef = {
         for (let i = 0; i < n; i++) { const z = r.range(48, 74) * (1 - i * 0.05), p = tr.offFlat(s + r.range(-20, 20), k * (d + r.range(-14, 26) + (i > 2 ? -26 : 0)), 0); p.y = y; y += z * 1.05; if (p.distanceTo(C) < 60 || Math.hypot(p.x - C.x, p.z - C.z) < R0 + 95 || tr.dist(p) < z * 1.5 + 14) continue; near[r() < 0.5 ? 0 : 1].push({ p, s: [z * 1.3, z * 1.15, z * 1.3], r: [0, r() * 6.3, 0], at: s }); canyon.push({ p, at: s }); }
       }
       for (let g = 0; g < 2; g++) sp.scatter(tw[g], storm, near[g], { group: 700, reach: 700 });
+      await ctx.breathe();
       // far thunderheads that close the horizon
       const far: Pose[] = []; for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = r.range(850, 1400), z = r.range(90, 170), p = V(C.x + Math.cos(a) * d, Y + r.range(150, 300), C.z + Math.sin(a) * d); if (V(Math.cos(a), 0, Math.sin(a)).dot(wv) > 0.55 || tr.dist(p) < z * 2 + 40) continue; far.push({ p, s: [z * 1.4, z * r.range(1.2, 1.9), z * 1.4], r: [0, r() * 6, 0] }); }
       sp.scatter(tower(ctx.seed + 9, low ? 5 : 7), storm, far);
@@ -100,6 +101,7 @@ const def: PassageDef = {
       const ce = sp.mesh(g, m, { p: [C.x, TOP, C.z] }); ce.renderOrder = -5; sp.onTick(() => { ce.visible = calm.value < 0.99; });
     }
 
+    await ctx.breathe();
     // The spout itself.
     const SEG = 8.6, NP = 6, rad = (i: number) => 8.2 - i * 0.62, LAMP = 5 + NP * SEG + 5.2, KI = 1.4;
     const beam = { value: V(1, 0, 0) }, lamp = { value: 0 }, OM = 0.3 * -hand; // it turns the way the train does, a little slower
@@ -137,7 +139,9 @@ const def: PassageDef = {
     { const s = new Shape(), IR = 34, edge = (t: number) => IR * (1 + 0.16 * fbm(Math.cos(t) * 1.6, Math.sin(t) * 1.6, ctx.seed, 3)), hill = (x: number, z: number) => 2.4 * smooth(26, 4, Math.hypot(x, z)) + 0.7 * fbm(x * 0.08, z * 0.08, 5, 3);
       s.add(sheet(56, 12, (a, v, o) => { const t = -a * 6.2832, k = edge(t) * v; o.set(Math.cos(t) * k, hill(Math.cos(t) * k, Math.sin(t) * k) - 1.4 * smooth(0.9, 1, v), Math.sin(t) * k); }), {}, (p) => col('#5f9a4a', '#b6cf62', noise2(p.x * 0.2, p.z * 0.2)).lerp(new Color('#e8d79a'), smooth(IR * 0.86, IR, Math.hypot(p.x, p.z)) * 0.7));
       s.add(sheet(56, 16, (a, v, o) => { const t = a * 6.2832, k = edge(-t) * (1 - v) ** 0.62 * (1 + 0.24 * fbm(Math.cos(t) * 2.4, Math.sin(t) * 2.4, v * 3, 3)); o.set(Math.cos(t) * k, -1.2 - v * 44 * (0.85 + 0.3 * noise2(Math.cos(t) * 2 + 4, Math.sin(t) * 2)), Math.sin(t) * k); }), {}, (p) => { const b = p.y / 4 + noise2(p.x * 0.1, p.z * 0.1) * 2; return col('#5a4a58', '#c98f66', b - Math.floor(b)).multiplyScalar(0.8 + 0.3 * noise3(p.x * 0.4, p.y * 0.4, p.z * 0.4)); });
+      await ctx.breathe();
       for (let i = 0; i < 26; i++) { const t = r() * 6.28, k = r.range(5, 24), y = -8 - (24 - k) * 1.2, p = V(Math.cos(t) * k, y, Math.sin(t) * k); s.add(tube([p, p.clone().add(V(r.range(-2, 2), -7, r.range(-2, 2))), p.clone().add(V(r.range(-4, 4), -r.range(12, 24), r.range(-4, 4)))], (q) => 0.45 * (1 - q * 0.9), { seg: 6, ring: 4 }), {}, '#6a4a3a'); }
+      await ctx.breathe();
       // plinth of the lighthouse
       s.cyl(9.6, 11, 3.2, { p: [0, 3, 0] }, '#a79a94', 24).cyl(9.9, 9.9, 0.5, { p: [0, 4.7, 0] }, '#d8c9b4', 24);
       // keeper's cottage, chimney, garden wall, washing, table, blossom tree, jetty, sheep
@@ -145,6 +149,7 @@ const def: PassageDef = {
         const hot = () => new Color(3, 1.7, 0.7); for (const e of [-2.6, 2.6]) for (const k of [-1, 1]) { s.box(1.7, 1.8, 0.1, at(e, 2.7, k * 3.02), hot); s.box(2, 0.2, 0.3, at(e, 1.6, k * 3.05), '#5b7f86'); lampOn.push({ p: at(e, 2.7, k * 3.4).p.multiplyScalar(K).add(base), size: 5, a: 0.7, color: '#ffb35c' }); } s.box(1.5, 3, 0.14, at(0, 1.5, 3.03), '#3f7f86').box(1.5, 3, 0.14, at(0, 1.5, -3.03), '#3f7f86'); };
       cot(20, 9, 0.5);
       const tx = -19, tz = 9, ty = hill(tx, tz); s.add(tube([V(tx, ty - 0.5, tz), V(tx + 1, ty + 3.6, tz), V(tx - 0.6, ty + 7.5, tz + 0.8)], (q) => 0.9 * (1 - q * 0.5), { seg: 8, ring: 6 }), {}, '#5a3a34'); for (let i = 0; i < 13; i++) s.ball(r.range(1.7, 3), { p: [tx + r.range(-4.6, 4), ty + r.range(6.5, 11.5), tz + r.range(-4, 4)] }, (p) => col('#e8709a', '#ffe3e6', smooth(-1.5, 2, p.y - ty - 8.5) * 0.7 + 0.3 * noise3(p.x, p.y, p.z)), 1); for (let i = 0; i < 40; i++) s.box(0.35, 0.05, 0.35, { p: [tx + r.range(-6, 6), ty + 0.1 + r.range(-0.2, 0.2), tz + r.range(-6, 6)] }, '#ffc4d2');
+      await ctx.breathe();
       for (const x of [-9, 2]) s.cyl(0.12, 0.12, 4, { p: [x, hill(x, 24) + 1.8, 24] }, '#6a4a36', 5); s.beam(V(-9, 5, 24), V(2, 5, 24), 0.05, '#e8e0d0'); ['#f4efe4', '#5fa3b8', '#f4efe4', '#d8563f', '#f0c24a'].forEach((c, i) => s.box(1.5, 1.9 - (i % 2) * 0.6, 0.06, { p: [-7.6 + i * 1.95, 4 + (i % 2) * 0.3, 24] }, c));
       s.cyl(1.2, 1.2, 0.12, { p: [-5, 2.7, -20] }, '#f4efe4', 12).cyl(0.12, 0.3, 1.1, { p: [-5, 2.1, -20] }, '#6a4a36', 6); for (const e of [-1, 1]) s.box(0.7, 0.12, 0.7, { p: [-5 + e * 2, 2.1, -20] }, '#8a5a3a').box(0.1, 1.2, 0.7, { p: [-5 + e * 2.35, 2.6, -20] }, '#8a5a3a'); s.ball(0.22, { p: [-5, 3, -20] }, '#5fa3b8', 1); s.ball(0.4, { p: [-3, 2.5, -20], s: [1, 0.8, 1.4] }, '#e88a3a', 1).ball(0.24, { p: [-3, 2.9, -20.5] }, '#e88a3a', 1); // the cat has the other chair
       for (let i = 0; i < 6; i++) { const t = 3.4 + i * 0.32, k = r.range(17, 27), x = Math.cos(t) * k, z = Math.sin(t) * k, y = hill(x, z), q = r() * 6; s.ball(0.95, { p: [x, y + 1.1, z], r: [0, q, 0], s: [1.45, 1, 1] }, '#f6f0e4', 1).ball(0.42, { p: [x + Math.cos(q) * 1.4, y + 1.5, z - Math.sin(q) * 1.4] }, '#3a3034', 1); for (const a of [-0.5, 0.5]) for (const b of [-0.3, 0.3]) s.box(0.16, 0.8, 0.16, { p: [x + a, y + 0.3, z + b] }, '#3a3034'); }
