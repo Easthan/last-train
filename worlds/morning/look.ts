@@ -1,0 +1,90 @@
+/** The one material the whole terminus is painted with, and the sky the lamps pour. Waking, lamp light and window light all happen here, so they cost no draw calls. */
+import { BackSide, Color, DoubleSide, Mesh, MeshLambertMaterial, ShaderMaterial, SphereGeometry, Vector4 } from 'three';
+import { SKY_GLSL } from '../../src/core';
+import { LAMP_COLORS, SKIES } from './skies';
+import { PIVOTS } from './lamps';
+
+const six = <T,>(f: (i: number) => T) => Array.from({ length: 6 }, (_, i) => f(i));
+export const makeUniforms = () => ({
+  /** x z of the lamp, radius the waking has reached, 0..1 strength */
+  uWake: { value: six((i) => new Vector4(PIVOTS[i][0], PIVOTS[i][2], -40, 0)) },
+  uLampA: { value: six((i) => new Vector4(PIVOTS[i][0], PIVOTS[i][1] + 1, PIVOTS[i][2], 0)) },
+  uLampB: { value: six((i) => new Vector4(PIVOTS[i][0], PIVOTS[i][1] + 1, PIVOTS[i][2], 0)) },
+  uLampC: { value: six((i) => new Color(LAMP_COLORS[i])) },
+  uZen: { value: six((i) => new Color(SKIES[i].zenith)) }, uHor: { value: six((i) => new Color(SKIES[i].horizon)) },
+  uPour: { value: six(() => 0) }, uDome: { value: 0.6 }, uDawn: { value: 0 }, uT: { value: 0 }, uAny: { value: 0 }, uShelter: { value: 0 },
+});
+export type U = ReturnType<typeof makeUniforms>;
+
+const DOME = /* glsl */ `
+uniform vec3 uZen[6], uHor[6]; uniform float uPour[6]; uniform float uDome;
+float mn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+vec4 mDome(vec3 d){
+  float az = atan(d.x, -d.z) * 0.95492966, e = clamp(d.y, 0.0, 1.0);
+  float wob = (mn(vec2(az*2.6, e*2.2)) - .5) * .5 + (mn(vec2(az*7.0+9., e*5.0)) - .5) * .16;
+  vec3 c = vec3(0.0); float W = 0.0;
+  for (int i = 0; i < 6; i++) { if (uPour[i] <= 0.0) continue;
+    float a = abs(mod(az - float(i) + 3.0, 6.0) - 3.0) + wob * (1.0 - .75*smoothstep(.85,1.,e));
+    float w = smoothstep(0.74, 0.30, a);
+    float fall = 1.02 - uPour[i] * 1.2 + (mn(vec2(az*9.0, 3.0+float(i))) - .5) * .22 + a * .12;
+    float f = smoothstep(fall - .03, fall + .10, e), edge = f * (1.0 - smoothstep(fall + .08, fall + .26, e)) * (1.0 - smoothstep(.75, 1.0, uPour[i]));
+    float streak = .82 + .36 * mn(vec2(az*14.0, e*2.0 + float(i)*7.));
+    vec3 k = mix(uHor[i], uZen[i], 1.0 - pow(1.0 - e, 2.4)) * streak; c += (k + uHor[i] * edge * 1.5) * w * f; W += w * f; }
+  float al = clamp(W, 0.0, 1.0); return vec4(W > 1e-4 ? c / max(W, .0001) : vec3(0.), al);
+}`;
+
+const VERT_PARS = `attribute vec2 kind; varying vec3 vWP, vLP, vWN; varying vec2 vK; varying float vIH;\n#include <common>`;
+const VERT_POS = `#include <begin_vertex>
+  vec4 mwp = vec4(transformed, 1.0); vec3 mwn = objectNormal; vIH = 0.0;
+  #ifdef USE_INSTANCING
+    mwp = instanceMatrix * mwp; mwn = mat3(instanceMatrix) * mwn; vIH = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5);
+  #endif
+  mwp = modelMatrix * mwp; vWP = mwp.xyz; vWN = normalize(mat3(modelMatrix) * mwn); vLP = position; vK = kind;`;
+const FRAG_PARS = `#include <common>
+varying vec3 vWP, vLP, vWN; varying vec2 vK; varying float vIH;
+uniform vec4 uWake[6], uLampA[6], uLampB[6]; uniform vec3 uLampC[6]; uniform float uDawn, uT, uAny;
+float mh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float awake(vec2 p, float h){ float w = 0.0; for (int i = 0; i < 6; i++) if (uWake[i].w > 0.0) w = max(w, smoothstep(0.0, 5.0, uWake[i].z - distance(p, uWake[i].xy) - h * 34.0)); return w; }`;
+const FRAG_COLOR = `#include <color_fragment>
+  vec3 mGlow = vec3(0.0); float kd = vK.x + 0.5; vec3 wn = normalize(vWN);
+  { vec2 q = abs(wn.y) > .7 ? vWP.xz : vec2(vWP.x + vWP.z, vWP.y); diffuseColor.rgb *= .78 + .28 * mn(q * .45) + .18 * mn(q * 2.3); }
+  if (kd > 5.0 && kd < 6.0) { // a carriage side: its windows are drawn here
+    if (abs(vLP.x) > 1.45 && vLP.y > 1.9 && vLP.y < 3.35) { float z = vLP.z / 1.62, cell = floor(z), f = fract(z), aa = clamp(fwidth(z) * 1.6, 0.0, 1.0);
+      float mz = smoothstep(.12, .17, f) * smoothstep(.88, .83, f), my = smoothstep(2.05, 2.12, vLP.y) * smoothstep(3.2, 3.12, vLP.y), m = mix(mz, .68, aa) * my; if (abs(cell + .5) < 1.0) m = 0.0;
+      float h = mh(vec2(cell + sign(vLP.x) * 9.0, vIH * 91.0)), on = awake(vWP.xz, mix(h, .5, aa)) * mix(step(.2, h), .8, aa);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .016, .03), m); mGlow += m * on * mix(vec3(1.5, .74, .26), vec3(1.55, 1.08, .6), h) * (1.0 - .72 * uDawn) * (.85 + .15 * sin(uT * (1. + h) + h * 40.)); } }
+  else if (kd > 1.0 && kd < 2.0) { float on = awake(vWP.xz, vK.y) * step(.06, vK.y); mGlow += diffuseColor.rgb * on * 1.5 * (1.0 - .7 * uDawn); diffuseColor.rgb = mix(vec3(.015, .02, .035), diffuseColor.rgb, on * .3); }
+  else if (kd > 2.0 && kd < 3.0) { float on = awake(vWP.xz, fract(vIH + vK.y) * .4); float lid = smoothstep(on * 1.5 - .25, on * 1.5 - .35, abs(vLP.y - 1.75) / .3); mGlow += vec3(1.9, 1.45, .8) * lid * on * (1. - .4 * uDawn); diffuseColor.rgb = mix(diffuseColor.rgb * .4, vec3(.9, .8, .6), lid * on); }
+  else if (kd > 4.0 && kd < 5.0) mGlow += diffuseColor.rgb * vK.y;`;
+const FRAG_EMIT = `#include <emissivemap_fragment>
+  { vec3 lamp = vec3(0.0), V = normalize(cameraPosition - vWP); float isRail = step(3.0, kd) * step(kd, 4.0);
+    if (uAny > 0.0) for (int i = 0; i < 6; i++) { if (uLampA[i].w <= 0.0) continue; vec3 a = uLampA[i].xyz, ab = uLampB[i].xyz - a; float t = clamp(dot(vWP - a, ab) / max(dot(ab, ab), .01), 0.0, 1.0); vec3 L = a + ab * t - vWP; float d2 = dot(L, L); L /= sqrt(d2) + .001;
+      vec3 A = a + vec3(0., 1.6, 0.) - vWP; float da = dot(A, A); A /= sqrt(da) + .001; float nl = max(dot(wn, L) * (gl_FrontFacing ? 1. : -1.), 0.0) * .8 + .2, na = max(dot(wn, A) * (gl_FrontFacing ? 1. : -1.), 0.0) * .85 + .15;
+      vec3 H = normalize(A + V); float sp = isRail * pow(max(1.0 - abs(H.z), 0.0) * max(H.y, 0.0), 1.0) * 2.0;
+      lamp += uLampC[i] * uLampA[i].w * ((nl * .55) / (1.0 + d2 * .10) + (na * 1.5 + sp * 3.) / (1.0 + da * .013)); }
+    totalEmissiveRadiance += diffuseColor.rgb * lamp + mGlow;
+    if (isRail > .5) { float fr = pow(1.0 - max(dot(V, vec3(0., 1., 0.)), 0.0), 3.0); vec3 R = reflect(-V, vec3(0., 1., 0.)); totalEmissiveRadiance += (ltHorizon * (.25 + 1.1 * fr) + ltSunColor * pow(max(dot(R, ltSunDir), 0.0), 24.0) * 1.6 + lamp * .22) * smoothstep(.2, .7, wn.y); } }`;
+const FRAG_FOG = `#ifdef USE_FOG
+    { float d = length(vLtRel); vec3 dir = vLtRel / max(d, 1e-4); float k = max(ltFog.y, 1e-5), a = k * (cameraPosition.y - ltFog.z), b = k * vLtRel.y;
+      float integ = exp(-clamp(a, -4.0, 40.0)) * (abs(b) > 1e-3 ? (1.0 - exp(-clamp(b, -30.0, 40.0))) / b : 1.0), f = min(1.0 - exp(-ltFog.x * d * min(integ, 30.0)), ltFog.w);
+      vec3 sd = normalize(vec3(dir.x, max(dir.y, -0.02), dir.z)); vec3 sky = ltSkyColor(sd); vec4 dm = mDome(sd); sky = mix(sky, dm.rgb * uDome, dm.a * step(.001, uDome) * min(uDome * 1.6, 1.0));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, sky, f); }
+  #endif`;
+export function sleeping(u: U): MeshLambertMaterial {
+  const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <begin_vertex>', VERT_POS);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_PARS + DOME).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <emissivemap_fragment>', FRAG_EMIT).replace('#include <fog_fragment>', FRAG_FOG);
+  };
+  m.customProgramCacheKey = () => 'morning-sleeping'; return m;
+}
+/** The poured sky, behind everything. */
+export function makeDome(u: U): Mesh {
+  const m = new ShaderMaterial({
+    side: BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { ...u },
+    vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.999998; }`,
+    fragmentShader: `${SKY_GLSL}\nvarying vec3 vD; uniform float uT; ${DOME}\nvoid main(){ vec3 d = normalize(vD); vec4 c = mDome(vec3(d.x, max(d.y, 0.0), d.z)); float a = c.a * min(uDome * 1.6, 1.0) * smoothstep(-.12, .02, d.y); vec3 q = floor(d * 150.); float r = fract(sin(dot(q, vec3(12.98, 78.23, 37.7))) * 43758.5); c.rgb += vec3(1.,.95,.85) * step(.9975, r) * smoothstep(.45, .1, length(fract(d * 150.) - .5)) * (.6 + .4 * sin(uT * 2. + r * 9e3)) * smoothstep(.15, .5, d.y) * 1.4; gl_FragColor = vec4(c.rgb * uDome, a); }`,
+  });
+  const s = new Mesh(new SphereGeometry(1, 48, 24), m); s.frustumCulled = false; s.renderOrder = -10; s.name = 'poured sky'; return s;
+}
