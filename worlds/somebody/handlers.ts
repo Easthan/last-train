@@ -11,15 +11,15 @@ import type { Built, Node, Post, World } from './parts';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z), SHO = 25, L1 = 21, L2 = 23, HANDOFF = 3.4, UP = V(0, 1, 0);
 /** Where each plate is, and what its signpost says. */
-export const PLATE: Record<Node, P3> = { station: [-26, 0, -24], stacks: [-150, 0, -60], attempts: [-318, 0, 78], pit: [352, -62, -52], orchard: [104, 0, 196], body: [-86, 0, -300] };
+export const PLATE: Record<Node, P3> = { station: [-58, 0, -28], stacks: [-150, 0, -60], attempts: [-318, 0, 78], pit: [352, -62, -52], orchard: [104, 0, 196], body: [-86, 0, -300] };
 const NAMES: Record<Node, string> = { station: 'the station', stacks: 'the Stacks', attempts: 'the Attempts', pit: 'the Pit', orchard: 'the Orchard', body: 'Somebody' };
 /** Machines on each leg, from the first node to the second. `t` marks a throw to the next one. */
 const LEGS: { a: Node; b: Node; h: [number, number, 't'?][] }[] = [
-  { a: 'station', b: 'stacks', h: [[-50, -44], [-112, -76]] },
+  { a: 'station', b: 'stacks', h: [[-80, -42], [-124, -72]] },
   { a: 'stacks', b: 'body', h: [[-142, -92, 't'], [-122, -222], [-98, -272]] },
   { a: 'attempts', b: 'stacks', h: [[-300, 52], [-246, 18, 't'], [-172, -36]] },
-  { a: 'pit', b: 'station', h: [[338, -40], [286, -22, 't'], [168, -46], [106, -52, 't'], [14, -58]] },
-  { a: 'orchard', b: 'station', h: [[88, 178], [52, 138, 't'], [44, 34], [18, -22]] },
+  { a: 'pit', b: 'station', h: [[338, -40], [286, -22, 't'], [170, -30], [118, 20], [72, 76], [36, 126, 't'], [-56, 110], [-66, 58], [-68, 6]] },
+  { a: 'orchard', b: 'station', h: [[84, 174], [38, 168, 't'], [-60, 160], [-104, 118], [-108, 60], [-98, 4]] },
 ];
 interface H { base: Vector3; yaw: number; hop: boolean; turn: number }
 interface Leg { a: Node; b: Node; hs: H[]; pts: Vector3[] }
@@ -108,7 +108,7 @@ export async function build(w: World): Promise<Built & { post: Post }> {
         if (Math.abs(ctx.player.yaw - lastYaw) + Math.abs(ctx.player.pitch - lastPitch) > 0.0004) handsOff = 2.6; else handsOff -= dt;
         if (handsOff <= 0) { const f = 1 - Math.exp(-0.9 * dt); locate(tr.segs, Math.min(tr.total, tr.t + 3.2), look); look.y -= 5; look.sub(ride); let dy = Math.atan2(-look.x, -look.z) - ctx.player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); ctx.player.yaw += dy * f; ctx.player.pitch += (clamp(Math.atan2(look.y, Math.hypot(look.x, look.z)), -0.45, 0.25) - ctx.player.pitch) * f; }
         lastYaw = ctx.player.yaw; lastPitch = ctx.player.pitch; ctx.player.position.copy(ride); ctx.player.velocity.set(0, 0, 0); if (si !== lastSeg) { if (lastSeg >= 0) { chime(ride, [0, 3, 10, 7][si % 4]); if (!s.h) { sfx.hit({ cutoff: 500, dur: 1.6, attack: 0.5, gain: 0.35, q: 0.5 }); } } lastSeg = si; } whoosh += dt; }
-      if (tr.t >= tr.total) { trips.splice(i, 1); if (tr.obj) { tr.obj.removeFromParent(); tr.obj.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); }); } if (tr.player) { lastSeg = -1; ctx.player.frozen = false; ctx.player.teleport(plateV(tr.to)); chime(ride, 12); } tr.done?.(); }
+      if (tr.t >= tr.total) { trips.splice(i, 1); if (tr.obj) { tr.obj.removeFromParent(); tr.obj.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); }); } if (tr.player) { lastSeg = -1; ctx.player.frozen = false; ctx.player.teleport(plateV(tr.to), tr.to === 'station' ? [-50, 60, -400] : tr.to === 'body' ? [-50, 26, -400] : [tr.to === 'pit' ? 356 : tr.to === 'attempts' ? -420 : tr.to === 'orchard' ? 150 : -200, plateV(tr.to).y + 9, tr.to === 'pit' ? -112 : tr.to === 'attempts' ? 140 : tr.to === 'orchard' ? 230 : -112]); chime(ride, 12); } tr.done?.(); }
     }
     for (let i = 0; i < n; i++) {
       const h = all[i], q = reachOf[i], c = crateAt.get(h)!, seg = c.segs[c.i], total = Math.ceil(c.segs.length / 2 + 1) * T; void total; const ph = (((clockT - c.i * (T / 2)) % T) + T) % T; // carrying for the first half, going back for more in the second

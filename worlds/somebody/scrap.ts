@@ -12,7 +12,7 @@ type G = BufferGeometry; const V = (x: number, y: number, z: number) => new Vect
 
 /** Ground that belongs to somebody else. */
 export const taken = (x: number, z: number, pad = 0) => nearLine(x, z, 11 + pad) || Math.hypot(x - AT.stacks[0], z - AT.stacks[2]) < 105 + pad || Math.hypot(x + 400, z - 130) < 150 + pad || Math.hypot(x - PIT.x, z - PIT.z) < 165 + pad || Math.hypot(x - 150, z - 230) < 80 + pad || Math.hypot(x + 50, z + 385) < 120 + pad
-  || (x > -52 - pad && x < 6 + pad && z > -14 - pad && z < 122 + pad) || [[-26, -24], [-150, -60], [-318, 78], [222, -60]].some(([a, b]) => Math.hypot(x - a, z - b) < 14 + pad);
+  || (x > -52 - pad && x < 6 + pad && z > -14 - pad && z < 122 + pad) || [[-58, -28], [-26, -24], [-150, -60], [-318, 78], [222, -60]].some(([a, b]) => Math.hypot(x - a, z - b) < 14 + pad);
 const seg = (x: number, z: number, a: [number, number], b: [number, number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const walked = (x: number, z: number, d: number) => QUEUES.some((q) => q.some((p, i) => i > 0 && seg(x, z, q[i - 1], p) < d)) || CIRCLES.some(([a, b, R]) => Math.hypot(x - a, z - b) < R + 2.6);
 const h = height;

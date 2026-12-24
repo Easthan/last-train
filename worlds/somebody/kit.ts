@@ -48,6 +48,8 @@ export interface PlateOpts {
   missing?: number; open?: (u: number, v: number) => boolean;
   colors?: readonly ColorRepresentation[]; color?: (u: number, v: number, r: Rng) => ColorRepresentation | null;
   /** Chance that a panel spans two cells. */
+  /** False leaves out the inner face: for double-sided skins. */
+  back?: boolean;
   wide?: number; edge?: ColorRepresentation;
   /** Build only the panels that would have been missing: the same surface, finished. */
   invert?: boolean;
@@ -68,7 +70,7 @@ export function plates(f: (u: number, v: number, out: Vector3) => void, o: Plate
     const up = lift + k1 * lift * 0.9; for (let k = 0; k < 4; k++) { top[k].copy(q[k]).addScaledVector(n, up); low[k].copy(q[k]).addScaledVector(n, up - th); }
     c.set(col).offsetHSL(-0.012 + k2 * 0.024, 0, -0.05 + k3 * 0.085); t.copy(c).lerp(edge, 0.08 + k4 * 0.22); // grime gathers at the lower edge
     tri(top[0], top[1], top[2], t, t, c); tri(top[0], top[2], top[3], t, c, c); if (fine || th > 0.3) for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; tri(top[k], low[k], low[m], edge); tri(top[k], low[m], top[m], edge); }
-    t.copy(edge).lerp(c, 0.3); if (!fine) continue; tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
+    t.copy(edge).lerp(c, 0.3); if (!fine || o.back === false) continue; tri(low[0], low[2], low[1], t); tri(low[0], low[3], low[2], t);
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
 }
