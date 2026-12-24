@@ -10,7 +10,7 @@ const crown = (r: number) => r * 1.13 + 1.3, rAt = (z: number) => 19 * Math.pow(
 export const TOP = new Vector3(0, crown(132), 566);
 /** One arch: smooth inside, a waveform outside, thin at the edges like a blade. */
 function arch(r: number, k: number, seg: number): BufferGeometry {
-  const rnd = rng(k + 90), n = seg, amp = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return (0.25 + 0.75 * Math.pow(Math.abs(Math.sin(u * Math.PI * (5 + k * 1.5) + k)), 2)) * (0.35 + 0.65 * rnd()); }), P: number[] = [], C: number[] = [], I: number[] = [], w = 2.2 + r * 0.055, a0 = -0.16, a1 = Math.PI + 0.16, deep = new Color('#1c63ac'), mid = new Color('#48b4d6'), tip = new Color('#c6f2ff'), c = new Color();
+  const rnd = rng(k + 90), n = seg, amp = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return (0.25 + 0.75 * Math.pow(Math.abs(Math.sin(u * Math.PI * (5 + k * 1.5) + k)), 2)) * (0.35 + 0.65 * rnd()); }), P: number[] = [], C: number[] = [], I: number[] = [], w = 2.6 + r * 0.085, a0 = -0.16, a1 = Math.PI + 0.16, deep = new Color('#2a5c96'), mid = new Color('#5fb4c8'), tip = new Color('#e4f1f4'), c = new Color();
   for (let i = 0; i <= n; i++) {
     const a = a0 + ((a1 - a0) * i) / n, top = smooth(0.0, 0.3, Math.abs(a - Math.PI / 2)), spike = r * 0.13 + (i % 2 ? r * 0.3 * amp[i] * top : 0) - r * 0.05 * top, lean = Math.sin(a * 2) * r * 0.05, cx = Math.cos(a), sy = Math.sin(a);
     const ring: [number, number, Color][] = [[r, 0, deep], [r * 1.03, -w, mid], [r + r * 0.07, -w * 0.75, mid], [r + spike, 0, tip], [r + r * 0.07, w * 0.75, mid], [r * 1.03, w, mid]]; for (const [rr, z, col] of ring) { P.push(cx * rr, sy * rr, z + lean); c.copy(col).lerp(tip, 0.25 * amp[i]); C.push(c.r, c.g, c.b); }
@@ -19,7 +19,7 @@ function arch(r: number, k: number, seg: number): BufferGeometry {
   const f = new BufferGeometry(); f.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); f.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); f.setIndex(I); f.computeVertexNormals(); return f;
 }
 export function buildShout(ctx: WorldContext, voices: Voices, onVerse: () => void) {
-  const mat = ctx.track(iceMat({ inner: 0.42, rim: 1.5, seam: 0.9 })), hair = ctx.track(iceMat({ inner: 1.1, rim: 1, seam: 0 }));
+  const mat = ctx.track(iceMat({ inner: 0.42, rim: 1.2, seam: 0.9 })), hair = ctx.track(iceMat({ inner: 1.1, rim: 1, seam: 0 }));
   ARCHES.forEach(({ z, r }, k) => { const m = new Mesh(arch(r, k, 72 + k * 10), mat); m.position.z = z; m.castShadow = k < 5; m.receiveShadow = true; ctx.solid(m, { tag: 'glass' }); });
   // Overtones: hair-thin arcs between the arches.
   const fine: BufferGeometry[] = []; for (let k = 0; k < 8; k++) for (let i = 1; i <= 3; i++) { const z = 206 + 45 * (k + i / 4), r = rAt(z) * (1.02 + 0.03 * Math.sin(k * 5 + i * 2)), arc = Math.PI * (0.55 + 0.4 * Math.abs(Math.sin(k * 3.7 + i))); fine.push(paint(at(new TorusGeometry(r, 0.09 + r * 0.0022, 4, 44, arc).rotateZ((Math.PI - arc) / 2 + Math.sin(k + i * 4) * 0.3), 0, 0, z), i === 2 ? '#aef0ff' : '#5aa8e8')); } const fm = new Mesh(merge(fine), hair); ctx.add(fm);

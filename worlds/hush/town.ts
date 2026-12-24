@@ -6,8 +6,9 @@ import { iceMat, plainMat } from './ice';
 import { gableEnd, Kit } from './parts';
 import { waveform, type Voices } from './voices';
 
-const SNOW = '#b7cdee', WOODS = ['#4a2f2c', '#5a3326', '#3a3038', '#6a4a2e', '#2f3b46', '#57282c'], TRIM = '#8a6a4c', STONE = '#39415c';
-export interface Lamp { p: Vector3; c: string }
+const SNOW = '#b9c9e2', WOODS = ['#7d4f42', '#94553a', '#5f5560', '#9a7246', '#4f6470', '#95474a'], TRIM = '#c09a70', STONE = '#5a6482';
+/** r: reach in metres. i: strength. */
+export interface Lamp { p: Vector3; c: string; r?: number; i?: number }
 /** Warm windows. They all brighten when the song is whole. */
 export const windowMat = () => new MeshBasicMaterial({ vertexColors: true });
 
@@ -54,7 +55,7 @@ export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
   HOUSES.forEach(([x, z, ry, , d, , , open], i) => { if (open) lamps.push({ p: new Vector3(x, floorY(x, z) + 2.2, z), c: '#ffae5a' }); else if (i % 2) lamps.push({ p: new Vector3(x + Math.sin(ry) * (d / 2 + 1.2), floorY(x, z) + 2.6, z + Math.cos(ry) * (d / 2 + 1.2)), c: '#ffae5a' }); });
 
   // Station house: open on the platform side, with the trumpet the keeper listened through.
-  { const k = house({ w: 8.6, d: 10, h: 3.7, roof: 6.2, wood: '#5e2f2b', open: true, seed: 3, lit: 1 }), x = -17.4, z = 54, y = 0.62; k.move(x, y, z, Math.PI / 2); const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'wood' }); ctx.add<Object3D>(l, f); lamps.push({ p: new Vector3(x, y + 2.3, z), c: '#ffb464' }); }
+  { const k = house({ w: 8.6, d: 10, h: 3.7, roof: 6.2, wood: '#a04c3e', open: true, seed: 3, lit: 1 }), x = -17.4, z = 54, y = 0.62; k.move(x, y, z, Math.PI / 2); const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'wood' }); ctx.add<Object3D>(l, f); lamps.push({ p: new Vector3(x, y + 2.3, z), c: '#ffb464' }); }
   // Platform furniture: steps down to the street, lamps, benches, crates of sound that never left.
   { const k = new Kit(); for (let i = 0; i < 5; i++) k.box(0.62, 0.34 + 2, 64, -9.0 - i * 0.5, 0.86 - i * 0.3 - 2, 50, i % 2 ? '#5d6684' : '#66708f'); for (const z of [8, 30, 74, 96, 108]) { k.cyl(0.09, 0.06, 3.3, -7.9, 1.2, z, '#20263c', { loose: true }).box(0.9, 0.07, 0.07, -7.5, 4.3, z, '#20263c', { loose: true }).box(0.34, 0.46, 0.34, -7.15, 3.78, z, '#ffbd6a', { lit: true }).cone(0.36, 0.3, -7.15, 4.22, z, '#20263c', 4, true); lamps.push({ p: new Vector3(-7.15, 3.7, z), c: '#ffb464' }); }
     for (const z of [20, 38, 84]) { k.box(0.6, 0.1, 2.6, -7.9, 1.62, z, '#6b4a34').box(0.1, 0.7, 2.6, -8.2, 1.72, z, '#6b4a34', { loose: true }).box(0.5, 0.42, 0.12, -7.9, 1.2, z - 1, '#20263c').box(0.5, 0.42, 0.12, -7.9, 1.2, z + 1, '#20263c'); }
@@ -64,7 +65,7 @@ export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
     const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'stone' }); ctx.add<Object3D>(l, f); }
 
   // The Song House. The town built it round the note it sang.
-  { const y = floorY(HALL.x, HALL.z), k = new Kit(), W = 17, D = 30, H = 9, R = 17, wd = '#46282a', dk = '#2a1c22', lt = '#8a5a3a'; k.box(W + 2, 5, D + 2, 0, -4.8, 0, STONE); for (let i = 0; i < 4; i++) k.box(7 - i * 0.6, 0.24, 1, 0, -0.76 + i * 0.24, D / 2 + 3.4 - i * 0.72, STONE);
+  { const y = floorY(HALL.x, HALL.z), k = new Kit(), W = 17, D = 30, H = 9, R = 17, wd = '#7a4a40', dk = '#4c3438', lt = '#b57c50'; k.box(W + 2, 5, D + 2, 0, -4.8, 0, STONE); for (let i = 0; i < 4; i++) k.box(7 - i * 0.6, 0.24, 1, 0, -0.76 + i * 0.24, D / 2 + 3.4 - i * 0.72, STONE);
     k.box(0.5, H, D, -W / 2, 0.2, 0, wd).box(0.5, H, D, W / 2, 0.2, 0, wd).box(W, H, 0.5, 0, 0.2, -D / 2, wd); k.box(6.6, H, 0.5, -5.2, 0.2, D / 2, wd).box(6.6, H, 0.5, 5.2, 0.2, D / 2, wd).box(3.8, H - 5, 0.5, 0, 5.2, D / 2, wd); for (const z of [-D / 2, D / 2]) k.add(at(gableEnd(W, R, 0.5, wd), 0, H + 0.2, z));
     const an = Math.atan2(R, W / 2), sl = Math.hypot(W / 2, R) + 1.8; for (const s of [-1, 1]) { k.solid.push(paint(at(new BoxGeometry(sl, 0.3, D + 3), s * (W / 4 + 0.35), H + R / 2 - 0.4, 0, 0, 1, 0, -s * an), dk), paint(at(new BoxGeometry(sl + 0.2, 0.55, D + 3.4), s * (W / 4 + 0.72), H + R / 2 - 0.2, 0, 0, 1, 0, -s * an), SNOW)); }
     for (let i = 0; i < 6; i++) { const z = -D / 2 + 2.5 + i * 5; for (const s of [-1, 1]) { k.box(0.55, H, 0.55, s * (W / 2 - 0.6), 0.2, z, lt).box(0.38, 0.4, 0.38, s * (W / 2 - 0.62), H * 0.45, z + 0.5, '#ffb45e', { lit: true }); k.loose.push(paint(at(new BoxGeometry(0.42, 11, 0.42), s * 4.4, H + 5.4, z, 0, 1, 0, s * 0.46), lt)); if (Math.abs(z) < D / 2 - 1) { k.box(0.1, 3.4, 1.5, s * (W / 2 + 0.28), 2.6, z + 2.4, new Color('#ffb255').multiplyScalar(1.5), { lit: true }).box(0.1, 3.4, 1.5, s * (W / 2 - 0.3), 2.6, z + 2.4, new Color('#31507c'), { lit: true }); } } k.box(W - 1, 0.4, 0.4, 0, H + 1.4, z, lt, { loose: true }).box(W * 0.5, 0.34, 0.34, 0, H + 8, z, lt, { loose: true }); }
@@ -73,7 +74,7 @@ export function buildTown(ctx: WorldContext, voices: Voices, lamps: Lamp[]) {
     for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; k.box(0.5, 0.05, 0.12, Math.cos(a) * 2.4, 0.28, Math.sin(a) * 2.4, '#d9a860', { ry: -a, loose: true }); } k.box(3.6, 3.2, 1.6, 0, 0.2, -D / 2 + 1.2, STONE).box(1.9, 1.5, 0.3, 0, 0.5, -D / 2 + 2.05, '#ff7a30', { lit: true }).box(4.2, 0.3, 2, 0, 3.4, -D / 2 + 1.2, STONE).box(2, 18, 1.2, 0, 3.6, -D / 2 + 1, STONE);
     // Spire: the note itself, in shingles.
     const sp = H + R - 1; [[3.2, 5, 0], [2.3, 4, 4.6], [2.9, 2.4, 8], [1.6, 5, 9.8], [2.1, 1.8, 14], [0.9, 9, 15.2]].forEach(([r0, h, yy], i) => k.cone(r0, h, 0, sp + yy, 6, i % 2 ? SNOW : dk, 8)); k.add(paint(at(new TorusGeometry(1.5, 0.12, 5, 20), 0, sp + 25.4, 6), '#d9a860'), true);
-    k.move(HALL.x, y, HALL.z, Math.PI / 2); const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'wood' }); ctx.add<Object3D>(l, f); lamps.push({ p: new Vector3(HALL.x - 9, y + 3.4, HALL.z), c: '#ff9a4a' }, { p: new Vector3(HALL.x + 6, y + 5, HALL.z), c: '#ffb464' }, { p: new Vector3(HALL.x + 19, y + 4, HALL.z), c: '#ffb464' });
+    k.move(HALL.x, y, HALL.z, Math.PI / 2); const s = new Mesh(merge(k.solid), wood), l = new Mesh(merge(k.loose), wood), f = new Mesh(merge(k.lit), lit); s.castShadow = s.receiveShadow = true; ctx.solid(s, { tag: 'wood' }); ctx.add<Object3D>(l, f); lamps.push({ p: new Vector3(HALL.x - 9, y + 3.4, HALL.z), c: '#ff9a4a', r: 9, i: 1.3 }, { p: new Vector3(HALL.x + 6, y + 5, HALL.z), c: '#ffb464', r: 9 }, { p: new Vector3(HALL.x + 19, y + 4, HALL.z), c: '#ffb464' });
   }
   // Smoke is quiet; what comes out of these chimneys is what was said beside the fire.
   { const parts = HOUSES.filter((_, i) => i % 2 === 0).map(([x, z, , , , h, roof], i) => { const y = floorY(x, z) + h + roof + 1.8, r = rng(i + 77); return paint(at(waveform(i + 300, 7 + r() * 5, 0.7, 7), x + 1.4, y + 4.4, z - 1, r() * 6, 1, 0, Math.PI / 2 + r.range(-0.22, 0.22)), i % 3 ? '#6ec6ea' : '#a99cf5'); }); const m = new Mesh(merge(parts), ice); ctx.add(m); }
