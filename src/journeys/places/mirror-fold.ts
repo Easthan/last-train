@@ -209,11 +209,11 @@ const def: PassageDef = {
         g.quaternion.copy(f.quat).multiply(roll.setFromAxisAngle(ax, a)); g.position.copy(f.p).addScaledVector(f.right, x).addScaledVector(f.up, y);
       };
       sp.onTick((_, t) => {
-        const slip = -70 * bump(0.27, 0.42, 0.55, 0.66, t.u); twin.visible = t.u > 0.05 && t.u < 0.972;
-        for (let i = 0; i < CARS; i++) { const c = twin.children[i], s = t.s + slip - (i + 0.5) * 20 + 40; pose(c, s, t.u + 0.012 - i * 0.0055, t.time); if (s < 60) c.visible = false; else c.visible = true; }
+        const slip = -70 * bump(0.27, 0.42, 0.55, 0.66, t.u); const lead = 40 * smooth(0.3, 0.5, t.u); twin.visible = t.u > 0.05 && t.u < 0.972;
+        for (let i = 0; i < CARS; i++) { const c = twin.children[i], s = t.s + slip - (i + 0.5) * 20 + lead; pose(c, s, t.u + 0.012 - i * 0.0055, t.time); if (s < 60) c.visible = false; else c.visible = true; }
         // the passenger stands in the car that is level with the eye
-        const back = v.copy(t.eye).sub(t.pos).dot(tr.at(t.s).fwd), sMan = t.s + clamp(back, -100, 0), k = Math.round((sMan - t.s - 40) / -20 - 0.5), car = twin.children[clamp(k, 0, CARS - 1)];
-        const inCar = clamp(-(sMan - (t.s - (k + 0.5) * 20 + 40)), -8.6, 8.6); off.set(A * 0.95, 2.02, clamp(inCar - 2.6, -8.6, 8.6)); man.position.copy(off).applyQuaternion(car.quaternion).add(car.position); man.quaternion.copy(car.quaternion);
+        const back = v.copy(t.eye).sub(t.pos).dot(tr.at(t.s).fwd), sMan = t.s + clamp(back, -100, 0), k = Math.round((sMan - t.s - lead) / -20 - 0.5), car = twin.children[clamp(k, 0, CARS - 1)];
+        const inCar = clamp(-(sMan - (t.s - (k + 0.5) * 20 + lead)), -8.6, 8.6); off.set(A * 0.95, 2.02, clamp(inCar - 2.6, -8.6, 8.6)); man.position.copy(off).applyQuaternion(car.quaternion).add(car.position); man.quaternion.copy(car.quaternion);
         man.visible = t.u > 0.3; armM.rotation.x = -0.1 + 0.42 * Math.sin(t.time * 6.5) * smooth(0.64, 0.7, t.u); 
         uPale.value = smooth(0.885, 0.935, t.u);
         uTwin.value.copy(twin.children[clamp(Math.round((t.u - 0.62) * 180), 0, CARS - 1)].position); uSplash.value = bump(0.605, 0.62, 0.66, 0.73, t.u);

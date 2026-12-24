@@ -31,3 +31,6 @@ export function halos(sp: Space, list: { p: Vector3; size: number; color?: strin
     fragment: `float d = length(vU); float h = max(0.0, 1.0 - d); col = vec4(vC.rgb * (h * h * 0.8 + smoothstep(${(o.core ?? 0.16).toFixed(2)}, 0.0, d) * 2.5), vC.a);` });
   const me = new Mesh(g, m); me.frustumCulled = false; me.renderOrder = 11; return sp.add(me, o.s, o.reach);
 }
+
+/** GLSL that melts scenery into the sky colour close to the two ends of a place, so nothing is left standing at a doorway. `far`: metres where it starts. */
+export const endFade = (tr: Track, far = 95) => { const e = tr.end, v = (x: number, y: number, z: number) => `vec3(${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`; return `{ float ef = min(distance(vKW, vec3(0.0)), distance(vKW, ${v(e.x, e.y, e.z)})); gl_FragColor.rgb = mix(kSky(normalize(vKRay)), gl_FragColor.rgb, smoothstep(${(far * 0.45).toFixed(1)}, ${far.toFixed(1)}, ef)); }`; };

@@ -1,7 +1,7 @@
 // Down the Throat: up a black cone in the ash, over the lip, and down the inside of a mountain to a lake of fire that is not empty.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, Points, Sphere, Vector3 } from 'three';
 import { bump, clamp, col, fbm, lerp, motes, noise2, noise3, PassageDef, Puff, puffs, ridge, rng, Score, seam, Shape, sheet, smooth, Space, terrain, tube, warp } from '../kit';
-import { halos, lay } from './_lay';
+import { endFade, halos, lay } from './_lay';
 
 const COLS = 176, RIM = 262, LAKE = -190, TAU = Math.PI * 2;
 /** GLSL: colour of rock at a heat of 0..1, and cooling plates with bright seams between them. */
@@ -31,7 +31,7 @@ const def: PassageDef = {
       for (let i = 0; i < 5; i++) { d.applyAxisAngle(up, (i < 3 ? 0.13 : 0) * h); q = q.clone().addScaledVector(d, 66).setY(LAKE + 19); P.push(q); } }
     const tr = lay(P, { max: 17 }), L = tr.length;
     const sAt = (p: Vector3) => { let b = 1e9, k = 0; tr.points.forEach((q, i) => { const d = q.distanceToSquared(p); if (d < b) { b = d; k = i; } }); return (k / (tr.points.length - 1)) * L; };
-    const sRim = sAt(pol(2.08, 258, 254)), sIn = sAt(pol(A0, wallR(244) - 15, 244)), sOut = sAt(pol(A1, wallR(LAKE + 30) - 15, LAKE + 30)), sMid = sAt(pol(A1 + 1.45, 140, LAKE + 22)), sTube = sAt(pol(A1 + 2.5, 235, LAKE + 20)), U = (s: number) => s / L;
+    const sRim = sAt(pol(2.08, 258, 254)), sIn = sAt(pol(A0, wallR(244) - 15, 244)), sOut = sAt(pol(A1, wallR(LAKE + 30) - 15, LAKE + 30)), sMid = sAt(pol(A1 + 1.45, 140, LAKE + 22)), sTube = sAt(pol(A1 + 2.6, 260, LAKE + 20)), U = (s: number) => s / L;
 
     const toFire = (u: number): [number, number, number] => { const v = new Vector3(C.x, RIM + 120, C.z).sub(tr.at(u * L).p).normalize(); return [v.x, v.y, v.z]; };
     const sp = new Space(ctx, tr, {
@@ -49,7 +49,7 @@ const def: PassageDef = {
       gate: { kind: 'tunnel', radius: 9, color: '#0b0908' },
       weather: [{ u: 0 }, { u: 0.08, snow: 0.7 }, { u: U(sRim), snow: 0.5 }, { u: U(sRim) + 0.06, heat: 0.5 }, { u: U(sMid), heat: 1 }, { u: 0.96, heat: 0.2 }, { u: 1 }],
     });
-    const sky = sp.sky;
+    const sky = sp.sky; await ctx.breathe();
 
     // ---- The outside: a black cone combed by lava rivers.
     const ang = (x: number, z: number) => { const a = Math.atan2(-(z - C.z), h * (x - C.x)); return a < 0 ? a + TAU : a; };
@@ -68,7 +68,7 @@ const def: PassageDef = {
         if (d > 250.0) { float n = kn(vec3(a * 60.0, d * 0.10 + kTime * 1.6, 1.0)), n2 = kn(vec3(a * 170.0, d * 0.22 + kTime * 2.2, 4.0)); float in_ = smoothstep(-1.0, 3.0, g);
           float ht = 0.35 + 0.35 * smoothstep(2.0, 12.0, g) + (n - 0.35) * 0.75 - 0.3 * n2;
           vec3 l = vec3(2.6, 0.0, 0.0) * smoothstep(0.02, 0.55, ht) + vec3(0.0, 1.25, 0.0) * smoothstep(0.28, 0.95, ht) + vec3(0.0, 0.0, 0.5) * smoothstep(0.65, 1.2, ht);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, l, in_) + vec3(3.2, 0.42, 0.03) * smoothstep(0.022, 0.0, abs(kn(vec3(vKW.xz * 0.035, 2.0)) - 0.5 + 0.08 * (kn(vec3(vKW.xz * 0.2, 5.0)) - 0.5))) * smoothstep(0.52, 0.7, kn(vec3(vKW.xz * 0.012, 6.0))) * smoothstep(5.0, 24.0, -g) * smoothstep(700.0, 200.0, length(vKRay)) + vec3(1.0, 0.24, 0.05) * exp(min(0.0, g) * 0.055) * (1.0 - in_) * 0.42 * (0.4 + gl_FragColor.rgb * 4.0); } }` });
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, l, in_) + vec3(3.2, 0.42, 0.03) * smoothstep(0.022, 0.0, abs(kn(vec3(vKW.xz * 0.035, 2.0)) - 0.5 + 0.08 * (kn(vec3(vKW.xz * 0.2, 5.0)) - 0.5))) * smoothstep(0.52, 0.7, kn(vec3(vKW.xz * 0.012, 6.0))) * smoothstep(5.0, 24.0, -g) * smoothstep(700.0, 200.0, length(vKRay)) + vec3(1.0, 0.24, 0.05) * exp(min(0.0, g) * 0.055) * (1.0 - in_) * 0.42 * (0.4 + gl_FragColor.rgb * 4.0); } } ${endFade(tr, 110)}` });
     await terrain(sp, ctx, {
       mat: rock, height, width: 620, cell: 9, reach: 700,
       hole: (g) => Math.hypot(g.x - C.x, g.z - C.z) < 272,
@@ -97,19 +97,19 @@ const def: PassageDef = {
     const wrap = (a: number) => a - Math.round(a / TAU) * TAU;
     const tubeDoor = tr.at(sTube).p.clone().add(new Vector3(0, 4, 0));
     const wallGlsl = `
-      { vec2 e = vKW.xz - uC.xz; float a = atan(-e.y, e.x * uC.y), up = vKW.y - (${LAKE.toFixed(1)}); if (distance(vKW, uDoor) < 21.0 + 3.0 * kn(vKW * 0.3)) discard;
+      { vec2 e = vKW.xz - uC.xz; float a = atan(-e.y, e.x * uC.y), up = vKW.y - (${LAKE.toFixed(1)}); vec3 dA = vKW - uDoorA, dB = uDoorB - uDoorA; if (length(dA - dB * clamp(dot(dA, dB) / dot(dB, dB), 0.0, 1.0)) < 15.5) discard;
         float g = 0.0; ${FALLS.map(([b, y, w]) => `{ float q = a - ${wrap(b).toFixed(3)}; q -= floor(q / 6.28319 + 0.5) * 6.28319; g += exp(-abs(q) * ${(230 / (w * 1.8)).toFixed(2)}) * smoothstep(${(y + 40).toFixed(1)}, ${(y - 20).toFixed(1)}, vKW.y); }`).join(' ')}
         float cx = a * ${(COLS / TAU).toFixed(4)}, ci = floor(cx), cf = abs(fract(cx) - 0.5) * 2.0, far = smoothstep(260.0, 60.0, length(vKRay));
         float seamy = smoothstep(0.8, 1.0, cf) * smoothstep(0.45, 0.8, kn(vec3(ci * 0.37, vKW.y * 0.03, 3.0)) + 0.4 * exp(-up / 60.0) - 0.12) * mix(0.25, 1.0, far);
         float tr = kh(vec3(ci, 3.0, 8.0)); float drop = step(0.955, tr) * smoothstep(0.75, 0.2, cf + 0.5 * kn(vec3(cx * 3.0, vKW.y * 0.12, 1.0)) - 0.2) * smoothstep(${LAKE + 60}.0 + tr * 9000.0 - 8595.0, ${LAKE}.0 + tr * 9000.0 - 8595.0, vKW.y + 8.0 * kn(vec3(cx, 1.0, 2.0)));
         gl_FragColor.rgb += vec3(0.05, 0.085, 0.2) * smoothstep(0.0, 260.0, vKW.y) * (0.4 + cf) * (0.3 + gl_FragColor.rgb * 4.0); gl_FragColor.rgb *= 0.55 + 0.6 * (1.0 - cf * cf);
         gl_FragColor.rgb += vec3(1.0, 0.27, 0.05) * (exp(-up / 60.0) * 0.8 + g * 0.55) * (0.05 + gl_FragColor.rgb * 5.0) + hot(seamy * (0.45 + 0.2 * sin(kTime + ci))) * 0.9 + hot(drop * (0.55 + 0.5 * kn(vec3(cx * 2.0, vKW.y * 0.11 + kTime * 1.3, 5.0)))) ; }`;
-    const basalt = sky.matte({ side: 2, flatShading: true }, { rim: 0.35, grain: 0.7, grainSize: 5, grainY: 2.6, head: `uniform vec3 uC, uDoor;`, uniforms: { uC: { value: new Vector3(C.x, h, C.z) }, uDoor: { value: tubeDoor } }, fragment: wallGlsl });
+    const basalt = sky.matte({ side: 2, flatShading: true }, { rim: 0.35, grain: 0.7, grainSize: 5, grainY: 2.6, head: `uniform vec3 uC, uDoorA, uDoorB;`, uniforms: { uC: { value: new Vector3(C.x, h, C.z) }, uDoorA: { value: tr.offFlat(sTube - 45, 0, 4) }, uDoorB: { value: tr.offFlat(sTube + 60, 0, 4) } }, fragment: wallGlsl });
     // `head` reaches the vertex shader before the noise it needs, so the lava helpers go in on the fragment side only.
     const lavaHead = (m: { onBeforeCompile: unknown; customProgramCacheKey: () => string }) => { const f = m.onBeforeCompile as (s: { fragmentShader: string }, r: unknown) => void, k = m.customProgramCacheKey(); m.onBeforeCompile = (s: { fragmentShader: string }, q: unknown) => { f(s, q); s.fragmentShader = s.fragmentShader.replace('void main()', `${LAVA}\nvoid main()`); }; m.customProgramCacheKey = () => k + 'lava'; };
     lavaHead(basalt);
     const crest = (a: number) => { const e = wrap(a - aNotch) * 262; return lerp(252.2, RIM + 34 + 26 * fbm(Math.cos(a) * 3, Math.sin(a) * 3, 5, 3), smooth(40, 95, Math.abs(e + 4))); };
-    { const NU = COLS * 2, NV = low ? 34 : 60, parts = 8;
+    { const NU = COLS * 2, NV = low ? 34 : 60, parts = 11;
       for (let q = 0; q < parts; q++) {
         const g = sheet(NU / parts, NV, (u, v, o) => {
           const j = Math.round((q + u) * NU / parts), c = Math.floor((j + 1) / 2) - (j % 2 ? 1 : 0), a = ((j % 2 ? c + 1 - 0.06 : c + 0.06) / COLS) * TAU, ca = Math.cos(a), sa = Math.sin(a), cr = crest(a), k = v * NV;
@@ -126,14 +126,14 @@ const def: PassageDef = {
     { const N = low ? 260 : 420, prof: [number, number][] = [[30, 3], [9, -0.7], [4.4, -1.1], [-4.6, -1.1], [-6.4, -2.6], [-3, -9], [10, -20], [30, -44]];
       const g = sheet(7, N, (u, v, o) => { const s = lerp(sIn - 70, sOut + 26, v), k = Math.round(u * 7), [x, y] = prof[k], f = tr.at(s), w = new Vector3(-f.fwd.z, 0, f.fwd.x).normalize(), n = k > 3 ? noise2(s * 0.09, k) : noise2(s * 0.12, k) * 0.35; const fade = smooth(sOut + 26, sOut - 60, s);
         o.copy(f.p).addScaledVector(w, h * (x - (k >= 4 ? n * 4 * fade : 0) + (k > 4 ? (1 - fade) * 6 : 0))); o.y += y - (k > 4 ? n * 9 : 0); });
-      sp.mesh(new Shape().add(g, {}, (p, n) => col('#2a242d', '#6d5a5c', n.y > 0.5 ? 0.8 * noise3(p.x * 0.1, 0, p.z * 0.1) + 0.2 : 0.1)).build(), sky.matte({ side: 2 }, { rim: 0.35, grain: 0.8, grainSize: 4, fragment: `gl_FragColor.rgb += vec3(1.0, 0.27, 0.05) * exp(-(vKW.y - (${LAKE}.0)) / 60.0) * 0.8 * (0.05 + gl_FragColor.rgb * 4.0);` }), {}, [sIn, sOut], 200);
+      sp.mesh(new Shape().add(g, {}, (p, n) => col('#2a242d', '#6d5a5c', n.y > 0.5 ? 0.8 * noise3(p.x * 0.1, 0, p.z * 0.1) + 0.2 : 0.1)).build(), sky.matte({ side: 2 }, { rim: 0.35, grain: 0.8, grainSize: 4, fragment: `gl_FragColor.rgb += vec3(0.05, 0.085, 0.2) * smoothstep(0.0, 260.0, vKW.y) * (0.4 + gl_FragColor.rgb * 4.0); gl_FragColor.rgb += vec3(1.0, 0.27, 0.05) * exp(-(vKW.y - (${LAKE}.0)) / 60.0) * 0.8 * (0.05 + gl_FragColor.rgb * 4.0);` }), {}, [sIn, sOut], 200);
       // Cold blue lanterns, so the eye can follow the line all the way round and down.
       const post = new Shape(), lit: Puff[] = []; for (let s = sIn + 6; s < sOut; s += 34) { const f = tr.at(s), w = new Vector3(-f.fwd.z, 0, f.fwd.x).normalize(), b = f.p.clone().addScaledVector(w, h * 6.6); post.box(0.25, 4.6, 0.25, { p: b.clone().setY(b.y + 1.4) }, '#1c1a20').box(0.8, 0.9, 0.8, { p: b.clone().setY(b.y + 4.1) }, '#bff4ff'); lit.push({ p: b.clone().setY(b.y + 4.1), size: 1.9, color: '#59d4ff' }); }
       sp.mesh(post.build(), sky.matte({}, { glowVertex: 0.7 }), {}, [sIn, sOut], 200); halos(sp, lit, { s: [sIn, sOut], reach: 200 }); }
     // Olivine: green glass that grew in the warm wall.
     { const gl: Puff[] = [], at: { p: Vector3; r: [number, number, number]; s: number; at: number }[] = [], g = new Shape();
       for (let i = 0; i < 9; i++) { const H = i ? r.range(2, 6) : 9; g.add(warp(new CylinderGeometry(0.75, 0.95, H, 6, 2), (q) => { if (q.y > H * 0.4) { q.x *= 0.05; q.z *= 0.05; } else if (q.y > -0.2) q.y = H * 0.24; }), { p: [r.range(-5, 5) * (i ? 1 : 0), H * 0.35 - 1, r.range(-3, 3) * (i ? 1 : 0)], r: [r.range(-0.45, 0.45), r() * 6, r.range(-0.45, 0.45)] }, (q) => col('#0d5a3c', '#b6ff9a', smooth(0, 7, q.y))); }
-      for (let s = sIn + 30; s < sOut - 30; s += r.range(38, 90)) { const f = tr.at(s), w = new Vector3(-f.fwd.z, 0, f.fwd.x).normalize(), b = f.p.clone().addScaledVector(w, h * r.range(13, 16)); at.push({ p: b, r: [0, r() * 6, 0], s: r.range(0.6, 1.3), at: s }); gl.push({ p: b.clone().setY(b.y + 2.5), size: 9, a: 0.34, color: '#4dff9a' }); }
+      for (let s = sIn + 30; s < sOut - 30; s += r.range(24, 56)) { const f = tr.at(s), w = new Vector3(-f.fwd.z, 0, f.fwd.x).normalize(), b = f.p.clone().addScaledVector(w, h * r.range(13, 16)); at.push({ p: b, r: [0, r() * 6, 0], s: r.range(0.6, 1.3), at: s }); gl.push({ p: b.clone().setY(b.y + 2.5), size: 9, a: 0.34, color: '#4dff9a' }); }
       for (const m of sp.scatter(g.build(), sky.matte({ flatShading: true }, { rim: 1.2, rimColor: '#9dffc0', glowVertex: 0.55 }), at.map(({ at: _, ...q }) => q))) sp.onTick((_, t) => { m.visible = t.s > sIn - 200 && t.s < sTube; });
       halos(sp, gl, { s: [sIn, sOut], reach: 200, core: 0.01 }); }
     await ctx.breathe();
@@ -142,6 +142,7 @@ const def: PassageDef = {
     const fallMat = sky.shader({ side: 2, head: `attribute vec2 aUV; varying vec2 vF; ${LAVA}`, vertex: 'vF = aUV;', fragment: `float x = vF.x, y = vF.y; float n = kn(vec3(x * 0.2, y * 0.035 + kTime * 0.9, 2.0)), m = kn(vec3(x * 0.6, y * 0.07 + kTime * 1.5, 9.0));
       float ht = 0.86 - y * 0.0011 + (n - 0.5) * 0.95 - m * 0.42; float ed = abs(x - floor(x / 100.0) * 100.0 - 50.0); if (ed > 36.0 + 13.0 * n - 10.0 * smoothstep(60.0, 300.0, y) * m) discard; col.rgb = hot(ht) * 1.1;` });
     const curtain = (f: (u: number, y: number, o: Vector3) => void, H: number, nu: number, w: number) => { const nv = 26, g = sheet(nu, nv, (u, v, o) => f(u, v * H, o)), n = g.getAttribute('position').count, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = ((i % (nu + 1)) / nu) * 100 * (w > 30 ? 1 : 1); uv[i * 2 + 1] = (Math.floor(i / (nu + 1)) / nv) * H; } g.setAttribute('aUV', new BufferAttribute(uv, 2)); return g; };
+    await ctx.breathe();
     const steam: Puff[] = [], glow: Puff[] = [];
     for (const [a, top, w] of FALLS) {
       const H = top - LAKE; sp.mesh(curtain((u, y, o) => { const R = wallR(top - y) - 6 - 9 * smooth(0, 24, y) - (1 - Math.abs(u - 0.5) * 2) * 3; o.copy(pol(a + ((u - 0.5) * 2 * w * (1 + y * 0.0012)) / R, R, top - y)); }, H, 6, w), fallMat, {}, [sIn, sTube], 30);
@@ -205,8 +206,8 @@ const def: PassageDef = {
     await ctx.breathe();
 
     // ---- The lava tube, still bright at the door, black by the end.
-    { const n = 80, s0 = sTube - 12, g = sheet(26, n, (u, v, o) => { const s = lerp(s0, L - 1, v), a = u * TAU, f = tr.at(s), flare = 9 * Math.exp(-(s - s0) / 14), rib = 1.1 * Math.pow(Math.abs(Math.sin(s * 0.17)), 6), R = 10.5 + flare - rib + 2.4 * fbm(Math.cos(a) * 2, Math.sin(a) * 2, s * 0.045, 3); const y = Math.sin(a) * R + 4; o.copy(f.p).addScaledVector(f.right, Math.cos(a) * R * 1.08); o.y += Math.max(y, -1.4 - (Math.abs(Math.cos(a)) > 0.45 ? 2.6 : 0)); });
-      const m = sky.matte({ side: 2, flatShading: true }, { rim: 0, grain: 0.8, grainSize: 2.4, head: 'uniform vec3 uDoor;', uniforms: { uDoor: { value: tubeDoor } }, fragment: '{ float far = distance(vKW, uDoor); float life = smoothstep(330.0, 20.0, far); gl_FragColor.rgb += vec3(1.0, 0.3, 0.1) * 0.4 * pow(1.0 - abs(dot(normalize(normal), kV)), 3.0) * life; float c = plates(vKW.xz * 0.3 + vKW.y * 0.21); gl_FragColor.rgb += hot(smoothstep(0.07, 0.0, c) * smoothstep(0.5, 0.95, kn(vKW * 0.09) * 0.85 + life * 0.3) * life * 0.8) + vec3(1.0, 0.22, 0.04) * exp(-far * 0.02) * (0.1 + gl_FragColor.rgb * 3.0); }' });
+    { const n = 80, s0 = sTube - 12, g = sheet(26, n, (u, v, o) => { const s = lerp(s0, L - 1, v), a = u * TAU, f = tr.at(s), flare = 9 * Math.exp(-(s - s0) / 38), rib = 1.1 * Math.pow(Math.abs(Math.sin(s * 0.17)), 6), R = 10.5 + flare - rib + 2.4 * fbm(Math.cos(a) * 2, Math.sin(a) * 2, s * 0.045, 3); const y = Math.sin(a) * R + 4; o.copy(f.p).addScaledVector(f.right, Math.cos(a) * R * 1.08); o.y += Math.max(y, -1.4 - (Math.abs(Math.cos(a)) > 0.45 ? 2.6 : 0)); });
+      const m = sky.matte({ side: 2, flatShading: true }, { rim: 0, grain: 0.8, grainSize: 2.4, head: 'uniform vec3 uDoor;', uniforms: { uDoor: { value: tubeDoor } }, fragment: '{ float far = distance(vKW, uDoor); float life = smoothstep(330.0, 20.0, far); gl_FragColor.rgb += vec3(1.0, 0.3, 0.1) * 0.4 * pow(1.0 - abs(dot(normalize(normal), kV)), 3.0) * life; float c = plates(vKW.xz * 0.3 + vKW.y * 0.21); gl_FragColor.rgb += hot(smoothstep(0.07, 0.0, c) * smoothstep(0.5, 0.95, kn(vKW * 0.09) * 0.85 + life * 0.3) * life * 0.8) + vec3(1.0, 0.22, 0.04) * exp(-far * 0.02) * (0.1 + gl_FragColor.rgb * 3.0); }' + endFade(tr) });
       lavaHead(m as never); sp.mesh(new Shape().add(g, {}, '#453a40').build(), m, {}, [sMid, L], 200);
       const st = new Shape(); for (let i = 0; i < 90; i++) { const s = lerp(sTube + 10, L - 70, r()), x = r.range(-7.5, 7.5), f = tr.at(s); if (Math.abs(x) < 3.5) continue; st.cone(r.range(0.4, 1), r.range(2, 4.4), { p: f.p.clone().addScaledVector(f.right, x).add(new Vector3(0, 11.2 - Math.abs(x) * 0.25, 0)), r: [Math.PI, 0, 0] }, '#5a4448', 5); }
       sp.mesh(st.build(), sky.matte({}, { rim: 0.15 }), {}, [sTube, L], 200); }

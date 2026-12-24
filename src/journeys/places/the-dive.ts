@@ -140,7 +140,7 @@ const def: PassageDef = {
       vertex: `vLeaf = aLeaf; { vec3 o = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float hh = clamp(position.y / 100.0, 0.0, 1.3); float ph = o.x * 0.05 + o.z * 0.07; transformed.x += sin(kTime * 0.45 + ph + position.y * 0.035) * 3.2 * hh; transformed.z += cos(kTime * 0.38 + ph * 1.3 + position.y * 0.03) * 2.6 * hh;
         transformed += vec3(sin(kTime * 1.1 + position.y * 0.4 + ph), 0.4 * sin(kTime * 0.9 + position.x), cos(kTime * 1.0 + position.y * 0.5)) * aLeaf * 0.7;
         vec3 w = (instanceMatrix * vec4(transformed, 1.0)).xyz; vec3 av = avoid(w, 9.0) * aLeaf; transformed += transpose(mat3(instanceMatrix)) * av * 0.6; }`,
-      fragment: `{ float back = pow(max(dot(-kV, kSunDir) * 0.5 + 0.5, 0.0), 2.0); gl_FragColor.rgb += vColor.rgb * mix(vec3(1.0, 0.75, 0.3), vec3(0.7, 0.9, 0.35), back) * kSunColor * (0.1 + 0.8 * back) * vLeaf * (0.35 + 0.65 * smoothstep(${(Y - 150).toFixed(1)}, ${(Y - 30).toFixed(1)}, vKW.y)); gl_FragColor.rgb *= 0.8 + 0.4 * kn(vec3(vKPos.x * 1.5, vKPos.y * 0.6, vKPos.z * 1.5)); }`,
+      fragment: `{ float back = pow(max(dot(-kV, kSunDir) * 0.5 + 0.5, 0.0), 2.0); gl_FragColor.rgb += vColor.rgb * mix(vec3(1.0, 0.75, 0.3), vec3(0.7, 0.9, 0.35), back) * kSunColor * (0.14 + 1.1 * back) * vLeaf * (0.35 + 0.65 * smoothstep(${(Y - 150).toFixed(1)}, ${(Y - 30).toFixed(1)}, vKW.y)); gl_FragColor.rgb *= 0.8 + 0.4 * kn(vec3(vKPos.x * 1.5, vKPos.y * 0.6, vKPos.z * 1.5)); }`,
     });
     const kelp = (H: number, bend: number, stems: number, blades: number, len: number, seed: number) => {
       const q = rng(seed), s = new Shape(), leafAt: number[] = [];
@@ -150,7 +150,7 @@ const def: PassageDef = {
         push(tube(Array.from({ length: 12 }, (_, i) => curve(i / 11)), (t) => (stems > 1 ? 1.05 : 0.7) * (1 - t * 0.65) + 0.9 * smooth(0.06, 0, t), { seg: 16, ring: 5 }), (p) => col('#6d5a24', '#a9a23c', p.y / H), false);
         for (let i = 0; i < blades; i++) {
           const t = 0.1 + 0.9 * ((i + q()) / blades) ** 0.85, c = curve(t), a = i * 2.4 + k, up = q.range(0.7, 2.6), l = len * q.range(0.6, 1.3) * (1.1 - 0.3 * t), w = l * q.range(0.055, 0.09), dx = Math.cos(a), dz = Math.sin(a), hue = q(), cl = col('#4f5a1c', hue > 0.7 ? '#b8752a' : '#7f8a30', q()).multiplyScalar(0.8 + 0.35 * t);
-          push(sheet(1, stems > 1 && blades > 55 ? 5 : 3, (u0, v, o) => { const x = (u0 - 0.5) * 2, wd = w * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.06)) ** 0.7, d = l * v; o.set(c.x + dx * d * 0.62 - dz * x * wd, c.y + d * up - 0.9 * l * v * v * (up + 0.18) + Math.abs(x) * wd * 0.35 + Math.sin(v * 11 + i) * 0.18 * x, c.z + dz * d * 0.62 + dx * x * wd); }), () => cl, true);
+          push(sheet(1, stems > 1 && blades > 55 ? 5 : 3, (u0, v, o) => { const x = (u0 - 0.5) * 2, wd = w * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.06)) ** 0.7, d = l * v; o.set(c.x + dx * d * 0.62 - dz * x * wd, c.y + d * up - 0.28 * l * v * v * (up + 0.9) + Math.abs(x) * wd * 0.35 + Math.sin(v * 11 + i) * 0.18 * x, c.z + dz * d * 0.62 + dx * x * wd); }), () => cl, true);
         }
       }
       const g = s.build(); g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(leafAt), 1)); return g;
@@ -167,7 +167,7 @@ const def: PassageDef = {
 
     // Light through the roof.
     const rays: { p: Vector3; len: number; wide: number; a: number }[] = [], down: [number, number, number] = [-wetSun[0], -wetSun[1], -wetSun[2]];
-    for (let s = A; s < out + 120; s += low ? 30 : 20) { const k = r.sign(), p = tr.offFlat(s + 25, k * r.range(12, 75), 0), dd = Y - p.y + 25; p.x += down[0] / down[1] * dd; p.z += down[2] / down[1] * dd; p.y = Y; rays.push({ p, len: Math.min(190, dd * 1.5 + 50), wide: r.range(4, 13), a: r.range(0.5, 1.1) }); }
+    for (let s = A; s < out + 120; s += low ? 30 : 20) { const k = r.sign(), p = tr.offFlat(s + 25, k * r.range(12, 75), 0), dd = Math.min(Y - p.y, 62); p.x += down[0] / down[1] * dd; p.z += down[2] / down[1] * dd; p.y += dd; rays.push({ p, len: Math.min(190, dd * 1.35 + 30), wide: r.range(4, 13), a: r.range(0.5, 1.1) }); }
     shafts(sp, sea, rays, { dir: down, color: '#d6ffb0', s: [A, L], opacity: (x) => 0.8 * bump(u(A), u(dip) + 0.02, u(out), u(out) + 0.12, x) });
 
     // Shoals that open like curtains.
@@ -195,7 +195,7 @@ const def: PassageDef = {
       s.box(1.9, 1.9, 1.9, { p: [1.6, 4.6, 3.4], r: [0, 0.3, -0.12] }, '#f1e2c0'); mark(0); s.cone(1.8, 1.3, { p: [1.8, 6.1, 3.4], r: [0, 0.3 + Math.PI / 4, -0.12] }, '#d9493c', 4); mark(0);
       const g = s.build(); g.setAttribute('aLimb', new BufferAttribute(new Float32Array(limb), 1));
       const tm = sky.matte({ side: 2 }, { rim: 0.3, grain: 0.35, grainSize: 1.6, head: 'attribute float aLimb;', vertex: 'transformed.y += sin(kTime * 1.3 - abs(position.x) * 0.10) * aLimb * 5.5; transformed.z += cos(kTime * 1.3) * aLimb * 1.6;', fragment: caustic(Y, 0.8, 150) });
-      const me = sp.mesh(g, tm, { s: 1.25 }, [nave - 160, L], 0), win = sp.mesh(new Shape().box(0.7, 0.8, 2, { p: [1.6, 4.7, 3.4], r: [0, 0.3, -0.12] }, '#ffc45a').build(), lamp, { s: 1.25 }, [nave - 160, L], 0), P = (x: number) => { const k = smooth(nave + 60, nave + 200, x), g0 = smooth(out - 150, out + 160, x), p = at(Math.min(L, x + lerp(150, -45, smooth(nave - 60, out + 20, x))), hand * lerp(30, 21, k) * (1 + g0 * 1.2), lerp(16, 3.5, k) + g0 * 60); return p; };
+      const me = sp.mesh(g, tm, { s: 1.25 }, [nave - 160, L], 0), win = sp.mesh(new Shape().box(0.7, 0.8, 2, { p: [1.6, 4.7, 3.4], r: [0, 0.3, -0.12] }, '#ffc45a').build(), lamp, { s: 1.25 }, [nave - 160, L], 0), P = (x: number) => { const k = smooth(nave + 60, nave + 200, x), g0 = smooth(out - 150, out + 160, x), p = at(Math.min(L, x + lerp(150, -45, smooth(nave - 60, out + 20, x))), hand * lerp(36, 30, k) * (1 + g0 * 1.2), lerp(16, 3.5, k) + g0 * 60); return p; };
       sp.onTick((_, t) => { const p = P(t.s), n = P(t.s + 3).sub(p).normalize(); me.position.copy(p); me.position.y += Math.sin(t.time * 0.7) * 0.7; me.lookAt(me.position.clone().sub(n)); me.rotateZ(hand * 0.22); win.position.copy(me.position); win.quaternion.copy(me.quaternion); });
     }
 
