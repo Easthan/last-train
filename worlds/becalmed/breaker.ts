@@ -63,7 +63,7 @@ export async function buildBreaker({ ctx, mats }: Kit): Promise<Part> {
   return {
     spots: { lens: [lx, ly + 0.02, lz], crest: g(sx + 5, sz + 9) },
     tour: [
-      { name: 'barrel', at: g(47, 372), look: [30, 26, 430], path: [g(-6, -26), g(12, 150), g(26, 262)] },
+      { name: 'barrel', at: g(47, 372), look: [30, 26, 430], via: 'jump' },
       { name: 'breaker back', at: g(182, 372), look: [70, 40, 400], path: [g(44, 262), g(120, 262)] },
       { name: 'breaker crest', at: g(sx + 12, sz + 16), look: [-60, 60, -430] },
       { name: 'breaker lens', at: [lx, ly + 0.1, lz], look: [0, 10, 0], path: [g(lx + 13, lz)] },

@@ -76,7 +76,7 @@ export const alive = (x: number, z: number) => smooth(ALIVE - 30, ALIVE + 90, Ma
 /** The sea bed. Between it and the skin is 55 to 80 m of clear green air. Pure. */
 export function floor(x: number, z: number): number {
   const rc = Math.hypot(x - CROWN.x, z - CROWN.z), r0 = Math.hypot(x - HUB.x, z - HUB.z);
-  let h = -64 + 8 * fbm2(x / 120, z / 120, 4, 21) + 0.7 * crest((x * 0.5 + z * 0.85) / 1.9 + 3 * noise2(x / 40, z / 40, 6)) * smooth(-0.2, 0.3, noise2(x / 90, z / 90, 12));
+  let h = -64 + 8 * fbm2(x / 120, z / 120, 4, 21) + 1.1 * crest((x * 0.5 + z * 0.85) / 4.2 + 4 * noise2(x / 60, z / 60, 6)) * smooth(-0.2, 0.3, noise2(x / 90, z / 90, 12));
   h -= 20 * (1 - smooth(18, 62, rc)); h += 5 * Math.exp(-(((rc - 70) / 9) ** 2));
   h += 78 * smooth(520, 690, r0);
   const t = near(deep, x, z); return Math.min(h, lerp(t.y - 9, 40, smooth(16, 130, t.d)));

@@ -34,7 +34,7 @@ export class Fleet {
     const s: LodShip = { near: M(o.near, o.mat ?? mats.ship), far: o.far ? M(o.far, o.mat ?? mats.ship) : undefined, cloth: o.cloth ? M(o.cloth, mats.cloth) : null, at: new Vector3(), d: Math.min(this.d, o.d ?? 1e9), inside: o.inside }; if (s.far) { s.far.castShadow = false; s.far.visible = false; } this.ships.push(s); return s;
   }
   update(force = false) {
-    if (this.n++ % 12 && !force) return; const c = this.k.ctx.camera.position;
-    for (const s of this.ships) { s.near.getWorldPosition(s.at); if (s.inside) { s.near.visible = s.at.distanceTo(c) < s.d; continue; } const d = s.at.distanceTo(c), far = d > s.d; if (s.far) { s.near.visible = !far; s.far.visible = far; } s.near.castShadow = d < 90; if (s.cloth) s.cloth.castShadow = d < 90; }
+    if (this.n++ % 12 && !force) return; const c = this.k.ctx.camera.position, near = this.k.ctx.quality === 'high' ? 90 : 30;
+    for (const s of this.ships) { s.near.getWorldPosition(s.at); if (s.inside) { s.near.visible = s.at.distanceTo(c) < s.d; continue; } const d = s.at.distanceTo(c), far = d > s.d; if (s.far) { s.near.visible = !far; s.far.visible = far; } s.near.castShadow = d < near; if (s.cloth) s.cloth.castShadow = d < near; }
   }
 }

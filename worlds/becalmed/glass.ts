@@ -10,7 +10,7 @@ export const U = () => ({
   /** Light that reaches the Under: 1 day, about 0.4 at night, up again when the star is awake. */ bcLight: { value: 1 },
   /** Light from the star: position and strength. */ bcStar: { value: new Vector4(-60, -76, -430, 0) },
   /** Rings of light that run through the glass: x radius, y strength, from the Crown. */ bcRing: { value: new Vector4(0, 0, 0, 0) },
-  bcTex: { value: null as DataTexture | null },
+  bcTex: { value: null as DataTexture | null }, /** Distance to the nearest of many points, tiling: two of them crossed make moving light. */ bcCau: { value: null as DataTexture | null },
 });
 export type Uniforms = ReturnType<typeof U>;
 
@@ -33,10 +33,16 @@ async function detail(ctx: WorldContext, n: number) {
   const t = new DataTexture(d, n, n, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = 1006; t.anisotropy = 4; t.needsUpdate = true; return ctx.track(t);
 }
 
+async function caustics(ctx: WorldContext) {
+  const n = 128, c = 7, r = rng('becalmed-light'), pt = Array.from({ length: c * c * 2 }, () => r()), d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) { for (let x = 0; x < n; x++) { const u = (x / n) * c, v = (y / n) * c, ix = Math.floor(u), iy = Math.floor(v); let m = 9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = ((iy + j + c) % c) * c + ((ix + i + c) % c); m = Math.min(m, Math.hypot(ix + i + pt[k * 2] - u, iy + j + pt[k * 2 + 1] - v)); } d.fill(255 * clamp(m), (y * n + x) * 4, (y * n + x) * 4 + 4); } if (y % 24 === 0) await ctx.breathe(); }
+  const t = new DataTexture(d, n, n, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = 1006; t.needsUpdate = true; return ctx.track(t);
+}
+
 const HEAD = /* glsl */ `
-uniform vec4 bcPools[${MAX_POOLS}]; uniform float bcUnder, bcLight; uniform vec4 bcStar, bcRing; uniform sampler2D bcTex;
+uniform vec4 bcPools[${MAX_POOLS}]; uniform float bcUnder, bcLight; uniform vec4 bcStar, bcRing; uniform sampler2D bcTex, bcCau;
 float bcSlip(vec2 p){ float t = clamp((${SLIP.az.toFixed(1)} - p.y) / ${(SLIP.az - SLIP.bz).toFixed(1)}, 0., 1.); return length(vec2(p.x, p.y - mix(${SLIP.az.toFixed(1)}, ${SLIP.bz.toFixed(1)}, t))); }
-float bcCaustic(vec2 p, float t){ vec2 a = texture2D(bcTex, p + vec2(t, t * .7)).xy, b = texture2D(bcTex, p * 1.37 - vec2(t * .8, -t)).xy; float k = 1. - abs(a.x + b.y - 1.) * 5.; return pow(max(k, 0.), 3.); }
+float bcCaustic(vec2 p, float t){ vec2 q = p * 2.; vec2 w = (texture2D(bcTex, p * .5 + t).xy - .5) * .05; float a = texture2D(bcCau, q + w + vec2(t, t * .6) * 2.).x, b = texture2D(bcCau, q * mat2(.8, .6, -.6, .8) * 1.27 - w - vec2(t * .7, -t) * 2.).x; float k = min(a, b); return min(pow(k * 1.42, 5.) * 1.6, 2.); }
 `;
 const LIVE = /* glsl */ `vec3 bcLive(vec2 p, float t){ float h = 0.; vec2 g = vec2(0.); vec3 w[4]; w[0]=vec3(.052,-.036,1.7); w[1]=vec3(.022,.094,1.0); w[2]=vec3(-.13,.11,.45); w[3]=vec3(.21,.17,.24); for(int i=0;i<4;i++){ float k = length(w[i].xy); float f = dot(p, w[i].xy) + t * sqrt(9.8 * k); h += sin(f) * w[i].z; g += cos(f) * w[i].z * w[i].xy; } return vec3(h, g); }`;
 
@@ -45,7 +51,7 @@ export function skinMaterial(u: Uniforms, high: boolean): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, side: DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD.replace('uniform sampler2D bcTex;', 'uniform sampler2D bcTex;')}\n${LIVE}\nuniform float ltTime;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}\n${LIVE}\nuniform float ltTime;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 w = (modelMatrix * vec4(transformed, 1.)).xyz;
         if (color.b > .01) transformed.y += bcLive(w.xz, ltTime).x * color.b;
@@ -59,7 +65,7 @@ export function skinMaterial(u: Uniforms, high: boolean): MeshLambertMaterial {
       vec4 bcA = texture2D(bcTex, bcW.xz * .021), bcB = texture2D(bcTex, bcW.zx * .137);
       float bcFar = smoothstep(40., 260., bcD), bcFoam = smoothstep(.35, .8, vColor.r + (bcB.x - .5) * .7 + (bcA.y - .5) * .5) * (1. - vColor.b * .4);
       float bcCrack = bcA.z * (1. - vColor.b) * (1. - bcFar * .7);
-      vec3 bcBody = mix(vec3(.012, .085, .09), vec3(.10, .42, .34), vColor.g * vColor.g);
+      vec3 bcBody = mix(vec3(.008, .085, .085), vec3(.07, .42, .32), vColor.g * vColor.g);
       diffuseColor.rgb = mix(bcBody, vec3(.80, .86, .78), bcFoam * .85 + bcCrack * .25);`)
       .replace('#include <opaque_fragment>', `
       { vec3 N = normalize(transpose(mat3(viewMatrix)) * normal); float back = gl_FrontFacing ? 0. : 1.; if (back > .5) N = -N;
@@ -67,8 +73,8 @@ export function skinMaterial(u: Uniforms, high: boolean): MeshLambertMaterial {
         if (vColor.b > .01) { vec3 l = bcLive(bcW.xz, ltTime); N = normalize(N - vec3(l.y, 0., l.z) * vColor.b * 1.2); tilt += (texture2D(bcTex, bcW.xz * .05 + ltTime * .02).xy - .5) * .5 * vColor.b; }
         N = normalize(N + vec3(tilt.x, 0., tilt.y)); vec3 col; float a;
         if (back < .5) {
-          float ndv = max(dot(N, -bcV), 0.), F = .03 + .97 * pow(1. - ndv, 5.); F *= mix(1., .62, bcFar);
-          vec3 R = reflect(bcV, N); R.y = abs(R.y); vec3 sky = ltSkyColor(R);
+          float ndv = max(dot(N, -bcV), 0.), F = .03 + .97 * pow(1. - ndv, 5.); F *= mix(.8, .58, bcFar);
+          vec3 R = reflect(bcV, N); R.y = abs(R.y); vec3 sky = ltSkyColor(normalize(vec3(R.x, R.y * .8 + .34 * (1. - bcFar * .5), R.z))) * mix(vec3(.62, .92, .86), vec3(1.), bcFar * .6);
           float rs = max(dot(R, ltSunDir), 0.); vec3 sun = ltSunColor * (pow(rs, 420.) * 9. + pow(rs, 40.) * .35);
           float gl = step(.985, bcB.w) * pow(max(dot(normalize(R + (bcA.xyx - .5) * .5), ltSunDir), 0.), 14.) * (1. - smoothstep(20., 110., bcD)); sun += ltSunColor * gl * 7.;
           float thin = vColor.g * vColor.g; float into = pow(max(dot(bcV, ltSunDir), 0.) , 3.);
@@ -99,7 +105,7 @@ export function drown<T extends Material>(m: T, u: Uniforms): T {
       .replace('#include <opaque_fragment>', `
       { vec3 w = cameraPosition + vLtRel; float dep = max(-1.2 - w.y, 0.); vec3 N = normalize(transpose(mat3(viewMatrix)) * normal);
         if (bcUnder < .5) { outgoingLight = mix(outgoingLight * mix(vec3(1.), vec3(.42, .86, .76), min(dep * .35, 1.)), vec3(.012, .085, .09), 1. - exp(-dep * .05)); }
-        else if (dep > 0.) { float up = max(N.y, 0.); outgoingLight += diffuseColor.rgb * vec3(.75, 1., .8) * bcLight * bcCaustic(w.xz * .02, ltTime * .006) * 1.5 * up; outgoingLight += diffuseColor.rgb * vec3(1.3, .62, .3) * bcStar.w * (.35 + .65 * max(dot(N, normalize(bcStar.xyz - w)), 0.)) * 420. / (90. + dot(bcStar.xyz - w, bcStar.xyz - w) * .35); } }
+        else if (dep > 0.) { outgoingLight += diffuseColor.rgb * vec3(1., .86, .68) * (.55 * exp(-length(vLtRel) * .075) + .10); float up = max(N.y, 0.); outgoingLight += diffuseColor.rgb * vec3(.75, 1., .8) * bcLight * (bcCaustic(w.xz * .045, ltTime * .009) * .9 + bcCaustic(w.xz * .017, ltTime * .005) * .5) * up; outgoingLight += diffuseColor.rgb * vec3(1.3, .62, .3) * bcStar.w * (.35 + .65 * max(dot(N, normalize(bcStar.xyz - w)), 0.)) * 420. / (90. + dot(bcStar.xyz - w, bcStar.xyz - w) * .35); } }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'bc-drown'; return m;
@@ -115,13 +121,13 @@ export function standingGlass(u: Uniforms, o: MeshLambertMaterialParameters = {}
       float bcThin = vColor.g, bcFrost = smoothstep(.4, .85, vColor.r + (bcB.x - .5) * .6), bcCrack = bcA.z * (1. - smoothstep(60., 300., bcD));
       diffuseColor.rgb = mix(mix(vec3(.014, .10, .10), vec3(.13, .47, .38), bcThin), vec3(.82, .88, .80), bcFrost * .85 + bcCrack * .22);`)
       .replace('#include <opaque_fragment>', `
-      { vec3 N = normalize(transpose(mat3(viewMatrix)) * normal); N = normalize(N + (bcA.xyx - .5) * .34 + (bcB.yxy - .5) * .14); float ndv = max(dot(N, -bcV), 0.), F = .04 + .96 * pow(1. - ndv, 5.);
+      { vec3 N = normalize(transpose(mat3(viewMatrix)) * normal); float bcSoft = mix(.12, 1., smoothstep(8., 60., bcD)); N = normalize(N + (bcA.xyx - .5) * .34 * bcSoft + (bcB.yxy - .5) * .14); float ndv = max(dot(N, -bcV), 0.), F = .04 + .96 * pow(1. - ndv, 5.);
         vec3 R = reflect(bcV, N), sky = ltSkyColor(R); float rs = max(dot(R, ltSunDir), 0.);
         float into = max(dot(bcV, ltSunDir), 0.); vec3 col = outgoingLight;
-        col += ltSunColor * mix(vec3(.10, .44, .27), vec3(.55, .85, .48), bcThin) * bcThin * (.13 + 1.15 * pow(into, 2.5)) * (1. - bcFrost * .55) * (.55 + .9 * bcA.x);
+        col += ltSunColor * mix(vec3(.05, .40, .29), vec3(.22, .80, .56), bcThin) * bcThin * (.13 + 1.15 * pow(into, 2.5)) * (1. - bcFrost * .55) * mix(1., .55 + .9 * bcA.x, bcSoft);
         col = mix(col, sky, F * .75) + ltSunColor * (pow(rs, 260.) * 6. + pow(rs, 24.) * .22) * (1. - bcUnder);
         col += vec3(.4, 1., .8) * bcCaustic(bcUV * .02, ltTime * .005) * .16 * bcLight * (.3 + bcUnder);
-        float ds = distance(bcW, bcStar.xyz); col += bcStar.w * vec3(1.3, .62, .28) * (.25 + bcThin) * 46. / (30. + ds);
+        float ds = distance(bcW, bcStar.xyz); col += bcStar.w * mix(vec3(.5, .75, .6), vec3(1.5, .72, .34), bcThin) * (.12 + bcThin * .9) * 40. / (30. + ds);
         float rd = length(bcW.xz - vec2(-60., -430.)); col += vec3(1.8, .8, .35) * exp(-pow((rd - bcRing.x) / 9., 2.)) * bcRing.y * (.3 + bcThin);
         outgoingLight = col; }
       #include <opaque_fragment>`);
@@ -144,7 +150,7 @@ export function waterMaterial(u: Uniforms, kind: 'top' | 'pillar'): ShaderMateri
       else c = vec3(.35, .85, .72) * (.5 + bcLight) + vec3(1., .9, .6) * bcCaustic(vW.xz * .03, t * .01) * bcLight;
       gl_FragColor = vec4(c * uK, .72 + F * .28);` : `
       float f = 1. - abs(dot(normalize(vec3(vN.x, 0., vN.z)), normalize(vec3(V.x, 0.0001, V.z)))); float st = texture2D(bcTex, vec2(vU.x * 2., vW.y * .006 + t * .012)).x + texture2D(bcTex, vec2(vU.x * 5., vW.y * .012 - t * .02)).y - .55;
-      vec3 c = vec3(.18, .62, .52) * (.18 + pow(f, 2.) * 1.1 + st * .5) * (.35 + .8 * bcLight); c += vec3(1., .8, .45) * smoothstep(-14., 0., vW.y) * .25 * bcLight;
+      float e = smoothstep(0., .75, 1. - f); vec3 c = vec3(.16, .60, .52) * (.42 + st * .9) * e * (.35 + .8 * bcLight) * mix(exp(min(vW.y, 0.) * .05), 1., bcUnder); c += vec3(1., .8, .45) * smoothstep(-14., 0., vW.y) * .2 * bcLight * e;
       gl_FragColor = vec4(c * uK * mix(1., .4, bcUnder * 0.) , .55 * smoothstep(0., .04, vU.y));`}
       #include <fog_fragment>
     }`,
@@ -157,7 +163,7 @@ void SKY_GLSL; void BackSide; void Color;
 export interface Mats { u: Uniforms; skin: MeshLambertMaterial; /** Anything painted with vertex colours: ships, sand, rock, rope. */ ship: MeshLambertMaterial; /** Same, both sides drawn: sails, thin planks. */ cloth: MeshLambertMaterial; stand: MeshLambertMaterial; brass: MeshStandardMaterial }
 /** One set for the whole world, so everything shares programs and textures. Never make your own copies of these. */
 export async function makeMats(ctx: WorldContext): Promise<Mats> {
-  const u = U(); u.bcTex.value = await detail(ctx, ctx.quality === 'high' ? 512 : 256); const S = <T>(x: T) => ctx.stream.share(x);
+  const u = U(); u.bcTex.value = await detail(ctx, ctx.quality === 'high' ? 512 : 256); u.bcCau.value = await caustics(ctx); const S = <T>(x: T) => ctx.stream.share(x);
   return { u, skin: S(skinMaterial(u, ctx.quality === 'high')), ship: S(drown(painted(), u)), cloth: S(drown(painted({ side: DoubleSide }), u)), stand: S(standingGlass(u)), brass: S(new MeshStandardMaterial({ color: '#c89a4e', metalness: 0.85, roughness: 0.28 })) };
 }
 export type Geo = BufferGeometry;

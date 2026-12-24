@@ -209,6 +209,7 @@ export async function buildWick({ ctx, mats }: Kit): Promise<Part> {
     ch.onFree(() => chart.dispose()); const cg = M(); await cg.grid(range(1), range(1), (u, t, o) => cot(-1.15 + u * 1.9, 1.05 + t * 1.3, D2 - 0.03, o), (_p, _n, o) => o.setRGB(1, 1, 1)); const geo = cg.build(); geo.setAttribute('uv', new (geo.getAttribute('position').constructor as typeof import('three').BufferAttribute)(new Float32Array([1, 0, 1, 1, 0, 0, 0, 1]), 2)); bm.add(new Mesh(geo, matte('#ffffff', { map: chart, side: DoubleSide })));
     const b = M(), l = M(), one: Col = (_p, _n, o) => o.setRGB(1, 1, 1); await lantern(b, l, cot(tx + 0.05, 1.85, tz), one, 0.4); await lantern(b, l, tp(roomA[0] + 2.4, rw(y1) - 1.75, y1), one, 1); await lantern(b, l, tp(roomA[1] + 5, 0.8, y2), one, 2); await b.tube([cot(tx + 0.05, 2.66, tz), cot(tx + 0.05, 3.6, tz)], () => 0.01, 4, one); show(b, mats.brass as never, false, bm); bm.add(new Mesh(l.build(), glow('#ffc070', 2)));
   });
+  { const y1 = yStep(roomA[0]), b = tp(roomA[0] + 2.4, rIn(y1) - 1.75, y1 + 1); spots.boats = [b.x, b.y, b.z]; }
   { const c = cot(-1, 0.06, -1.2); spots.cottage = [c.x, c.y, c.z]; }
 
   // --- where to walk

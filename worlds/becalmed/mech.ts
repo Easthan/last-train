@@ -23,7 +23,7 @@ const SHIP: Record<HeroName, { name: string; r: number; said: string }> = {
 export interface MechPart extends Part { /** Put things as they would be after n ships and maybe the star, at once (tour, saves). */ force(ships: HeroName[], star: boolean): void; pool(i: number, x: number, z: number, r: number): void }
 
 export async function buildMech(kit: Kit): Promise<MechPart> {
-  const { ctx, mats, state: st, parts } = kit, u = mats.u, heroes = (parts.ships as ShipsPart).heroes, ding = chimes(kit), high = ctx.quality === 'high', v = new Vector3(), w = new Vector3(), q = new Quaternion();
+  const { ctx, mats, state: st, parts } = kit, u = mats.u, heroes = (parts.ships as ShipsPart).heroes, ding = chimes(kit), v = new Vector3(), w = new Vector3(), q = new Quaternion();
 
   // ---------------------------------------------------------------- light you can see
   const lightMat = (kind: 'beam' | 'glint' | 'line' | 'halo', c: string, k: number) => {
@@ -156,7 +156,8 @@ export async function buildMech(kit: Kit): Promise<MechPart> {
   };
   const force = (ships: HeroName[], s: boolean) => { for (const n of ships) { const L = lenses[ORDER.indexOf(n)], a = L.stops[L.stops.length - 1]; L.stage = L.stops.length; setWell(L.well, a.x, a.z, a.r, true); prog[n] = 1; freed(n, true); } if (s) wake(true); };
   force(ctx.save.get<HeroName[]>('ships', []), ctx.save.get('star', false));
-  void high; void PAL;
+  // The makers' tour stops stand where the lenses now are: step back beside them.
+  for (const L of lenses) for (const p of Object.values(parts)) for (const s of p.tour ?? []) if (Math.hypot(s.at[0] - L.group.position.x, s.at[2] - L.group.position.z) < 1.2 && Math.abs(s.at[1] - L.group.position.y) < 1) { const c = Math.atan2(s.look[2] - s.at[2], s.look[0] - s.at[0]) + 2.2; s.at = [s.at[0] + Math.cos(c) * 2.6, s.at[1], s.at[2] + Math.sin(c) * 2.6]; }
   const by = (L: Lens, a: number, d: number): V3 => [L.group.position.x + Math.cos(a) * d, L.group.position.y + 0.1, L.group.position.z + Math.sin(a) * d];
   return {
     spots: { underLens: by(lenses[3], 0.8, 2.6) }, update, force, pool: (i, x, z, r) => setWell(i, x, z, r, true),
