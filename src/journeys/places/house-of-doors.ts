@@ -44,7 +44,7 @@ function archShape(w: number, h: number) { const s = new Shape2(), r = w / 2, y 
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 const def: PassageDef = {
-  id: 'house-of-doors', title: 'The House of Doors', from: ['void', 'under'], to: ['land', 'sky', 'sea', 'deep', 'space'], seconds: 62,
+  id: 'house-of-doors', title: 'The House of Doors', from: ['void', 'under', 'land', 'sky', 'sea', 'space', 'deep'], to: ['land', 'sky', 'sea', 'deep', 'space', 'under', 'void'], seconds: 62,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 41), h = r.sign(), low = ctx.quality === 'low';
     const tr = new Track().go(170).go(260, { yaw: 24 * h, bank: 4 * h }).go(300, { yaw: -44 * h, bank: -7 * h }).go(170, { yaw: 14 * h })

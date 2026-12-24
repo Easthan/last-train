@@ -17,6 +17,8 @@ export interface Leg {
   /** Stretch of `path` in use, in metres along that path. */
   from: number;
   to: number;
+  /** Multiplies the path's speeds. */
+  pace?: number;
   /** Route distance at `from`. */
   start: number;
   /** Space -> route space, and back. */

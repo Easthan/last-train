@@ -98,6 +98,7 @@ const def: PassageDef = {
     const wallAt = (d: Vector3, o = new Vector3()) => { const k = 1 + 0.1 * fbm(d.x * 2.2 + ctx.seed, d.y * 2.2, d.z * 2.2, 4) + 0.02 * noise3(d.x * 14, d.y * 14, d.z * 14); return o.copy(d).multiply(R0).multiplyScalar(k).add(C); };
     const holes = { uA: { value: tr.offFlat(sIn - 70, 0, 3) }, uB: { value: tr.offFlat(sIn + 60, 0, 3) }, uCc: { value: tr.offFlat(sOut - 70, 0, 6) }, uD: { value: tr.offFlat(sOut + 80, 0, 6) } };
     { const g = sheet(low ? 72 : 96, low ? 38 : 50, (u, v, o) => { const a = u * TAU, b = (v - 0.5) * Math.PI; wallAt(new Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), o); });
+      await ctx.breathe();
       const s = new Shape().add(g, {}, (p) => col('#1b1430', '#4a3a68', noise3(p.x * 0.012, p.y * 0.03, p.z * 0.012)));
       sp.mesh(s.build(), sky.matte({ side: 2, flatShading: true }, { rim: 0.2, grain: 0.7, grainSize: 14, head: `${head} uniform vec3 uA, uB, uCc, uD;`, uniforms: { ...uniforms, ...holes }, fragment: `{ vec3 vW = vKW;
           vec3 a = vW - uA, b = uB - uA; if (length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) < 17.0) discard; a = vW - uCc; b = uD - uCc; if (length((a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0)) * vec3(1.0, 0.5, 1.0)) < 22.0 && vW.y > uCc.y - 7.7) discard;
@@ -130,7 +131,7 @@ const def: PassageDef = {
       }
       if (i % 5 === 4) await ctx.breathe();
     }
-    plant(crystal(6, 0.76, 0.35), big); plant(crystal(5, 0.68, 0.4), small);
+    await ctx.breathe(); plant(crystal(6, 0.76, 0.35), big); await ctx.breathe(); plant(crystal(5, 0.68, 0.4), small);
     await ctx.breathe();
 
     // Tunnels: banded agate, tall and split like a crack on the way out.

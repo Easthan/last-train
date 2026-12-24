@@ -19,7 +19,7 @@ vec3 four(vec3 a, vec3 b, vec3 c, vec3 d, float y) { return y < 1.0 ? mix(a, b, 
 const HOT = new Color(3.4, 1.9, 0.7), lit = () => HOT;
 
 const def: PassageDef = {
-  id: 'year-in-a-minute', title: 'A Year in a Minute', from: ['land', 'sea', 'void'], to: ['land', 'sea'], seconds: 69,
+  id: 'year-in-a-minute', title: 'A Year in a Minute', from: ['land', 'sea', 'void', 'sky'], to: ['land', 'sea', 'sky'], seconds: 69,
   async build(ctx, ends) {
     const r = rng(ctx.seed + 131), hand = r.sign(), low = ctx.quality === 'low';
     // ---- The path: a straight, then curvature that eases up to a circle and holds for four and a half turns.
@@ -38,16 +38,16 @@ const def: PassageDef = {
 
     const keys: SkyKey[] = [
       seam(ends.enter, 0), seam(ends.enter, 0.02),
-      { u: 0.07, top: '#5a9ad4', horizon: '#ffe9dc', bottom: '#c4cfae', glow: '#ffd2b4', glowSize: 8, glowAmount: 0.4, sun: [out.x * 0.7, 0.5, out.z * 0.7], sunColor: '#fff0dc', sunLight: 2.8, disc: 1, hemi: 1.5, hemiSky: '#d2e4fa', hemiGround: '#a7ae8a', fog: 0.0008, mist: 0, clouds: 0.8, stars: 0 },
-      { u: at(0, 0.45), top: '#4a94dc', horizon: '#fbf0d4' },
+      { u: 0.07, top: '#3f86cc', horizon: '#ffdcc4', bottom: '#c4cfae', glow: '#ffd2b4', glowSize: 8, glowAmount: 0.4, sun: [out.x * 0.7, 0.5, out.z * 0.7], sunColor: '#fff0dc', sunLight: 3, disc: 1, hemi: 1.2, hemiSky: '#c4dcfa', hemiGround: '#8f9a70', fog: 0.0006, mist: 0, clouds: 0.8, stars: 0 },
+      { u: at(0, 0.45), top: '#3a86d8', horizon: '#ffeec4' },
       { u: at(1, -0.1), top: '#2f5f8f', horizon: '#ffdf9a', glow: '#ffc862', glowAmount: 0.6, sun: [out.x * 0.75 - out.z * 0.4, 0.42, out.z * 0.75 + out.x * 0.4], sunColor: '#ffe0a0', sunLight: 3.6, hemi: 1.25, hemiSky: '#a9c4e8', fog: 0.0007 },
       { u: at(1, 0.4), top: '#2c3f66', horizon: '#e8b878', sunLight: 2.6 },
       { u: at(2, -0.12), top: '#5c6aa6', horizon: '#ffb56a', bottom: '#b98a5a', glow: '#ff9440', glowAmount: 0.75, glowSize: 6, sun: [out.x * 0.9 + out.z * 0.35, 0.2, out.z * 0.9 - out.x * 0.35], sunColor: '#ffb266', sunLight: 3.3, hemi: 1.25, hemiSky: '#c4b8dc', hemiGround: '#a8784a', fog: 0.0009 },
       { u: at(2, 0.35), top: '#4a4f8c', horizon: '#e8a48c', sunLight: 2 },
       { u: at(3, -0.18), top: '#141f52', horizon: '#c890b4', bottom: '#5a6ea4', glow: '#ff9a94', glowAmount: 0.45, glowSize: 5, sun: [out.x * 0.9, 0.16, out.z * 0.9], sunColor: '#b9c4ff', sunLight: 1.5, disc: 0.6, hemi: 1.35, hemiSky: '#8e9fe4', hemiGround: '#7f8fc4', fog: 0.0011, stars: 1, clouds: 0.3, aurora: 0.35 },
       { u: at(3, 0.42), top: '#18265c', horizon: '#d79ab0', stars: 0.9, aurora: 0.45 },
-      { u: at(4, -0.22), top: '#5f8fd0', horizon: '#ffd2c0', bottom: '#d9c4b8', glow: '#ffb89a', glowAmount: 0.6, sun: [out.x * 0.85, 0.34, out.z * 0.85], sunColor: '#ffe6cc', sunLight: 3, disc: 1, hemi: 1.6, hemiSky: '#e0dcf6', hemiGround: '#c4b09a', fog: 0.0008, stars: 0, aurora: 0, clouds: 0.7 },
-      { u: at(4, 0.16), top: '#5f9ce0', horizon: '#ffe4d6' },
+      { u: at(4, -0.22), top: '#4378c8', horizon: '#ffc4ac', bottom: '#d9c4b8', glow: '#ffb89a', glowAmount: 0.6, sun: [out.x * 0.85, 0.34, out.z * 0.85], sunColor: '#ffe6cc', sunLight: 3.2, disc: 1, hemi: 1.3, hemiSky: '#d8d6f8', hemiGround: '#b09a84', fog: 0.0006, stars: 0, aurora: 0, clouds: 0.7 },
+      { u: at(4, 0.16), top: '#3f86d8', horizon: '#ffdccb' },
       seam(ends.exit, 0.975), seam(ends.exit, 1),
     ];
     const speed: [number, number][] = [[0, 50], [IN / L, 50]]; for (const s of pass) speed.push([(s - 95) / L, s === pass[0] ? 42 : 66], [(s - 14) / L, 25], [(s + 58) / L, 25], [(s + 150) / L, 66]); speed.push([1, 52]);
@@ -64,8 +64,7 @@ const def: PassageDef = {
       const rad = Math.hypot(x - C.x, z - C.z), a = ang(x, z);
       let h = -0.95 + 4.5 * smooth(70, 12, rad) + smooth(118, 200, rad) * (4 + 9 * fbm(x * 0.007, z * 0.007, 1, 3)) + smooth(230, 420, rad) * 16;
       h += smooth(400, 860, rad) * (70 + 330 * ridge(x * 0.0021 + 3, z * 0.0021, 4)) * (0.75 + 0.35 * noise2(a * 1.4 + 9, 3));
-      const line = tr.near(x, z), gate = line.d < 70 && (line.s < S0 || line.s > S1 + 40) ? smooth(60, 14, line.d) : 0; if (line.s < S0) h = lerp(h, -0.95, gate);
-      return lerp(h, -9, lakeIn(a, rad));
+      const line = tr.near(x, z), gate = line.d < 70 && (line.s < S0 || line.s > S1 + 40) ? smooth(60, 14, line.d) : 0; h = lerp(h, -9, lakeIn(a, rad)); return line.s < S0 ? lerp(h, -0.95, gate) : h; // the way in keeps to its own bank beside the water
     };
     {
       const na = low ? 100 : 176, nr = low ? 40 : 66, radii = Array.from({ length: nr + 1 }, (_, i) => { const t = i / nr; return 8 + 330 * t ** 1.05 + 850 * Math.max(0, t - 0.45) ** 1.9 * 2.1; });
@@ -77,7 +76,7 @@ const def: PassageDef = {
       const m = sky.matte({}, { rim: 0.12, grain: 0.4, grainSize: 7, uniforms: T, head: CLOCK + 'attribute vec3 aZ; varying vec3 vZ;', vertex: 'vZ = aZ;', fragment: `{
         vec3 w = vKW; float kd = length(vKRay), y = season(w), nf = smoothstep(330.0, 60.0, kd), up = (normalize(normal) * mat3(viewMatrix)).y; vec2 p = w.xz - vec2(${C.x.toFixed(2)}, ${C.z.toFixed(2)});
         float tuft = 0.72 + 0.56 * kn(vec3(w.xz * 1.6, 2.0));
-        vec3 c = four(vec3(0.24, 0.46, 0.1), vec3(0.3, 0.4, 0.07), vec3(0.46, 0.3, 0.09), vec3(0.4, 0.36, 0.28), y) * mix(1.0, tuft, nf);
+        vec3 c = four(vec3(0.17, 0.4, 0.07), vec3(0.27, 0.38, 0.06), vec3(0.46, 0.3, 0.09), vec3(0.4, 0.36, 0.28), y) * mix(1.0, tuft, nf);
         vec2 cell = floor(p * 1.9); float fl = step(0.8, kh(vec3(cell, 1.0))) * smoothstep(0.42, 0.3, length(fract(p * 1.9) - 0.5)) * smoothstep(0.42, 0.62, kn(vec3(p * 0.05, 3.0))) * nf; float hue = kh(vec3(cell, 4.0));
         c = mix(c, hue < 0.4 ? vec3(1.0, 0.95, 0.9) : hue < 0.7 ? vec3(1.0, 0.8, 0.2) : vec3(0.95, 0.35, 0.5), fl * (1.0 - smoothstep(0.7, 1.3, y) + smoothstep(3.55, 3.8, y)));
         float a = atan(p.y, p.x) * 14.0 / 6.2832, rb = (vZ.x - 118.0) / 38.0; vec2 id = vec2(floor(a), floor(rb)); float h = kh(vec3(mod(id.x, 14.0), id.y, 5.0)); vec2 e = min(fract(vec2(a, rb)), 1.0 - fract(vec2(a, rb))) * vec2(vZ.x * 0.45, 38.0);
@@ -124,7 +123,7 @@ const def: PassageDef = {
       const s = new Shape(), bark = (p: Vector3, n: Vector3) => col('#4a3226', '#a5805e', 0.25 + 0.9 * noise3(p.x * 0.35, p.y * 0.05, p.z * 0.35) + 0.25 * n.y);
       const axis = (y: number) => v3(5 * Math.sin(y * 0.045), y, 4 * Math.sin(y * 0.038 + 1));
       s.add(sheet(48, 34, (u, v, o) => { const a = -u * TAU, t = 1 - v, y = -4 + t * 92, w = (5.2 * (1 - t) + 2.4 + 13 * Math.max(0, 1 - (y + 4) / 26) ** 2.6 * (0.55 + 0.75 * ridge(Math.cos(a) * 1.7 + 4, Math.sin(a) * 1.7, 2)) + 3.4 * (1 - t)) * (1 + 0.13 * Math.sin(a * 9 + y * 0.09) * (1 - t * 0.5)); o.copy(axis(y)).add(v3(Math.cos(a) * w, 0, Math.sin(a) * w)); }), {}, bark);
-      const limbs: Vector3[] = [], nodes: { p: Vector3 }[] = [], rmax = (y: number) => (y < 66 ? 82 : 98), fit = (p: Vector3) => { const h = Math.hypot(p.x, p.z), m = rmax(p.y); if (h > m) { p.x *= m / h; p.z *= m / h; } return p; };
+      const limbs: Vector3[] = [], nodes: { p: Vector3 }[] = [], rmax = (y: number) => (y < 74 ? 79 : 97), fit = (p: Vector3) => { const h = Math.hypot(p.x, p.z), m = rmax(p.y); if (h > m) { p.x *= m / h; p.z *= m / h; } return p; };
       for (let i = 0; i < 12; i++) {
         const y0 = 27 + i * 4.6, a = i * 2.4 + r.range(-0.2, 0.2), len = lerp(72, 40, i / 12), b = axis(y0), d = v3(Math.cos(a), 0, Math.sin(a)), side = v3(-d.z, 0, d.x), bend = r.range(-14, 14);
         const pts = [0, 0.25, 0.5, 0.75, 1].map((t) => fit(b.clone().addScaledVector(d, len * t).addScaledVector(side, bend * t * t).add(v3(0, len * (0.18 * t + 0.42 * t * t), 0)))); const th = lerp(4.2, 2, i / 12); limbs.push(...pts);
@@ -133,7 +132,7 @@ const def: PassageDef = {
       }
       await ctx.breathe();
       // Blossom, leaf and bare twig all hang on the same few hundred twig ends.
-      const tips: Vector3[] = [], want = low ? 170 : 330;
+      const tips: Vector3[] = [], want = low ? 160 : 330;
       for (let i = 0; i < want * 3 && tips.length < want; i++) { const v = 1 - 1.62 * ((i + 0.5) / (want * 1.25) % 1), a = i * 2.39996, w = Math.sqrt(Math.max(0, 1 - v * v)), k = 0.8 + 0.3 * noise3(Math.cos(a) * 2 * w, v * 2, Math.sin(a) * 2 * w) - (i % 4 === 0 ? 0.3 : 0), p = v3(Math.cos(a) * w * 92 * k, 70 + v * 52 * k, Math.sin(a) * w * 92 * k); if (p.y < 41) continue; fit(p); tips.push(p); }
       for (const p of tips) { let b = nodes[0].p, d = 1e9; for (const n of nodes) { const q = n.p.distanceToSquared(p); if (q < d) { d = q; b = n.p; } } s.add(tube([b, b.clone().lerp(p, 0.5).add(v3(0, 2, 0)), p], (x) => 0.42 * (1 - x) + 0.12, { seg: 3, ring: 3 }), {}, '#7d5f48'); }
       await ctx.breathe(); const tm = new Mesh(s.build(), solid); tree.add(tm); await ctx.breathe();
@@ -231,7 +230,7 @@ const def: PassageDef = {
       await ctx.breathe(); const crown = new Shape(); for (const [x, y, z, k] of [[0, 5.4, 0, 2.8], [1.4, 4, 0.7, 2]]) crown.add(warp(new IcosahedronGeometry(k, k > 2.5 ? 1 : 0), (p) => { p.multiplyScalar(0.8 + 0.45 * noise3(p.x, p.y, p.z)); }), { p: [x, y, z] }, (p) => col('#8f8f8f', '#ffffff', p.y / 7.5)); const cg = crown.build(), tg = new Shape().cyl(0.25, 0.45, 5, { p: [0, 1.8, 0] }, '#6a4c38', 5).beam(v3(0, 3, 0), v3(1.8, 5.4, 0.6), 0.2, '#6a4c38').beam(v3(0, 3.2, 0), v3(-1.5, 5.8, -1), 0.2, '#6a4c38').build();
       const fir = new Shape(); for (let i = 0; i < 4; i++) fir.cone(2.6 - i * 0.55, 3.6, { p: [0, 3 + i * 2.1, 0] }, (p) => col('#17402f', '#3f7a4a', (p.y - 1.5 - i * 2.1) / 3.4), 8); fir.cyl(0.3, 0.4, 3, { p: [0, 0.4, 0] }, '#5a4030', 5);
       const a: Pose[] = [], b: Pose[] = []; for (let i = 0; i < 1500 && a.length < (low ? 50 : 190); i++) { const an = r() * TAU, rad = r() < 0.55 ? r.range(118, 230) : r.range(230, 380), p = g3(pol(an, rad)); if (lakeIn(an, rad) > 0.02 || tr.near(p.x, p.z).d < 13 || noise2(p.x * 0.012, p.z * 0.012) < 0.45 || used.some((q) => q.distanceTo(p) < 11)) continue; a.push({ p, r: [0, r() * 6, 0], s: r.range(0.9, 1.7) }); }
-      for (let i = 0; i < 1500 && b.length < (low ? 90 : 240); i++) { const an = r() * TAU, rad = r.range(330, 640), p = g3(pol(an, rad), -0.5); if (lakeIn(an, rad) > 0.01 || tr.near(p.x, p.z).d < 24 || noise2(p.x * 0.01 + 5, p.z * 0.01) < 0.42) continue; b.push({ p, r: [0, r() * 6, 0], s: r.range(1.3, 2.8) }); }
+      for (let i = 0; i < 1500 && b.length < (low ? 76 : 240); i++) { const an = r() * TAU, rad = r.range(330, 640), p = g3(pol(an, rad), -0.5); if (lakeIn(an, rad) > 0.01 || tr.near(p.x, p.z).d < 24 || noise2(p.x * 0.01 + 5, p.z * 0.01) < 0.42) continue; b.push({ p, r: [0, r() * 6, 0], s: r.range(1.3, 2.8) }); }
       for (let i = 0; i < (low ? 14 : 30); i++) { const p = g3(pol(r() * TAU, r.range(46, 80))); if (p.distanceTo(HC) > 17 && !used.some((q) => q.distanceTo(p) < 9)) a.push({ p, r: [0, r() * 6, 0], s: r.range(0.5, 0.8) }); }
       sp.scatter(cg, leafy, a); sp.scatter(tg, solid, a); sp.scatter(fir.build(), solid, b);
     }

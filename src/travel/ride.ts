@@ -33,11 +33,18 @@ export interface RideSpace {
   /** Holding stretch in metres along `path`. */
   loop?: [number, number];
   /** Game time passing. `focus` is where the player is, or the doorway if they are beyond it. */
+  /** Multiplies the line's own speeds, to keep the whole ride to a good length. */
+  pace?: number;
   tick?(dt: number, focus: Vector3): void;
   /** Just before drawing. nose is in metres along this space's path and may lie outside of it. */
   update?(dt: number, nose: number, speed: number, camera: PerspectiveCamera, seconds: number): void;
-  /** Draw into the bound target without clearing. */
-  draw(camera: PerspectiveCamera, shadows: boolean): void;
+  /**
+   * Draw into the bound target without clearing. 'world' leaves the train out,
+   * 'train' draws only the train; both keep every light.
+   */
+  draw(camera: PerspectiveCamera, shadows: boolean, part?: 'world' | 'train'): void;
+  /** Something of this space may cut through the carriages just now: a water surface, say. */
+  pierces?(eye: Vector3): boolean;
   /** Ground beside the line there, in metres above the rail (so negative), if there is any. */
   floorAt?(s: number): number | undefined;
   /** Make ready whatever streams in around a point on the line, before it is seen. */
@@ -56,6 +63,8 @@ export interface TrainLike {
   length: number;
   /** Put every carriage into `leg`'s scene, nose at route distance `nose`. */
   place(route: Route, leg: Leg, nose: number): void;
+  /** Is the eye inside the carriages? */
+  inside(): boolean;
   /** How far behind the nose the eye is, in metres. */
   eyeBack(): number;
 }
@@ -87,9 +96,11 @@ interface Built {
   gate: Gate;
 }
 
-const ACCEL = 1.9;
+const ACCEL = 2.2;
 const BRAKE = 1.7;
 const JERK = 0.9;
+/** How gently the last metres before a stop are taken, m/s. */
+const SOFT = 1.3;
 
 const _eye = new Vector3();
 const _p = new Vector3();
@@ -318,6 +329,7 @@ export class Ride {
 
   private push(space: RideSpace, track: Track | null, gate: Gate | null, from: number) {
     const leg = this.route.append(space.scene, space.path, from);
+    leg.pace = space.pace;
     const prev = this.stages[this.stages.length - 1];
     if (prev && gate) {
       prev.leg.path.pose(prev.leg.to, gate.sides[0].matrix);
@@ -396,47 +408,49 @@ export class Ride {
 
   private drive(dt: number) {
     const last = this.stages[this.stages.length - 1];
-    let want = this.route.speedAt(this.nose + this.speed * 1.2);
+    const near = this.route.legAt(this.nose + this.speed * 1.2);
+    let want = this.route.speedAt(this.nose + this.speed * 1.2) * (near.pace ?? 1);
     if (this.phase === 'departing') {
       // Gather pace out of the station whatever the line speed says.
       const gone = this.nose - this.departFrom;
-      want = Math.min(want, 4 + gone * 0.22);
+      want = Math.min(want, 5 + gone * 0.42);
     }
     let brakeTo = this.stopAt;
-    if (!last.space.isWorld || this.stages.length === 1) {
-      // Nothing beyond the last stage yet: be able to stop short of its end.
+    if (this.stopAt === Infinity) {
+      // Nothing joined on beyond the last stage yet.
       const end = this.route.end(last.leg);
-      const loop = last.space.loop;
+      const { loop } = last.space;
       if (loop && this.stages.length === 1 && !this.quick) {
         const a = last.leg.start + loop[0] - last.leg.from;
         const b = last.leg.start + loop[1] - last.leg.from;
-        if (this.nose >= b && this.nose - (b - a) - this.train.length > last.leg.start) {
-          this.nose -= b - a;
-        }
+        if (this.nose >= b && this.nose - (b - a) - this.train.length > last.leg.start) this.nose -= b - a;
       }
       brakeTo = Math.min(brakeTo, end - 90);
+      // Rather than run up to a shut gate and stand there, take the last stretch
+      // ever more slowly: most of the wait passes while there is something to see.
+      want = Math.min(want, Math.max(1, (brakeTo - this.nose) / 26));
     }
     const gap = Math.max(0, brakeTo - this.nose);
-    const cap = Math.sqrt(2 * BRAKE * gap);
+    // Speed that still allows stopping at the mark: firm at first, then easing to nothing.
+    const curve = (g: number) => Math.sqrt(2 * BRAKE * Math.max(0, g) + SOFT * SOFT) - SOFT;
     let v = this.speed;
-    if (cap < v + 0.5 && cap < want) {
-      // On the braking curve, easing out to nothing at the mark.
-      const a = -(v * v) / (2 * Math.max(0.05, gap));
-      this.accel += (a - this.accel) * Math.min(1, dt * 5);
-      v = Math.min(v + Math.max(0, this.accel) * dt, cap);
-      if (gap < 0.02 || v < 0.02) {
-        v = 0;
-        if (brakeTo === this.stopAt && gap < 0.3) return this.arrive();
-      }
-    } else {
-      const goal = Math.max(-BRAKE, Math.min(ACCEL, (want - v) * 0.6));
-      const j = JERK * dt * (goal < this.accel ? 2 : 1);
-      this.accel += Math.max(-j, Math.min(j, goal - this.accel));
-      v = Math.max(0, v + this.accel * dt);
+    if (gap < 0.012 && v < 0.2) {
+      this.speed = this.accel = 0;
+      if (brakeTo === this.stopAt) this.arrive();
+      return;
     }
+    let goal = Math.max(-BRAKE, Math.min(ACCEL, (want - v) * 0.6));
+    let jerk = goal < this.accel ? 2 * JERK : JERK;
+    if (v > curve(gap - v * 0.7)) {
+      // Follow the curve: its own slope, plus whatever closes the difference.
+      const slope = (-BRAKE * v) / (v + SOFT);
+      goal = Math.min(goal, slope + (curve(gap) - v) * 1.4);
+      jerk = 3.2;
+    }
+    this.accel += Math.max(-jerk * dt, Math.min(jerk * dt, goal - this.accel));
+    v = Math.max(gap > 0.012 ? Math.min(0.02, gap) : 0, v + this.accel * dt);
     this.speed = v;
-    this.nose += v * dt;
-    if (this.nose > brakeTo) this.nose = brakeTo;
+    this.nose = Math.min(brakeTo, this.nose + v * dt);
   }
 
   private departFrom = 0;
@@ -556,12 +570,13 @@ export class Ride {
         sill: Math.max(-1e4, gate.sill),
         scene: other.space.scene,
         toOther: new Matrix4().multiplyMatrices(other.leg.fromRoute, here.leg.toRoute),
-        draw: (cam) => {
+        draw: (cam, part) => {
+          if (part === 'train') return this.drawTrain(other, here, cam);
           const n = this.route.local(other.leg, this.nose);
           other.space.update?.(dt, n, this.speed, cam, other.seconds);
           this.train.place(this.route, other.leg, this.nose);
           // Sun shadows beyond a doorway keep up at half rate.
-          other.space.draw(cam, this.frame % 2 === 0 || this.shadowed !== other);
+          other.space.draw(cam, this.frame % 2 === 0 || this.shadowed !== other, part);
           this.shadowed = other;
           this.train.place(this.route, here.leg, this.nose);
         },
@@ -573,9 +588,32 @@ export class Ride {
     if (prev && here.gate) add(prev, here.gate, 1);
 
     here.space.update?.(dt, this.localNose, this.speed, camera, here.seconds);
-    this.doorways.render(this.renderer, here.space.scene, camera, doors, this.target(), () =>
-      here.space.draw(camera, true),
+    // From inside, everything outside is beyond the walls. So where a sheet of water or
+    // the cloud around a gate would cut through the carriage, draw the train by itself, last.
+    const apart =
+      this.apart && this.train.inside() && (this.atGate() || !!here.space.pierces?.(_eye));
+    this.doorways.render(
+      this.renderer,
+      here.space.scene,
+      camera,
+      doors,
+      this.target(),
+      (part) => here.space.draw(camera, part !== 'train', part),
+      apart,
     );
+  }
+  /** Allows drawing the train by itself. Off only for looking on from outside. */
+  apart = true;
+  private atGate(): boolean {
+    return this.stages.some((s) => {
+      const past = this.nose - s.leg.start;
+      return !!s.gate && past > -60 && past < this.train.length + 60;
+    });
+  }
+  private drawTrain(other: Stage, here: Stage, cam: PerspectiveCamera) {
+    this.train.place(this.route, other.leg, this.nose);
+    other.space.draw(cam, false, 'train');
+    this.train.place(this.route, here.leg, this.nose);
   }
   private frame = 0;
   private drawnAt = 0;
