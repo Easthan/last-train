@@ -8,17 +8,17 @@ import { ENAMEL, PAL } from './layout';
 export function crushed(seed: number, fine: boolean): BufferGeometry {
   const r = rng(seed), P: number[] = [], C: number[] = [], c = new Color(), e = new Color(), dark = new Color('#5b4d63'), v = new Vector3(), a = new Vector3(), b = new Vector3();
   const quad = (q: Vector3[], c0: Color, c1 = c0) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i].x, q[i].y, q[i].z); (i < 2 ? c0 : c1).toArray(C, C.length); } };
-  const side = (f: (u: number, w: number, n: number) => Vector3, splits: number) => {
+  const side = (f: (u: number, w: number, n: number) => Vector3, splits: number, vents = fine) => {
     const rects: number[][] = [[0, 0, 1, 1]]; while (rects.length < splits) { let k = 0, m = 0; rects.forEach((q, i) => { const s = (q[2] - q[0]) * (q[3] - q[1]) * (0.7 + 0.6 * r()); if (s > m) { m = s; k = i; } }); const [x0, y0, x1, y1] = rects.splice(k, 1)[0], t = r.range(0.35, 0.65); if (x1 - x0 > (y1 - y0) * r.range(0.7, 1.3)) { const x = x0 + (x1 - x0) * t; rects.push([x0, y0, x, y1], [x, y0, x1, y1]); } else { const y = y0 + (y1 - y0) * t; rects.push([x0, y0, x1, y], [x0, y, x1, y1]); } }
     quad([f(0, 0, -0.07), f(1, 0, -0.07), f(1, 1, -0.07), f(0, 1, -0.07)], dark);
     for (const [x0, y0, x1, y1] of rects) {
       const g = 0.012, n = r.range(-0.035, 0.012), j = () => r.range(-0.012, 0.012), t = () => n + r.range(-0.022, 0.022), top = [f(x0 + g + j(), y0 + g + j(), t()), f(x1 - g + j(), y0 + g + j(), t()), f(x1 - g + j(), y1 - g + j(), t()), f(x0 + g + j(), y1 - g + j(), t())]; const low = [f(x0 + g, y0 + g, -0.08), f(x1 - g, y0 + g, -0.08), f(x1 - g, y1 - g, -0.08), f(x0 + g, y1 - g, -0.08)];
       c.set(r.pick(ENAMEL)).offsetHSL(r.range(-0.015, 0.015), 0, r.range(-0.07, 0.03)); e.copy(c).lerp(dark, r.range(0.15, 0.42)); quad(top, e, c); e.copy(c).lerp(dark, 0.6); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; quad([low[k], low[m], top[m], top[k]], e); }
-      if (fine && r() < 0.4 && x1 - x0 > 0.22 && y1 - y0 > 0.2) { const w = (x1 - x0) * 0.62, h = Math.min(0.05, (y1 - y0) * 0.2), cx = (x0 + x1) / 2, cy = y0 + (y1 - y0) * r.range(0.7, 0.82); quad([f(cx - w / 2, cy, n + 0.03), f(cx + w / 2, cy, n + 0.03), f(cx + w / 2, cy + h, n + 0.034), f(cx - w / 2, cy + h, n + 0.034)], dark, e); } // vents and handles
+      if (vents && r() < 0.4 && x1 - x0 > 0.22 && y1 - y0 > 0.2) { const w = (x1 - x0) * 0.62, h = Math.min(0.05, (y1 - y0) * 0.2), cx = (x0 + x1) / 2, cy = y0 + (y1 - y0) * r.range(0.7, 0.82); quad([f(cx - w / 2, cy, n + 0.03), f(cx + w / 2, cy, n + 0.03), f(cx + w / 2, cy + h, n + 0.034), f(cx - w / 2, cy + h, n + 0.034)], dark, e); } // vents and handles
     }
   };
   const n = fine ? 6 : 4;
-  side((u, w, d) => v.set(u - 0.5, w, 0.5 + d).clone(), n); side((u, w, d) => v.set(0.5 - u, w, -0.5 - d).clone(), n); side((u, w, d) => v.set(0.5 + d, w, 0.5 - u).clone(), n); side((u, w, d) => v.set(-0.5 - d, w, u - 0.5).clone(), n); side((u, w, d) => v.set(u - 0.5, 1 + d * 0.4, 0.5 - w).clone(), fine ? 4 : 2);
+  side((u, w, d) => v.set(u - 0.5, w, 0.5 + d).clone(), n); side((u, w, d) => v.set(0.5 - u, w, -0.5 - d).clone(), n); side((u, w, d) => v.set(0.5 + d, w, 0.5 - u).clone(), n); side((u, w, d) => v.set(-0.5 - d, w, u - 0.5).clone(), n); side((u, w, d) => v.set(u - 0.5, 1 + d * 0.4, 0.5 - w).clone(), fine ? 4 : 2, false);
   void a; void b; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); g.computeVertexNormals(); return g;
 }
 /** A freight box with corrugated sides, 1 m to a side, base at y = 0, white so that instances can tint it. */

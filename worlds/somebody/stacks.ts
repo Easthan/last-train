@@ -5,7 +5,7 @@ import { beamGeo, drum, lathe, plates, rbox, truss, tube } from './kit';
 import { ENAMEL, PAL, type P3 } from './layout';
 import type { Built, World } from './parts';
 import { block, deck, Lamps, rail } from './stacks-light';
-import { crushed, freight, kettle, sock, sockMaterial } from './stacks-parts';
+import { chair, crushed, freight, kettle, sock, sockMaterial } from './stacks-parts';
 import { HALL, KITCHEN, ROOF_B, ROOF_C, TOWERS, Y0, type Tower } from './stacks-plan';
 import { lanes } from './stacks-lanes';
 import { kitchen } from './stacks-kitchen';
@@ -35,13 +35,13 @@ function crane(o: BufferGeometry[], solid: (x: number, z: number, w: number, h: 
 }
 
 export async function build(w: World): Promise<Built> {
-  const { ctx } = w, fine = ctx.quality === 'high', lamps = new Lamps(), mat = lamps.patch(ctx.stream.share(painted())), layers: Layer[] = [], hooks: P3[] = [], panes: { p: P3; ry: number; w: number; h: number; hot: number }[] = [], dress: BufferGeometry[] = [], roofs: P3[] = [];
+  const { ctx } = w, fine = ctx.quality === 'high', lamps = new Lamps(), mat = lamps.patch(ctx.stream.share(painted())), layers: Layer[] = [], hooks: P3[] = [], panes: { p: P3; ry: number; w: number; h: number; hot: number }[] = [], dress: BufferGeometry[] = [], bulbs: P3[] = [];
   const M = new Matrix4(), Q = new Quaternion(), UP = new Vector3(0, 1, 0), c = new Color(), E = new Euler(), V = new Vector3(), one = new Vector3(1, 1, 1); let swing: ((t: number) => void) | null = null;
   const put = (kind: number, x: number, y: number, z: number, W: number, h: number, d: number, ry: number, r: Rng) => {
     layers.push({ m: M.compose(new Vector3(x, y, z), Q.setFromAxisAngle(UP, ry), new Vector3(W, h, d)).clone(), kind, sector: z < -135 ? 0 : x < -215 ? 1 : 2, color: kind === 3 ? c.set(r.pick(FREIGHT)).offsetHSL(0, 0, r.range(-0.05, 0.03)).clone() : c.setHSL(r.pick([0.03, 0.1, 0.42, 0.6]), r.range(0.3, 0.75), r.range(0.78, 0.97)).clone() }); block(ctx, x, y, z, W * 1.01, h, d * 1.01, ry);
     if (kind === 3) for (const s of [-1, 1]) { if (r() < 0.3) continue; const n = r.int(1, 3); for (let i = 0; i < n; i++) { const a = ((i + 1) / (n + 1) - 0.5) * W * 0.85, b = s * (d / 2 + 0.03); panes.push({ p: [x + Math.cos(ry) * a + Math.sin(ry) * b, y + h * 0.52, z - Math.sin(ry) * a + Math.cos(ry) * b], ry: ry + (s < 0 ? Math.PI : 0), w: r.range(0.9, 1.5), h: r.range(1.1, 1.6), hot: r() }); } }
   };
-  for (const t of TOWERS) { const top = pile(t, put); roofs.push([t.x, top, t.z]); if (t.s > 7 || fine) roof(dress, t.x, top, t.z, t.s, rng(t.seed + 9)); } await ctx.breathe();
+  for (const t of TOWERS) { const top = pile(t, put); if (t.s > 7 || fine) roof(dress, t.x, top, t.z, t.s, rng(t.seed + 9)); } await ctx.breathe();
   // The two rooftops on the way down from the hall.
   { const r = rng('roofs'); for (const [q, n] of [[ROOF_B, 3], [ROOF_C, 2]] as const) { const h = q.top + 0 - Y0; for (let i = 0; i < n; i++) put(i % 3, q.x, Y0 + (h * i) / n, q.z, q.w - 0.3 - i * 0.1, h / n + (i === n - 1 ? 0 : 0.05), q.d - 0.3, (i % 2) * 0.02, r); dress.push(at(rbox(q.w + 0.3, 0.3, q.d + 0.3, 0.08, '#c9b09a'), q.x, q.top - 0.13, q.z)); block(ctx, q.x, q.top - 0.28, q.z, q.w + 0.3, 0.3, q.d + 0.3); } }
   // The way up. Inside the hall it winds round the walls; outside it crosses the north lane and comes down over two roofs.
@@ -49,6 +49,11 @@ export async function build(w: World): Promise<Built> {
     const e = H.x + H.half; deck(ctx, dress, [e - 1.1, 24, -136.3], [e + 0.4, 24, -136.3], 2.6, r, { rail: 0 }); deck(ctx, dress, [e + 0.4, 24, -136.3], [e + 6, 24, -136.3], 2.6, r, { rail: 3 }); const x1 = ROOF_B.x - ROOF_B.w / 2, n = 6; let q: P3 = [e + 6, 24, -136.3]; for (let i = 1; i <= n; i++) { const t = i / n, p: P3 = [e + 6 + (x1 + 0.3 - e - 6) * t, 24 - 2 * t - 2.2 * Math.sin(Math.PI * t) * 0.8, -136.3]; deck(ctx, dress, q, p, 2.4, r, { rail: 3 }); q = p; }
     for (const s of [-1, 1]) { const c0: P3[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; c0.push([e + 0.5 + (x1 - e) * t, 29.5 - 5.5 * t - 9 * t * (1 - t), -136.3 + s * 1.35]); } dress.push(tube(c0, 0.08, PAL.dark, 5, 16)); }
     deck(ctx, dress, [-161, 22.02, -131.2], [-161, 14.02, -111.6], 2.6, r, { railColor: PAL.cream }); deck(ctx, dress, [-160, 14.02, -100.2], [-160, Y0 + 0.05, -73], 2.6, r, { railColor: PAL.cream }); }
+  // Roof gardens: planks, rails, and tubs of light bulbs that somebody taught them to water.
+  { const r = rng('gardens'); for (const [q, x0, x1, z0, z1] of [[ROOF_B, -173, -159, -145, -131], [ROOF_C, -165, -153, -112, -100]] as const) { for (let z = z0; z < z1; z += 0.7) for (let x: number = x0; x < x1 - 0.1;) { const l = Math.min(x1 - x, r.range(2.2, 5)); dress.push(beamGeo([x + l / 2, q.top + 0.0, z + 0.02], [x + l / 2, q.top + 0.0, z + 0.66], l - 0.05, r.pick(['#d8bfa4', '#c9a98f', '#c7a3a0', '#b8a6ae']), 0.08)); x += l; } }
+    const R = (a: P3, b: P3) => rail(ctx, dress, a, b, PAL.cream), B = ROOF_B.top + 0.03, C = ROOF_C.top + 0.03; R([-173, B, -145], [-159, B, -145]); R([-159, B, -145], [-159, B, -131]); R([-173, B, -145], [-173, B, -137.8]); R([-173, B, -134.8], [-173, B, -131]); R([-173, B, -131], [-162.6, B, -131]); R([-153, C, -112], [-153, C, -100]); R([-159.4, C, -112], [-153, C, -112]); R([-158.4, C, -100], [-153, C, -100]); R([-165, C, -112], [-165, C, -100]); R([-165, C, -100], [-161.6, C, -100]); R([-165, C, -112], [-162.6, C, -112]);
+    const tub = (x: number, y: number, z: number, ry: number) => { dress.push(at(lathe([[0.4, 0], [0.62, 0.1], [0.78, 0.55], [0.86, 0.6], [0.8, 0.66], [0.7, 0.5], [0, 0.5]], 12, r.pick([PAL.white, PAL.mint, PAL.powder])), x, y + 0.12, z, ry, [1.9, 1, 1])); block(ctx, x, y, z, 2.9, 0.75, 1.4, ry); for (let i = 0; i < 9; i++) { const a = r.range(-1.1, 1.1), b = r.range(-0.4, 0.4), h = r.range(0.7, 1.7), X = x + Math.cos(ry) * a + Math.sin(ry) * b, Z = z - Math.sin(ry) * a + Math.cos(ry) * b, lx = X + r.range(-0.25, 0.25), lz = Z + r.range(-0.25, 0.25); dress.push(beamGeo([X, y + 0.6, Z], [lx, y + h, lz], 0.035, PAL.teal), at(rbox(0.3, 0.02, 0.13, 0.008, PAL.mint), (X + lx) / 2, y + 0.4 + h / 2, (Z + lz) / 2, r() * 6, 1, 0, 0.4)); bulbs.push([lx, y + h + 0.1, lz]); } lamps.add(x, y + 1.6, z, 5); };
+    tub(-170, B, -142.5, 0.1); tub(-165.8, B, -143.4, -0.1); tub(-161.6, B, -141, 1.5); tub(-155, C, -110, 1.6); tub(-155, C, -106.4, 1.5); tub(-155, C, -102.8, 1.65); for (const [x, z] of [[-168.6, -139.9], [-166.6, -140.3], [-164.6, -140.2]]) { dress.push(...chair(r.pick([PAL.rose, PAL.mint, PAL.powder])).map((g) => at(g, x, B, z, 2.6, 1.1)), ...kettle(r.pick(ENAMEL), PAL.dark, 9).map((g) => at(g, x, B + 0.54, z, 1.1, 0.62))); } }
   await ctx.breathe();
   // The hall's outside: a hollow tower skinned in doors.
   { const { x, z, half: H, top } = HALL, h = top - Y0, T = 1, wall = (ax: number, az: number, W: number, D: number, y0: number, y1: number) => block(ctx, x + ax, y0, z + az, W, y1 - y0, D);
@@ -72,7 +77,7 @@ export async function build(w: World): Promise<Built> {
     const d = new Mesh(merge(dress.map((g) => g.clone())), mat); d.castShadow = fine; d.receiveShadow = true; k.group.add(d); await ctx.breathe();
     const sh = new InstancedMesh(beamGeo([0, 0.5, -0.49], [0, 0.5, 0.49], 0.98, '#fff', 1), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), layers.length); layers.forEach((l, i) => sh.setMatrixAt(i, l.m)); sh.castShadow = true; sh.computeBoundingSphere(); k.group.add(sh);
     // Windows: amber where someone is in.
-    const lit = panes.filter((p) => p.hot > 0.2), g = beamGeo([0, 0, -0.025], [0, 0, 0.025], 1, '#fff'); const im = scatter(g, glow('#ffb35c', 2.6), lit.map((p) => ({ p: p.p, ry: p.ry, s: [p.w, p.h, 1] as P3, color: c.setHSL(0.09 + 0.03 * p.hot, 0.9, 0.45 + 0.3 * (p.hot - 0.35)).getStyle() })), false); k.group.add(im);
+    const lit = panes.filter((p) => p.hot > 0.2), g = beamGeo([0, 0, -0.025], [0, 0, 0.025], 1, '#fff'); const im = scatter(g, glow('#ffb35c', 2.6), lit.map((p) => ({ p: p.p, ry: p.ry, s: [p.w, p.h, 1] as P3, color: c.setHSL(0.09 + 0.03 * p.hot, 0.9, 0.45 + 0.3 * (p.hot - 0.35)).getStyle() })), false); k.group.add(im, scatter(lathe([[0, 0.17], [0.1, 0.1], [0.12, 0], [0.05, -0.12], [0.05, -0.18]].reverse() as [number, number][], 7, '#fff'), glow('#ffd58a', 2.6), bulbs.map((p) => ({ p })), false));
     const load = new InstancedMesh(merge([beamGeo([0, 0, 0], [0, -15, 0], 0.12, PAL.dark), at(crushed(51, false), 0, -21, 0, 0.3, 5.4), beamGeo([-2.7, -15.7, 0], [0, -14.6, 0], 0.1, PAL.dark), beamGeo([2.7, -15.7, 0], [0, -14.6, 0], 0.1, PAL.dark)]), mat, hooks.length); load.castShadow = true; load.frustumCulled = false; k.group.add(load); swing = (t) => { hooks.forEach((h, i) => { Q.setFromEuler(E.set(0.05 * Math.sin(t * 0.55 + i * 2), t * 0.05 + i, 0.05 * Math.cos(t * 0.48 + i))); load.setMatrixAt(i, M.compose(V.set(h[0], h[1] - 0.6, h[2]), Q, one)); }); load.instanceMatrix.needsUpdate = true; }; swing(0); k.onFree(() => { swing = null; });
     const so = new Mesh(sock(), sockMaterial()); so.position.set(-192, 20.4, -134.4); so.rotation.y = 0.12; so.scale.setScalar(12.5); so.castShadow = true; k.group.add(so);
   }, { ignoreHeight: true });
