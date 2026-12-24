@@ -15,7 +15,7 @@ const g = await openGame({ phone, width, height, query: `quality=${phone ? 'low'
 const t0 = Date.now(), log = []; let n = 0;
 await page.evaluate(async ([from, to, view, places]) => {
   const LT = window.__LT, G = LT.game, T = G.travel, V = G.player.position.constructor; await LT.dock(from); await LT.step(0.5, null);
-  if (places) { const { PLACES } = await import('/src/journeys/places/index.ts'), ids = places.split(','); const M = ['land', 'sky', 'sea', 'deep', 'space', 'under', 'void'];
+  if (places) { const PLACES = [], ids = places.split(','); for (const i of ids) PLACES.push((await import(/* @vite-ignore */ `/src/journeys/places/${i}.ts`)).default); const M = ['land', 'sky', 'sea', 'deep', 'space', 'under', 'void'];
     const defs = ids.map((i) => PLACES.find((p) => p.id === i)); if (defs.some((d) => !d)) throw new Error('places are: ' + PLACES.map((p) => p.id).join(' '));
     const seam = []; for (let i = 0; i <= defs.length; i++) { const l = i ? defs[i - 1].to : M, r = i < defs.length ? defs[i].from : M; seam.push(l.find((m) => r.includes(m)) ?? r[0]); }
     T.planner = { planJourney: () => ({ id: 'forced', title: '', spaces: defs.map((d, i) => ({ id: d.id, title: d.title, create: (c) => d.build(c, { enter: seam[i], exit: seam[i + 1] }) })) }) }; }

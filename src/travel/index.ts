@@ -48,7 +48,11 @@ interface Journeys {
   ): { id: string; title: string; spaces: PlaceDef[] };
 }
 const journeys = import.meta.glob<Journeys>('../journeys/index.ts');
-const places = import.meta.glob<{ PLACES: LoosePlace[] }>('../journeys/places/index.ts');
+const places = import.meta.glob<{ default?: LoosePlace }>([
+  '../journeys/places/*.ts',
+  '!../journeys/places/index.ts',
+  '!../journeys/places/_*.ts',
+]);
 
 interface LoosePlace {
   id: string;
@@ -141,8 +145,9 @@ export class Travel implements TravelSystem {
       const j = await journeys['../journeys/index.ts']?.();
       if (j?.planJourney) this.planner = j;
       else {
-        const p = await places['../journeys/places/index.ts']?.();
-        if (p?.PLACES.length) this.planner = simplePlanner(p.PLACES);
+        const all = await Promise.all(Object.values(places).map((f) => f().catch(() => null)));
+        const ok = all.map((m) => m?.default).filter((p): p is LoosePlace => !!p?.build);
+        if (ok.length) this.planner = simplePlanner(ok);
       }
     })().catch((e) => console.error('[travel] journeys did not load', e));
   }
