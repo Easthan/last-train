@@ -54,7 +54,7 @@ export default defineWorld({
     };
     const g = (x: number, z: number, up = 0.1): [number, number, number] => [x, height(x, z) + up, z];
     const tour: TourStop[] = [
-      { name: 'platform', at: [-5, 1.3, 40], look: [-150, towerY + 40, -90] }, { name: 'meadow', at: g(-60, 20), look: [-150, towerY + 40, -90] },
+      { name: 'platform', at: [-5, 1.3, 40], look: [-150, towerY + 40, -90] }, { name: 'meadow', at: g(-60, 20), path: [[-5, 1.3, -4], g(-6, -14)], look: [-150, towerY + 40, -90] },
       { name: 'tower foot', at: g(-150, -70), look: [-150, towerY + 60, -90] }, { name: 'far hill', at: g(-260, -160), look: [0, 0, 0] }, { name: 'valley', at: g(120, -120), look: [0, 6, 0], via: 'jump' },
     ];
     return { track, tour, music, update(_dt, t) { lamp.rotation.y = t; } };

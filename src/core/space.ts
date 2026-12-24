@@ -5,12 +5,14 @@ import { Env } from './env';
 import { Physics } from './physics';
 import { Streamer } from './stream';
 import { rng, type Rng } from './rng';
+import { DEFAULT_TUNING, type Player } from './player';
 import type { Game } from './game';
 import type { Quality, V3, WorldInstance, WorldMeta } from './types';
 import { RailPath } from '../travel/path';
 import { userSound } from './registry';
 
-export interface Interactable { at: Vector3 | (() => Vector3); radius: number; label: string | (() => string); use(): void; enabled?: () => boolean; remove(): void }
+export interface Interactable { at: Vector3 | (() => Vector3); radius: number; label: string | (() => string); use(): void; enabled?: () => boolean; /** Offered even through walls. */ through?: boolean; remove(): void }
+export interface Action { label: string | (() => string); use(): void; enabled?: () => boolean }
 type Disposable = { dispose(): void };
 
 export class Space {
@@ -34,12 +36,16 @@ export class Space {
   solid<T extends Object3D>(o: T, opts?: { moving?: boolean; tag?: string; bounce?: number }): T { if (!o.parent) this.scene.add(o); this.physics.add(o, opts); return o; }
   onTick(fn: (dt: number, t: number) => void) { this.ticks.add(fn); return () => this.ticks.delete(fn); }
   /** Something the player can use when near and looking roughly at it. */
-  interact(o: { at: Vector3 | V3 | Object3D; radius?: number; label: string | (() => string); use(): void; enabled?: () => boolean }): Interactable {
+  interact(o: { at: Vector3 | V3 | Object3D; radius?: number; label: string | (() => string); use(): void; enabled?: () => boolean; through?: boolean }): Interactable {
     const at = Array.isArray(o.at) ? new Vector3(...o.at) : (o.at as Object3D).isObject3D ? () => (o.at as Object3D).getWorldPosition(new Vector3()) : (o.at as Vector3);
-    const i: Interactable = { at, radius: o.radius ?? 2.6, label: o.label, use: o.use, enabled: o.enabled, remove: () => this.interactables.delete(i) }; this.interactables.add(i); return i;
+    const i: Interactable = { at, radius: o.radius ?? 2.6, label: o.label, use: o.use, enabled: o.enabled, through: o.through, remove: () => this.interactables.delete(i) }; this.interactables.add(i); return i;
   }
   /** Hand the frame back if this slice has run long. Await it between chunks of building work. */
   breathe(): Promise<void> { return this.game.breathe(); }
+  private acts: Action[] = [];
+  /** A second button for your mechanic: Q or R, pad Y, or a labelled button on touch. The newest enabled one shows. */
+  action(o: Action) { this.acts.push(o); return () => { this.acts = this.acts.filter((a) => a !== o); }; }
+  get currentAction(): Action | null { for (let i = this.acts.length - 1; i >= 0; i--) if (this.acts[i].enabled?.() ?? true) return this.acts[i]; return null; }
   update(dt: number, focus: Vector3) {
     this.time += dt; this.physics.step(); this.ticks.forEach((f) => f(dt, this.time)); this.stream.update(focus); this.env.update(dt, focus); this.audio.update();
   }
@@ -70,7 +76,16 @@ export class WorldSpace extends Space {
   readonly rng: Rng; readonly save: { get<T>(k: string, d: T): T; set(k: string, v: unknown): void };
   private musicT = 0;
   constructor(game: Game, readonly meta: WorldMeta) { super(game, meta.id); this.rng = rng(meta.id); this.save = game.save.drawer(meta.id); }
-  get player() { return this.game.player; }
+  /** Speed, jump, gravity and so on belong to the world: they take effect when the player steps out here. */
+  readonly body = { tuning: { ...DEFAULT_TUNING }, killY: -200, gravityField: null as Player['gravityField'] };
+  /** True while the player can walk in this world. */
+  get entered() { return this.game.player.physics === this.physics; }
+  readonly player: Player = new Proxy(this.game.player, {
+    get: (p, k) => { if (k in this.body) return this.body[k as 'tuning']; const v = Reflect.get(p, k, p); return typeof v === 'function' ? (['teleport', 'launch', 'setFlying', 'lookAt'].includes(k as string) && !this.entered ? () => {} : v.bind(p)) : v; },
+    set: (p, k, v) => { if (k in this.body) (this.body as Record<string, unknown>)[k as string] = v; if (this.entered) Reflect.set(p, k, v, p); return true; },
+  });
+  /** Called by the game when the player can step out. */
+  enterBody() { Object.assign(this.game.player, this.body); }
   /** Player position in this world, or the train's when the player is aboard. */
   get focus() { return this.game.focus; }
   get camera(): PerspectiveCamera { return this.game.camera; }
@@ -90,5 +105,5 @@ export class WorldSpace extends Space {
   playDeparture() { const own = userSound(this.id, 'departure'); if (own) void this.audio.file(own, false); else this.instance.music?.departure(); }
   override dispose() { if (this.disposed) return; try { this.instance?.dispose?.(); } finally { super.dispose(); } }
 }
-export type WorldContext = Omit<WorldSpace, 'instance' | 'arrival' | 'departure' | 'ready' | 'dispose' | 'update' | 'startMusic' | 'playDeparture'>;
+export type WorldContext = Omit<WorldSpace, 'instance' | 'arrival' | 'departure' | 'ready' | 'dispose' | 'update' | 'startMusic' | 'playDeparture' | 'enterBody' | 'body'>;
 export type { Camera };
